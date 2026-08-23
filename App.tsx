@@ -8,8 +8,7 @@ import DrawingToolbar from './components/DrawingToolbar';
 import Watchlist from './components/Watchlist';
 import Chart from './components/Chart';
 import ReplayControls from './components/ReplayControls';
-import AIPanel from './components/AIPanel';
-import AIQuickActions from './components/AIQuickActions';
+import UltimateAIPanel from './components/UltimateAIPanel';
 import BlackSwanPanel from './components/BlackSwanPanel';
 import Toast from './components/Toast';
 import AlertsManager from './components/AlertsManager';
@@ -21,7 +20,7 @@ import ConnectionStatusIndicator from './components/ConnectionStatus';
 import { MobileDrawingToolbar, MobileTimeframeSelector } from './components/MobileChartControls';
 import { ChartSkeleton } from './components/LoadingSkeleton';
 import { useAuth } from './contexts/AuthContext';
-import { ChartMode, Timeframe, DrawingTool, CandleData, DrawingObject, PurchaseInfo, WatchlistItem, ChartType, PriceAlert, Exchange, Indicator, ChartIndicatorSettings, AIDrawCommand, isHorizontalCommand, isZoneCommand } from './types';
+import { ChartMode, Timeframe, DrawingTool, CandleData, DrawingObject, PurchaseInfo, WatchlistItem, ChartType, PriceAlert, Exchange, Indicator, ChartIndicatorSettings, AIDrawCommand, isHorizontalCommand, isZoneCommand, isSignalCommand } from './types';
 import { fetchHistoricalData, subscribeToLiveTicker, getSecondsInTimeframe, subscribeToMultiTicker, DataSource } from './services/dataService';
 import { calculateSMA, calculateRSI, clearIndicatorCaches } from './utils/indicators';
 import { exportChartWithMetadata, copyChartToClipboard } from './utils/chartExport';
@@ -29,6 +28,7 @@ import { useNotifications, shouldPromptForNotifications, dismissNotificationProm
 import NotificationBanner from './components/NotificationBanner';
 import DrawingTemplatesPanel from './components/DrawingTemplates';
 import TradingJournalCalendar from './components/TradingJournalCalendar';
+import FloatingDrawingToolbar, { DEFAULT_FAVORITES, FavoriteDrawingTool } from './components/FloatingDrawingToolbar';
 import OrderBookPanel from './components/OrderBookPanel';
 import OrderBookWidget from './components/OrderBookWidget';
 import ChartPositionOverlay, { ChartPosition } from './components/ChartPositionOverlay';
@@ -136,6 +136,13 @@ const App: React.FC = () => {
     const [showWatchlist, setShowWatchlist] = useState(true);
     const [isDrawingTemplatesOpen, setIsDrawingTemplatesOpen] = useState(false);
     const [isTradingJournalOpen, setIsTradingJournalOpen] = useState(false);
+    
+    // Floating Drawing Toolbar State
+    const [isFloatingToolbarVisible, setIsFloatingToolbarVisible] = useState(true);
+    const [favoriteDrawingTools, setFavoriteDrawingTools] = useState<FavoriteDrawingTool[]>(() => {
+        const saved = localStorage.getItem('tv_favorite_drawing_tools');
+        return saved ? JSON.parse(saved) : DEFAULT_FAVORITES;
+    });
     const [isOrderBookOpen, setIsOrderBookOpen] = useState(false);
     const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
     const [isFeaturesOpen, setIsFeaturesOpen] = useState(false);
@@ -179,14 +186,50 @@ const App: React.FC = () => {
         { symbol: 'DOTUSD', price: 0, change: 0 },
     ]);
 
-    const portfolio = useMemo(() => [
+    const [portfolio, setPortfolio] = useState([
         { symbol: 'BTCUSD', amount: 0.52, avgPrice: 45000, entryTime: Math.floor(Date.now() / 1000) - 86400 * 7 },
         { symbol: 'ETHUSD', amount: 3.1, avgPrice: 2800, entryTime: Math.floor(Date.now() / 1000) - 86400 * 14 },
         { symbol: 'SOLUSD', amount: 150, avgPrice: 85, entryTime: Math.floor(Date.now() / 1000) - 86400 * 3 }
-    ], []);
+    ]);
+
+    const handleAddPortfolioAsset = useCallback((sym: string, amount: number, avgPrice: number) => {
+        setPortfolio(prev => {
+            const existing = prev.findIndex(p => p.symbol === sym);
+            if (existing >= 0) {
+                // Update existing position
+                const updated = [...prev];
+                updated[existing] = { ...updated[existing], amount, avgPrice };
+                return updated;
+            }
+            return [...prev, { symbol: sym, amount, avgPrice, entryTime: Math.floor(Date.now() / 1000) }];
+        });
+    }, []);
+
+    const handleRemovePortfolioAsset = useCallback((sym: string) => {
+        setPortfolio(prev => prev.filter(p => p.symbol !== sym));
+    }, []);
 
     // Entry point marker state
     const [entryMarker, setEntryMarker] = useState<{symbol: string, price: number, time?: number} | null>(null);
+
+    // Track chart container height for position overlay
+    useEffect(() => {
+        if (!chartContainerRef.current) return;
+        
+        const updateHeight = () => {
+            if (chartContainerRef.current) {
+                const height = chartContainerRef.current.clientHeight - 68; // subtract bottom toolbar
+                if (height > 0) setChartHeight(height);
+            }
+        };
+        
+        updateHeight();
+        
+        const resizeObserver = new ResizeObserver(updateHeight);
+        resizeObserver.observe(chartContainerRef.current);
+        
+        return () => resizeObserver.disconnect();
+    }, []);
 
     // Load from LocalStorage
     useEffect(() => {
@@ -676,39 +719,48 @@ const App: React.FC = () => {
             return;
         }
         
-        const defaultStyle = { lineColor: '#2962ff', lineWidth: 2, lineStyle: 0, fillColor: '#2962ff', fillOpacity: 0.2, fillEnabled: true, showLabel: true, fontSize: 12 };
+        const defaultStyle = { lineColor: '#ffffff', lineWidth: 2, lineStyle: 0, fillColor: '#ffffff', fillOpacity: 0.2, fillEnabled: true, showLabel: true, fontSize: 12 };
         let newDrawing: DrawingObject;
         
         const lastIdx = displayData.length - 1;
         const startIdx = Math.max(0, displayData.length - 30);
 
-        if (isHorizontalCommand(command)) { 
-            console.log('📈 Drawing horizontal line at:', command.value);
+        if (isSignalCommand(command)) {
+            const tool = command.direction === 'LONG' ? 'longPosition' : 'shortPosition';
+            newDrawing = {
+                id: 'ai_pos_' + command.direction.toLowerCase() + '_' + Date.now() + '_' + Math.random().toString(36).substr(2,5),
+                tool: tool as any,
+                start: { time: displayData[startIdx].time, price: command.entry },
+                end: { time: displayData[lastIdx].time, price: command.stopLoss },
+                entryPrice: command.entry,
+                stopLoss: command.stopLoss,
+                takeProfit: command.takeProfit,
+                positionSide: command.direction.toLowerCase() as 'long' | 'short',
+                style: { ...defaultStyle, lineColor: '#ffffff', showLabel: true }
+            };
+        } else if (isHorizontalCommand(command)) { 
             newDrawing = { 
                 id: 'ai_h_' + Date.now() + '_' + Math.random().toString(36).substr(2,5), 
                 tool: 'horizontal', 
                 start: { time: displayData[startIdx].time, price: command.value }, 
                 end: { time: displayData[lastIdx].time, price: command.value }, 
                 value: command.value,
-                style: { ...defaultStyle, lineColor: '#2962ff' }
+                style: { ...defaultStyle, lineColor: '#ffffff' }
             }; 
         } else if (isZoneCommand(command)) { 
-            console.log('📦 Drawing zone:', command.zoneType, 'from', command.priceBottom, 'to', command.priceTop);
-            const color = command.zoneType === 'SUPPLY' ? '#ef5350' : '#26a69a';
+            const color = command.zoneType === 'SUPPLY' ? '#666666' : '#999999';
             
             newDrawing = { 
                 id: 'ai_z_' + Date.now() + '_' + Math.random().toString(36).substr(2,5), 
                 tool: 'rectangle', 
                 start: { time: displayData[startIdx].time, price: command.priceTop }, 
                 end: { time: displayData[lastIdx].time, price: command.priceBottom }, 
-                style: { ...defaultStyle, lineColor: color, fillColor: color, fillOpacity: 0.25 }
+                style: { ...defaultStyle, lineColor: color, fillColor: color, fillOpacity: 0.15 }
             }; 
         } else {
-            console.log('❓ Unknown command type:', command);
             return;
         }
         
-        console.log('✅ Adding drawing:', newDrawing);
         handleAddDrawing(newDrawing);
     };
 
@@ -718,6 +770,15 @@ const App: React.FC = () => {
         setAlerts([...alerts, newAlert]); setToast({ type: 'success', message: `Alert set for ${price.toFixed(2)}` });
         if (activeTool === 'alert') setActiveTool('cursor');
     };
+
+    const handleCreateAlertWithCondition = useCallback((price: number, condition: 'above' | 'below') => {
+        const newAlert: PriceAlert = { id: Date.now().toString(), symbol: symbol, targetPrice: price, condition, isActive: true };
+        setAlerts(prev => [...prev, newAlert]); setToast({ type: 'success', message: `Alert set: ${condition === 'above' ? 'Above' : 'Below'} $${price.toFixed(2)}` });
+    }, [symbol]);
+
+    const handleDeleteAlert = useCallback((id: string) => {
+        setAlerts(prev => prev.filter(a => a.id !== id));
+    }, []);
 
     const purchaseMarkers = useMemo(() => {
         const asset = portfolio.find(p => p.symbol === symbol);
@@ -779,11 +840,19 @@ const App: React.FC = () => {
                     onFeaturesClick={() => setIsFeaturesOpen(true)}
                     isAuthenticated={isAuthenticated}
                 />
-                <AIPanel isVisible={mode === 'ai'} currentSymbol={symbol} currentTimeframe={timeframe} currentPrice={currentPrice} chartData={aiContextData} onDrawCommand={handleAIDrawCommand} connectedExchanges={connectedExchanges} />
+                <UltimateAIPanel isVisible={mode === 'ai'} currentSymbol={symbol} currentTimeframe={timeframe} currentPrice={currentPrice} chartData={aiContextData} onDrawCommand={handleAIDrawCommand} onClose={() => setMode('standard')} alerts={alerts} onCreateAlert={handleCreateAlertWithCondition} onDeleteAlert={handleDeleteAlert} portfolio={portfolio} onSymbolSelect={setSymbol} onAddPortfolioAsset={handleAddPortfolioAsset} onRemovePortfolioAsset={handleRemovePortfolioAsset} />
                 <BlackSwanPanel isVisible={mode === 'black-swan'} portfolio={portfolio} onSymbolSelect={setSymbol} onShowEntry={handleShowEntry} />
                 <main className="flex flex-1 overflow-hidden relative min-h-0">
                     {/* Drawing toolbar - hidden on mobile */}
-                    <DrawingToolbar activeTool={activeTool} onToolChange={setActiveTool} isHidden={mode !== 'standard'} onClearDrawings={() => { setDrawings([]); drawingsMap.current[symbol] = []; saveDrawingsToStorage(); }} onOpenTemplates={() => setIsDrawingTemplatesOpen(true)} />
+                    <DrawingToolbar 
+                        activeTool={activeTool} 
+                        onToolChange={setActiveTool} 
+                        isHidden={mode !== 'standard'} 
+                        onClearDrawings={() => { setDrawings([]); drawingsMap.current[symbol] = []; saveDrawingsToStorage(); }} 
+                        onOpenTemplates={() => setIsDrawingTemplatesOpen(true)}
+                        onToggleFavorites={() => setIsFloatingToolbarVisible(!isFloatingToolbarVisible)}
+                        isFavoritesVisible={isFloatingToolbarVisible}
+                    />
                     <div ref={chartContainerRef} className="flex-1 relative min-w-0 min-h-0 bg-[var(--bg-primary)] pb-[68px]">
                          {/* Data Source Indicator */}
                          {dataSource === 'mock' && !isLoading && (
@@ -817,6 +886,7 @@ const App: React.FC = () => {
                             onAddDrawing={handleAddDrawing}
                             onUpdateDrawing={handleUpdateDrawing}
                             onDeleteDrawing={handleDeleteDrawing}
+                            onDrawingComplete={() => setActiveTool('cursor')}
                             drawings={drawings} 
                             purchaseMarkers={purchaseMarkers} 
                             chartType={chartType} 
@@ -854,37 +924,14 @@ const App: React.FC = () => {
                             onSell={() => handleOpenAdvancedOrder('sell')}
                             isPaperMode={isPaperMode}
                             currentPrice={currentPrice}
+                            positions={tradePositions.filter(p => p.symbol === symbol)}
+                            onClosePosition={handleClosePosition}
+                            onAddStopLoss={handleAddStopLoss}
+                            onAddTakeProfit={handleAddTakeProfit}
+                            onUpdatePosition={handleUpdatePosition}
                         />
                         
-                        {/* AI Quick Actions - Floating buttons for instant analysis */}
-                        {mode === 'standard' && !isReplayActive && (
-                            <AIQuickActions
-                                chartData={displayData}
-                                symbol={symbol}
-                                timeframe={timeframe}
-                                onDrawCommand={handleAIDrawCommand}
-                                isVisible={true}
-                            />
-                        )}
-                        
                         {isReplayActive && <ReplayControls isPlaying={isPlaying} onPlayPause={() => setIsPlaying(!isPlaying)} onStep={handleStepReplay} onExit={handleToggleReplay} progress={replayIndex} total={fullData.length} onSeek={setReplayIndex} currentDate={displayData[displayData.length-1] ? new Date(displayData[displayData.length-1].time * 1000).toLocaleDateString() : ''} speed={replaySpeed} onSpeedChange={setReplaySpeed} />}
-
-                        {/* Chart Position Overlay */}
-                        {mode === 'standard' && tradePositions.filter(p => p.symbol === symbol).length > 0 && (
-                            <ChartPositionOverlay
-                                positions={tradePositions.filter(p => p.symbol === symbol)}
-                                currentPrice={currentPrice}
-                                priceRange={{
-                                    min: Math.min(...displayData.map(d => d.low)) * 0.995,
-                                    max: Math.max(...displayData.map(d => d.high)) * 1.005,
-                                }}
-                                chartHeight={chartHeight}
-                                onUpdatePosition={handleUpdatePosition}
-                                onClosePosition={handleClosePosition}
-                                onAddStopLoss={handleAddStopLoss}
-                                onAddTakeProfit={handleAddTakeProfit}
-                            />
-                        )}
 
                         {/* Bottom Toolbar with Date Range + Trading Panel - hidden during replay */}
                         {mode === 'standard' && !isReplayActive && (
@@ -1004,6 +1051,24 @@ const App: React.FC = () => {
                     </button>
                 </div>
             </nav>
+            
+            {/* Floating Drawing Toolbar - Desktop */}
+            {mode === 'standard' && (
+                <FloatingDrawingToolbar
+                    isVisible={isFloatingToolbarVisible}
+                    onClose={() => setIsFloatingToolbarVisible(false)}
+                    activeTool={activeTool}
+                    onToolChange={(tool) => {
+                        setActiveTool(tool);
+                        haptics.light();
+                    }}
+                    favorites={favoriteDrawingTools}
+                    onUpdateFavorites={(newFavorites) => {
+                        setFavoriteDrawingTools(newFavorites);
+                        localStorage.setItem('tv_favorite_drawing_tools', JSON.stringify(newFavorites));
+                    }}
+                />
+            )}
             
             {/* Modals */}
             <AlertsManager isOpen={isAlertManagerOpen} onClose={() => setIsAlertManagerOpen(false)} alerts={alerts.filter(a => a.symbol === symbol)} currentPrice={currentPrice} symbol={symbol} onCreateAlert={handleCreateAlert} onDeleteAlert={(id) => setAlerts(alerts.filter(a => a.id !== id))} onPickOnChart={() => { setIsAlertManagerOpen(false); setActiveTool('alert'); setToast({ type: 'info', message: 'Click chart to set alert.' }); }} />

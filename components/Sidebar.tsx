@@ -1,13 +1,13 @@
 
 import React from 'react';
-import { TrendingUp, Bell, Sparkles, AlertTriangle, UserCircle2, LogIn, Settings2, BookOpen, Keyboard } from './Icons';
+import { TrendingUp, Sparkles, UserCircle2, LogIn, Settings2, BookOpen, Keyboard } from './Icons';
 import { ChartMode } from '../types';
 
 interface SidebarProps {
   currentMode: ChartMode;
   onModeChange: (mode: ChartMode) => void;
-  onAlertClick: () => void;
-  hasActiveAlerts: boolean;
+  onAlertClick?: () => void;
+  hasActiveAlerts?: boolean;
   onProfileClick?: () => void;
   onSettingsClick?: () => void;
   onJournalClick?: () => void;
@@ -36,28 +36,11 @@ const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange, onAlertCli
       </button>
 
       <button 
-        onClick={onAlertClick}
-        className={`w-full p-2 sm:p-3 flex justify-center items-center transition-colors relative touch-active ${hasActiveAlerts ? 'text-[var(--accent-bullish)]' : 'text-gray-400 hover:text-white hover:bg-[#252525] active:bg-[#2d2d2d]'}`}
-        title="Set Price Alert"
-      >
-        <Bell className="h-5 w-5" />
-        {hasActiveAlerts && <span className="absolute top-2 right-2 w-2 h-2 bg-[var(--accent-bullish)] rounded-full animate-pulse"></span>}
-      </button>
-
-      <button 
         className={getButtonClass('ai')} 
         onClick={() => onModeChange('ai')}
         title="AI Assistant"
       >
         <Sparkles className="h-5 w-5" />
-      </button>
-
-      <button 
-        className={getButtonClass('black-swan')} 
-        onClick={() => onModeChange('black-swan')}
-        title="Black Swan / Risk"
-      >
-        <AlertTriangle className="h-5 w-5" />
       </button>
 
       <button 

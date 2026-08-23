@@ -39,9 +39,10 @@ self.addEventListener('fetch', (event) => {
   // Skip non-GET requests
   if (event.request.method !== 'GET') return;
   
-  // Skip WebSocket and API requests
+  // Skip WebSocket, API, and unsupported scheme requests
   const url = new URL(event.request.url);
   if (url.protocol === 'ws:' || url.protocol === 'wss:') return;
+  if (url.protocol === 'chrome-extension:' || url.protocol === 'moz-extension:') return;
   if (url.pathname.startsWith('/api/')) return;
 
   event.respondWith(
@@ -49,11 +50,14 @@ self.addEventListener('fetch', (event) => {
       // Return cached version or fetch new
       const fetchPromise = fetch(event.request).then((networkResponse) => {
         // Cache successful responses
-        if (networkResponse && networkResponse.status === 200) {
-          const responseClone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseClone);
-          });
+        if (networkResponse && networkResponse.status === 200 && networkResponse.type !== 'opaque') {
+          const requestUrl = new URL(event.request.url);
+          if (requestUrl.protocol === 'http:' || requestUrl.protocol === 'https:') {
+            const responseClone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseClone).catch(() => {});
+            });
+          }
         }
         return networkResponse;
       }).catch(() => {

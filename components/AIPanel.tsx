@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Send } from './Icons';
 import { ChatMessage, CandleData, Exchange } from '../types';
 import { detectSupplyDemandZones, detectSupportResistance, analyzeChart } from '../utils/localAI';
+import { getTradingAI, AgentResponse, ChartDrawingCommand } from '../services/tradingAI';
 
 interface AIPanelProps {
   isVisible: boolean;
@@ -13,8 +14,77 @@ interface AIPanelProps {
   connectedExchanges?: Exchange[];
 }
 
+// Indicator calculation helpers
+function calculateIndicators(data: CandleData[]): Array<{name: string; value: number; signal: 'bullish' | 'bearish' | 'neutral'; weight: number}> {
+  if (!data || data.length < 20) return [];
+  
+  const indicators: Array<{name: string; value: number; signal: 'bullish' | 'bearish' | 'neutral'; weight: number}> = [];
+  const closes = data.map(d => d.close);
+  const lastClose = closes[closes.length - 1];
+  
+  // SMA 20
+  const sma20 = closes.slice(-20).reduce((a, b) => a + b, 0) / 20;
+  indicators.push({
+    name: 'SMA20',
+    value: sma20,
+    signal: lastClose > sma20 ? 'bullish' : lastClose < sma20 ? 'bearish' : 'neutral',
+    weight: 0.8
+  });
+  
+  // SMA 50
+  if (data.length >= 50) {
+    const sma50 = closes.slice(-50).reduce((a, b) => a + b, 0) / 50;
+    indicators.push({
+      name: 'SMA50',
+      value: sma50,
+      signal: lastClose > sma50 ? 'bullish' : lastClose < sma50 ? 'bearish' : 'neutral',
+      weight: 0.7
+    });
+  }
+  
+  // RSI
+  const rsiPeriod = 14;
+  if (data.length >= rsiPeriod + 1) {
+    let gains = 0;
+    let losses = 0;
+    for (let i = data.length - rsiPeriod; i < data.length; i++) {
+      const diff = closes[i] - closes[i - 1];
+      if (diff > 0) gains += diff;
+      else losses -= diff;
+    }
+    const avgGain = gains / rsiPeriod;
+    const avgLoss = losses / rsiPeriod;
+    const rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
+    const rsi = 100 - (100 / (1 + rs));
+    
+    indicators.push({
+      name: 'RSI',
+      value: rsi,
+      signal: rsi < 30 ? 'bullish' : rsi > 70 ? 'bearish' : 'neutral',
+      weight: 0.9
+    });
+  }
+  
+  // Volume trend
+  if (data.length >= 10) {
+    const recentVol = data.slice(-5).reduce((sum, c) => sum + (c.volume || 0), 0) / 5;
+    const prevVol = data.slice(-10, -5).reduce((sum, c) => sum + (c.volume || 0), 0) / 5;
+    indicators.push({
+      name: 'Volume',
+      value: recentVol,
+      signal: recentVol > prevVol * 1.2 ? 'bullish' : recentVol < prevVol * 0.8 ? 'bearish' : 'neutral',
+      weight: 0.6
+    });
+  }
+  
+  return indicators;
+}
+
 const AIPanel: React.FC<AIPanelProps> = ({ 
   isVisible, 
+  currentSymbol,
+  currentTimeframe,
+  currentPrice,
   chartData, 
   onDrawCommand, 
 }) => {
@@ -23,14 +93,26 @@ const AIPanel: React.FC<AIPanelProps> = ({
     { 
       id: '1', 
       role: 'assistant', 
-      content: `Ready — zones · levels · analyze`, 
+      content: `Ready. Ask me anything about trading.`, 
       timestamp: Date.now()
     }
   ]);
   const [isLoading, setIsLoading] = useState(false);
   const [typingMessageId, setTypingMessageId] = useState<string | null>(null);
   const [displayedText, setDisplayedText] = useState('');
+  const [aiInitialized, setAiInitialized] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const tradingAI = getTradingAI();
+  
+  // Initialize Trading AI
+  useEffect(() => {
+    tradingAI.initialize().then(() => {
+      setAiInitialized(true);
+      console.log('[AIPanel] Trading AI initialized');
+    }).catch(err => {
+      console.error('[AIPanel] Failed to initialize Trading AI:', err);
+    });
+  }, []);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -163,89 +245,99 @@ const AIPanel: React.FC<AIPanelProps> = ({
   }, [chartData, onDrawCommand, addAIMessage]);
 
   // Generate AI response for general questions
-  const generateAIResponse = useCallback((userText: string): string => {
-    const text = userText.toLowerCase();
-    
-    // Greetings
-    if (text.match(/^(hi|hello|hey|sup|yo|greetings)/)) {
-      const greetings = [
-        "Hey! I'm your trading assistant. Try 'zones', 'levels', or 'analyze' to get started.",
-        "Hello trader! Ready to help. Ask me about support/resistance, supply/demand zones, or chart analysis.",
-        "Hi there! I can draw zones, identify levels, and analyze charts. What do you need?"
-      ];
-      return greetings[Math.floor(Math.random() * greetings.length)];
+  // Handle Trading AI response with chart commands
+  const handleTradingAIResponse = useCallback(async (userText: string) => {
+    if (!aiInitialized) {
+      addAIMessage('AI is loading, please wait...');
+      return;
     }
     
-    // Help
-    if (text.includes('help') || text.includes('what can you do') || text.includes('commands')) {
-      return "I can help with:\n• 'zones' — draw supply & demand zones\n• 'levels' — identify support & resistance\n• 'analyze' — full chart analysis\n• Ask about trends, price action, or trading concepts!";
-    }
+    setIsLoading(true);
     
-    // Price/market questions
-    if (text.includes('price') || text.includes('current')) {
-      const lastCandle = chartData?.[chartData.length - 1];
-      if (lastCandle) {
-        const change = ((lastCandle.close - lastCandle.open) / lastCandle.open * 100).toFixed(2);
-        return `Current price: $${lastCandle.close.toLocaleString()}. ${Number(change) >= 0 ? '📈' : '📉'} ${change}% this candle.`;
+    try {
+      console.log('[AIPanel] Calling Trading AI with:', userText);
+      
+      // Prepare last 50 candles for analysis
+      const recentCandles = chartData?.slice(-50) || [];
+      const lastCandle = recentCandles[recentCandles.length - 1];
+      
+      const marketData = lastCandle ? {
+        open: lastCandle.open,
+        high: lastCandle.high,
+        low: lastCandle.low,
+        close: lastCandle.close,
+        volume: lastCandle.volume || 0
+      } : undefined;
+      
+      // Calculate indicators
+      const indicators = calculateIndicators(chartData);
+      
+      // Prepare candle data for AI analysis
+      const candleData = recentCandles.map(c => ({
+        o: c.open,
+        h: c.high,
+        l: c.low,
+        c: c.close,
+        v: c.volume || 0,
+        t: c.time
+      }));
+      
+      // Call Trading AI with full chart data
+      const response = await tradingAI.chat(userText, {
+        symbol: currentSymbol,
+        marketData,
+        indicators,
+        candles: candleData // Pass candle data for AI analysis
+      });
+      
+      console.log('[AIPanel] Trading AI response:', response);
+      
+      // Execute chart commands if any
+      if (response.chartCommands && response.chartCommands.length > 0) {
+        response.chartCommands.forEach(cmd => {
+          if (cmd.type === 'horizontal') {
+            onDrawCommand({
+              type: 'HORIZONTAL',
+              value: cmd.params.price,
+              color: cmd.color,
+              label: cmd.label
+            });
+          } else if (cmd.type === 'zone') {
+            onDrawCommand({
+              type: 'ZONE',
+              priceTop: cmd.params.y1,
+              priceBottom: cmd.params.y2,
+              color: cmd.color
+            });
+          } else if (cmd.type === 'trendline') {
+            onDrawCommand({
+              type: 'TRENDLINE',
+              startPrice: cmd.params.startPrice,
+              endPrice: cmd.params.endPrice,
+              color: cmd.color
+            });
+          }
+        });
       }
-      return "Loading price data...";
-    }
-    
-    // Trend questions
-    if (text.includes('trend') || text.includes('direction') || text.includes('bullish') || text.includes('bearish')) {
-      if (chartData && chartData.length >= 20) {
-        const recent = chartData.slice(-20);
-        const firstPrice = recent[0].close;
-        const lastPrice = recent[recent.length - 1].close;
-        const change = ((lastPrice - firstPrice) / firstPrice * 100).toFixed(2);
-        const trend = Number(change) > 1 ? 'bullish 📈' : Number(change) < -1 ? 'bearish 📉' : 'neutral ➡️';
-        return `Short-term trend looks ${trend} (${change}% over last 20 candles). Use 'analyze' for full breakdown.`;
+      
+      // Build message with sources
+      let messageText = response.message;
+      
+      if (response.sources && response.sources.length > 0) {
+        messageText += '\n\n[src: ' + response.sources.map(s => s.source).join(', ') + ']';
       }
-      return "Need more data to determine trend. Try again shortly.";
+      
+      addAIMessage(messageText);
+      
+    } catch (error) {
+      console.error('[AIPanel] Trading AI error:', error);
+      addAIMessage('Error connecting to AI. Check console for details.');
     }
-    
-    // Volume questions
-    if (text.includes('volume')) {
-      if (chartData && chartData.length >= 10) {
-        const recentVol = chartData.slice(-5).reduce((sum, c) => sum + (c.volume || 0), 0) / 5;
-        const prevVol = chartData.slice(-10, -5).reduce((sum, c) => sum + (c.volume || 0), 0) / 5;
-        const volChange = prevVol > 0 ? ((recentVol - prevVol) / prevVol * 100).toFixed(0) : 0;
-        return `Recent volume is ${Number(volChange) > 0 ? 'up' : 'down'} ${Math.abs(Number(volChange))}% compared to previous period.`;
-      }
-      return "Volume data is loading...";
-    }
-    
-    // Thanks
-    if (text.includes('thank') || text.includes('thanks')) {
-      return "You're welcome! Happy trading! 📊";
-    }
-    
-    // Trading concepts
-    if (text.includes('what is') || text.includes('explain') || text.includes('define')) {
-      if (text.includes('supply') || text.includes('demand')) {
-        return "Supply zones are areas where sellers dominated, causing price drops. Demand zones are where buyers took control, pushing prices up. These zones often act as future reversal points.";
-      }
-      if (text.includes('support') || text.includes('resistance')) {
-        return "Support is a price level where buying pressure prevents further decline. Resistance is where selling pressure caps upward movement. These levels are key for entries/exits.";
-      }
-      if (text.includes('trend')) {
-        return "A trend is the overall direction of price movement. Uptrend = higher highs & higher lows. Downtrend = lower highs & lower lows. Always trade with the trend!";
-      }
-    }
-    
-    // Default response
-    const defaults = [
-      "I understand! Try 'zones', 'levels', or 'analyze' for chart tools. Or ask me about trends, price, or trading concepts.",
-      "Interesting question! My main features are: zones, levels, analyze. I can also discuss basic trading concepts.",
-      "Got it! For chart analysis, try: zones · levels · analyze. For info, ask about trends, support/resistance, or price action."
-    ];
-    return defaults[Math.floor(Math.random() * defaults.length)];
-  }, [chartData]);
+  }, [aiInitialized, chartData, currentSymbol, tradingAI, onDrawCommand, addAIMessage]);
 
   const handleSend = useCallback(() => {
     if (!input.trim() || isLoading) return;
 
-    const text = input.toLowerCase().trim();
     setMessages(prev => [...prev, {
       id: Date.now().toString(),
       role: 'user',
@@ -254,21 +346,9 @@ const AIPanel: React.FC<AIPanelProps> = ({
     }]);
     setInput('');
 
-    if (text.includes('zone') || text.includes('s&d') || text.includes('supply') || text.includes('demand')) {
-      handleLocalSupplyDemand();
-    } else if (text.includes('level') || text.includes('s/r') || text.includes('support') || text.includes('resistance')) {
-      handleLocalSupportResistance();
-    } else if (text.includes('analy') || text.includes('full')) {
-      handleLocalFullAnalysis();
-    } else {
-      // Generate intelligent response
-      setIsLoading(true);
-      setTimeout(() => {
-        const response = generateAIResponse(input);
-        addAIMessage(response);
-      }, 300 + Math.random() * 400);
-    }
-  }, [input, isLoading, handleLocalSupplyDemand, handleLocalSupportResistance, handleLocalFullAnalysis, generateAIResponse, addAIMessage]);
+    // ALL queries go to Gemini AI - it will decide what to draw
+    handleTradingAIResponse(input);
+  }, [input, isLoading, handleTradingAIResponse]);
 
   const handleSuggestionClick = useCallback((suggestion: string) => {
     setInput(suggestion);
@@ -281,10 +361,10 @@ const AIPanel: React.FC<AIPanelProps> = ({
       {/* Header */}
       <div className="px-4 py-3 border-b border-neutral-800 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="w-1.5 h-1.5 rounded-full bg-white" />
-          <span className="text-white text-xs font-medium tracking-widest uppercase">ai</span>
+          <div className={`w-1.5 h-1.5 rounded-full ${aiInitialized ? 'bg-white' : 'bg-neutral-600 animate-pulse'}`} />
+          <span className="text-white text-[10px] font-mono tracking-wider uppercase">ai</span>
         </div>
-        <span className="text-neutral-600 text-[10px] font-mono">{chartData?.length || 0}</span>
+        <span className="text-neutral-500 text-[10px] font-mono">{currentSymbol} · {currentTimeframe}</span>
       </div>
 
       {/* Messages */}
@@ -312,50 +392,18 @@ const AIPanel: React.FC<AIPanelProps> = ({
         )}
       </div>
 
-      {/* Suggestions */}
-      <div className="px-4 py-2 flex gap-1.5 flex-wrap">
-        <button 
-          onClick={() => handleSuggestionClick('draw zones')}
-          disabled={isLoading || !chartData || chartData.length < 20}
-          className="px-2.5 py-1 text-[9px] font-medium rounded-full bg-neutral-900 border border-neutral-800 text-neutral-500 hover:text-white hover:border-neutral-600 hover:bg-neutral-800 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-        >
-          zones
-        </button>
-        <button 
-          onClick={() => handleSuggestionClick('draw levels')}
-          disabled={isLoading || !chartData || chartData.length < 20}
-          className="px-2.5 py-1 text-[9px] font-medium rounded-full bg-neutral-900 border border-neutral-800 text-neutral-500 hover:text-white hover:border-neutral-600 hover:bg-neutral-800 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-        >
-          levels
-        </button>
-        <button 
-          onClick={() => handleSuggestionClick('full analysis')}
-          disabled={isLoading || !chartData || chartData.length < 20}
-          className="px-2.5 py-1 text-[9px] font-medium rounded-full bg-neutral-900 border border-neutral-800 text-neutral-500 hover:text-white hover:border-neutral-600 hover:bg-neutral-800 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-        >
-          analyze
-        </button>
-        <button 
-          onClick={() => handleSuggestionClick('what is the trend?')}
-          disabled={isLoading}
-          className="px-2.5 py-1 text-[9px] font-medium rounded-full bg-neutral-900 border border-neutral-800 text-neutral-500 hover:text-white hover:border-neutral-600 hover:bg-neutral-800 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-        >
-          trend?
-        </button>
-        <button 
-          onClick={() => handleSuggestionClick('current price')}
-          disabled={isLoading}
-          className="px-2.5 py-1 text-[9px] font-medium rounded-full bg-neutral-900 border border-neutral-800 text-neutral-500 hover:text-white hover:border-neutral-600 hover:bg-neutral-800 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-        >
-          price
-        </button>
-        <button 
-          onClick={() => handleSuggestionClick('help')}
-          disabled={isLoading}
-          className="px-2.5 py-1 text-[9px] font-medium rounded-full bg-neutral-900 border border-neutral-800 text-neutral-500 hover:text-white hover:border-neutral-600 hover:bg-neutral-800 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-        >
-          help
-        </button>
+      {/* Quick Commands */}
+      <div className="px-4 py-2 flex gap-1 flex-wrap border-t border-neutral-800/50">
+        {['signal', 'analyze'].map(cmd => (
+          <button 
+            key={cmd}
+            onClick={() => handleSuggestionClick(cmd === 'signal' ? 'generate signal' : cmd)}
+            disabled={isLoading || !chartData || chartData.length < 20}
+            className="px-2 py-0.5 text-[9px] font-mono text-neutral-600 hover:text-white transition-colors disabled:opacity-20 disabled:cursor-not-allowed"
+          >
+            /{cmd}
+          </button>
+        ))}
       </div>
 
       {/* Input */}
@@ -366,15 +414,15 @@ const AIPanel: React.FC<AIPanelProps> = ({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-            placeholder="Ask anything..."
-            className="flex-1 px-3 py-2 bg-neutral-900 rounded-full text-white text-[11px] placeholder-neutral-600 focus:outline-none focus:ring-1 focus:ring-neutral-700"
+            placeholder=">"
+            className="flex-1 px-3 py-1.5 bg-transparent border-b border-neutral-800 text-white text-[11px] font-mono placeholder-neutral-700 focus:outline-none focus:border-neutral-600"
           />
           <button 
             onClick={handleSend}
             disabled={isLoading || !input.trim()}
-            className="p-2 rounded-full bg-neutral-800 text-neutral-500 hover:text-white hover:bg-neutral-700 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+            className="text-neutral-600 hover:text-white transition-colors disabled:opacity-20 disabled:cursor-not-allowed"
           >
-            <Send className="w-3 h-3" />
+            <Send className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>

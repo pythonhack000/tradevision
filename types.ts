@@ -20,7 +20,7 @@ export type Timeframe = '1m' | '5m' | '15m' | '1H' | '4H' | '1D';
 
 export type ChartMode = 'standard' | 'ai' | 'black-swan';
 
-export type DrawingTool = 'cursor' | 'crosshair' | 'trendline' | 'horizontal' | 'vertical' | 'rectangle' | 'text' | 'alert' | 'fibonacci' | 'arrow';
+export type DrawingTool = 'cursor' | 'crosshair' | 'trendline' | 'horizontal' | 'vertical' | 'rectangle' | 'text' | 'alert' | 'fibonacci' | 'arrow' | 'longPosition' | 'shortPosition';
 
 export type ChartType = 'Candlestick' | 'Area' | 'Line';
 
@@ -44,6 +44,11 @@ export interface DrawingObject {
     text?: string;
     locked?: boolean;
     value?: number; // legacy support for horizontal
+    // Position tool fields (longPosition / shortPosition)
+    entryPrice?: number;
+    stopLoss?: number;
+    takeProfit?: number;
+    positionSide?: 'long' | 'short';
 }
 
 export interface WatchlistItem {
@@ -181,8 +186,17 @@ export interface AITrendlineCommand {
     endTime?: number;
 }
 
+/** Command to draw a full trade position (Entry + SL + TP) */
+export interface AISignalCommand {
+    type: 'SIGNAL';
+    direction: 'LONG' | 'SHORT';
+    entry: number;
+    stopLoss: number;
+    takeProfit: number;
+}
+
 /** Union type for all AI drawing commands */
-export type AIDrawCommand = AIHorizontalCommand | AIZoneCommand | AITrendlineCommand;
+export type AIDrawCommand = AIHorizontalCommand | AIZoneCommand | AITrendlineCommand | AISignalCommand;
 
 /** Type guard for horizontal commands */
 export const isHorizontalCommand = (cmd: AIDrawCommand): cmd is AIHorizontalCommand => 
@@ -195,6 +209,10 @@ export const isZoneCommand = (cmd: AIDrawCommand): cmd is AIZoneCommand =>
 /** Type guard for trendline commands */
 export const isTrendlineCommand = (cmd: AIDrawCommand): cmd is AITrendlineCommand => 
     cmd.type === 'TRENDLINE';
+
+/** Type guard for signal commands */
+export const isSignalCommand = (cmd: AIDrawCommand): cmd is AISignalCommand => 
+    cmd.type === 'SIGNAL';
 
 // ============================================
 // Connection Status Types

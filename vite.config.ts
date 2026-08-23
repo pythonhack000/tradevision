@@ -10,6 +10,13 @@ export default defineConfig(({ mode }) => {
       server: {
         port: 3000,
         host: '0.0.0.0',
+        proxy: {
+          '/tradevision/api-proxy/fng': {
+            target: 'https://api.alternative.me',
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/tradevision\/api-proxy\/fng/, '/fng'),
+          },
+        },
       },
       plugins: [
         react(),

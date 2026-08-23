@@ -19,6 +19,7 @@ import { CandleData, DrawingObject, DrawingTool, PurchaseInfo, ChartType, PriceA
 import { calculateSMA, calculateEMA, calculateRSI } from '../utils/indicators';
 import { isNearLine, isNearPoint, isInRect, snapToAngle } from '../utils/drawingUtils';
 import DrawingSettingsPopup from './DrawingSettingsPopup';
+import { ChartPosition } from './ChartPositionOverlay';
 
 interface ChartProps {
   data: CandleData[];
@@ -27,6 +28,7 @@ interface ChartProps {
   onAddDrawing: (drawing: DrawingObject) => void;
   onUpdateDrawing: (id: string, updates: Partial<DrawingObject>) => void;
   onDeleteDrawing: (id: string) => void;
+  onDrawingComplete?: () => void;
   drawings: DrawingObject[];
   purchaseMarkers?: PurchaseInfo[];
   chartType: ChartType;
@@ -45,6 +47,12 @@ interface ChartProps {
   onSell?: () => void;
   isPaperMode?: boolean;
   currentPrice?: number;
+  // Positions to display on chart
+  positions?: ChartPosition[];
+  onClosePosition?: (id: string) => void;
+  onAddStopLoss?: (id: string) => void;
+  onAddTakeProfit?: (id: string) => void;
+  onUpdatePosition?: (id: string, updates: Partial<ChartPosition>) => void;
 }
 
 const Chart: React.FC<ChartProps> = ({ 
@@ -54,6 +62,7 @@ const Chart: React.FC<ChartProps> = ({
   onAddDrawing, 
   onUpdateDrawing,
   onDeleteDrawing,
+  onDrawingComplete,
   drawings, 
   purchaseMarkers,
   chartType,
@@ -71,6 +80,11 @@ const Chart: React.FC<ChartProps> = ({
   onSell,
   isPaperMode = true,
   currentPrice = 0,
+  positions = [],
+  onClosePosition,
+  onAddStopLoss,
+  onAddTakeProfit,
+  onUpdatePosition,
 }) => {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -78,6 +92,24 @@ const Chart: React.FC<ChartProps> = ({
   const seriesRef = useRef<ISeriesApi<"Candlestick" | "Area" | "Line"> | null>(null);
   const volumeSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   const indicatorSeriesRefs = useRef<ISeriesApi<"Line">[]>([]);
+  const positionLinesRef = useRef<any[]>([]);
+  
+  // Position Y coordinates (calculated from chart)
+  const [positionCoords, setPositionCoords] = useState<Map<string, { entryY: number, slY?: number, tpY?: number }>>(new Map());
+  
+  // Drag state for SL/TP
+  const [draggingSlTp, setDraggingSlTp] = useState<{ posId: string; type: 'sl' | 'tp'; startY: number; startPrice?: number; isNew?: boolean } | null>(null);
+  const draggingSlTpRef = useRef(draggingSlTp);
+  const lastDragPriceRef = useRef<number | null>(null);
+  
+  // Keep ref in sync
+  useEffect(() => {
+      draggingSlTpRef.current = draggingSlTp;
+  }, [draggingSlTp]);
+  
+  // Confirmation modal for SL/TP
+  const [pendingSlTp, setPendingSlTp] = useState<{ posId: string; type: 'sl' | 'tp'; price: number; originalPrice?: number } | null>(null);
+  const [dontShowConfirmation, setDontShowConfirmation] = useState(false); // Always show confirmation for now
 
   // Chart State
   const [ohlc, setOhlc] = useState<{o: string, h: string, l: string, c: string, change: number} | null>(null);
@@ -96,10 +128,13 @@ const Chart: React.FC<ChartProps> = ({
   const [isDrawing, setIsDrawing] = useState(false);
   const [dragState, setDragState] = useState<{
       id: string; 
-      part: 'start' | 'end' | 'body'; 
+      part: 'start' | 'end' | 'body' | 'tp' | 'sl' | 'entry'; 
       startMouse: { x: number, y: number };
       initialStart: { time: number, price: number };
       initialEnd: { time: number, price: number };
+      initialEntry?: number;
+      initialSL?: number;
+      initialTP?: number;
   } | null>(null);
   
   const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(null);
@@ -195,14 +230,18 @@ const Chart: React.FC<ChartProps> = ({
       timeScale: { 
         borderColor: '#2a2a2a', 
         timeVisible: true, 
-        rightOffset: 50, 
+        rightOffset: 20, 
         secondsVisible: false, 
-        shiftVisibleRangeOnNewBar: false,
+        shiftVisibleRangeOnNewBar: true,
         allowShiftVisibleRangeOnWhitespaceReplacement: true,
+        minBarSpacing: 0.5,
+        fixLeftEdge: false,
+        fixRightEdge: false,
       },
       rightPriceScale: { 
         borderColor: '#2a2a2a',
         autoScale: true,
+        scaleMargins: { top: 0.1, bottom: 0.1 },
       },
       crosshair: { 
         mode: CrosshairMode.Normal,
@@ -221,6 +260,7 @@ const Chart: React.FC<ChartProps> = ({
       },
       handleScale: { 
         axisPressedMouseMove: { time: true, price: true },
+        axisDoubleClickReset: { time: true, price: true },
         mouseWheel: true, 
         pinch: true,
       },
@@ -321,14 +361,9 @@ const Chart: React.FC<ChartProps> = ({
             if (d.length > 0) {
                 seriesRef.current.setData(d);
                 
-                // When symbol changes, reset both time and price scales
+                // When symbol changes, reset view
                 if (symbolChanged && chartRef.current) {
                     prevSymbolRef.current = symbol;
-                    
-                    // Reset price scale to auto mode
-                    chartRef.current.priceScale('right').applyOptions({
-                        autoScale: true,
-                    });
                     
                     // Fit content after short delay to ensure data is rendered
                     setTimeout(() => {
@@ -365,10 +400,15 @@ const Chart: React.FC<ChartProps> = ({
       if (chartIndicatorSettings?.volume?.enabled && data && data.length > 0) {
           const volumeSeries = chartRef.current.addSeries(HistogramSeries, {
               priceFormat: { type: 'volume' },
-              priceScaleId: 'volume',
+              priceScaleId: '',  // Empty string = overlay, no separate scale
+              lastValueVisible: false,
+              priceLineVisible: false,
+              crosshairMarkerVisible: false,
+              baseLineVisible: false,
           });
           
-          chartRef.current.priceScale('volume').applyOptions({
+          // Set volume to bottom 20% of chart
+          volumeSeries.priceScale().applyOptions({
               scaleMargins: { top: 0.8, bottom: 0 },
           });
           
@@ -496,6 +536,94 @@ const Chart: React.FC<ChartProps> = ({
       }
   }, [indicators, data, chartIndicatorSettings]);
 
+  // Position lines (Entry, SL, TP)
+  useEffect(() => {
+      if (!seriesRef.current || !positions) return;
+      
+      // Remove old position lines
+      positionLinesRef.current.forEach(line => {
+          try { 
+              seriesRef.current?.removePriceLine(line); 
+          } catch(e) {
+              // Line might already be removed
+          }
+      });
+      positionLinesRef.current = [];
+      
+      // Create new lines for each position
+      positions.forEach(pos => {
+          // Entry line
+          const entryLine = seriesRef.current!.createPriceLine({
+              price: pos.entryPrice,
+              color: pos.side === 'long' ? '#22c55e' : '#ef4444',
+              lineWidth: 2,
+              lineStyle: 2, // Dashed
+              axisLabelVisible: true,
+              title: '',
+          });
+          positionLinesRef.current.push(entryLine);
+          
+          // Stop Loss line
+          if (pos.stopLoss) {
+              const slLine = seriesRef.current!.createPriceLine({
+                  price: pos.stopLoss,
+                  color: '#ef4444',
+                  lineWidth: 1,
+                  lineStyle: 2,
+                  axisLabelVisible: true,
+                  title: 'SL',
+              });
+              positionLinesRef.current.push(slLine);
+          }
+          
+          // Take Profit line
+          if (pos.takeProfit) {
+              const tpLine = seriesRef.current!.createPriceLine({
+                  price: pos.takeProfit,
+                  color: '#22c55e',
+                  lineWidth: 1,
+                  lineStyle: 2,
+                  axisLabelVisible: true,
+                  title: 'TP',
+              });
+              positionLinesRef.current.push(tpLine);
+          }
+      });
+      
+      // Calculate Y coordinates for overlay
+      const updateCoords = () => {
+          if (!seriesRef.current) return;
+          const newCoords = new Map<string, { entryY: number, slY?: number, tpY?: number }>();
+          
+          positions.forEach(pos => {
+              const entryY = seriesRef.current!.priceToCoordinate(pos.entryPrice);
+              const slY = pos.stopLoss ? seriesRef.current!.priceToCoordinate(pos.stopLoss) : undefined;
+              const tpY = pos.takeProfit ? seriesRef.current!.priceToCoordinate(pos.takeProfit) : undefined;
+              
+              if (entryY !== null) {
+                  newCoords.set(pos.id, {
+                      entryY: entryY as number,
+                      slY: slY as number | undefined,
+                      tpY: tpY as number | undefined,
+                  });
+              }
+          });
+          
+          setPositionCoords(newCoords);
+      };
+      
+      updateCoords();
+      
+      // Subscribe to chart changes to update coordinates
+      const chart = chartRef.current;
+      if (chart) {
+          chart.timeScale().subscribeVisibleLogicalRangeChange(updateCoords);
+          return () => {
+              chart.timeScale().unsubscribeVisibleLogicalRangeChange(updateCoords);
+          };
+      }
+  }, [positions]);
+
   // --- Interaction Logic ---
 
   const hitTest = (x: number, y: number) => {
@@ -506,6 +634,27 @@ const Chart: React.FC<ChartProps> = ({
               const endPx = toPixel(d.end.time, d.end.price);
               if (startPx && isNearPoint({x, y}, startPx)) return { id: d.id, part: 'start' as const };
               if (endPx && isNearPoint({x, y}, endPx)) return { id: d.id, part: 'end' as const };
+              // Position tool anchor points: entry line, TP line, SL line
+              if ((d.tool === 'longPosition' || d.tool === 'shortPosition') && startPx && endPx && seriesRef.current) {
+                  const entry = d.entryPrice ?? d.start.price;
+                  const tp = d.takeProfit;
+                  const sl = d.stopLoss;
+                  const left = Math.min(startPx.x, endPx.x);
+                  const right = Math.max(startPx.x, endPx.x, left + 250);
+                  const midX = (left + right) / 2;
+                  // TP handle (green dot at midX)
+                  if (tp != null) { const tpY = seriesRef.current.priceToCoordinate(tp); if (tpY != null && isNearPoint({x, y}, {x: midX, y: tpY})) return { id: d.id, part: 'tp' as const }; }
+                  // SL handle (red dot at midX)
+                  if (sl != null) { const slY = seriesRef.current.priceToCoordinate(sl); if (slY != null && isNearPoint({x, y}, {x: midX, y: slY})) return { id: d.id, part: 'sl' as const }; }
+                  // Entry line — anywhere along the entry horizontal line
+                  const entryY = seriesRef.current.priceToCoordinate(entry);
+                  if (entryY != null && Math.abs(y - entryY) < 8 && x >= left && x <= right) return { id: d.id, part: 'entry' as const };
+                  // Width handles: left and right edges only near entry line height
+                  if (entryY != null && Math.abs(y - entryY) < 15) {
+                      if (Math.abs(x - left) < 10) return { id: d.id, part: 'start' as const };
+                      if (Math.abs(x - right) < 10) return { id: d.id, part: 'end' as const };
+                  }
+              }
           }
       }
 
@@ -521,6 +670,24 @@ const Chart: React.FC<ChartProps> = ({
           else if (d.tool === 'horizontal') hit = Math.abs(y - p1.y) < 6;
           else if (d.tool === 'vertical') hit = Math.abs(x - p1.x) < 6;
           else if (d.tool === 'text') hit = isNearPoint({x,y}, p1, 20);
+          else if (d.tool === 'longPosition' || d.tool === 'shortPosition') {
+              // Hit anywhere in the position rectangle area (from TP to SL, left to right)
+              if (seriesRef.current) {
+                  const entry = d.entryPrice ?? d.start.price;
+                  const sl = d.stopLoss ?? d.end.price;
+                  const tp = d.takeProfit ?? entry;
+                  const entryY = seriesRef.current.priceToCoordinate(entry);
+                  const slY = seriesRef.current.priceToCoordinate(sl);
+                  const tpY = seriesRef.current.priceToCoordinate(tp);
+                  if (entryY != null && slY != null && tpY != null) {
+                      const left = Math.min(p1.x, p2.x);
+                      const right = Math.max(p1.x, p2.x, left + 250);
+                      const top = Math.min(entryY, slY, tpY);
+                      const bottom = Math.max(entryY, slY, tpY);
+                      hit = x >= left && x <= right && y >= top - 5 && y <= bottom + 5;
+                  }
+              }
+          }
 
           if (hit) return { id: d.id, part: 'body' as const };
       }
@@ -566,7 +733,10 @@ const Chart: React.FC<ChartProps> = ({
                   part: hit.part,
                   startMouse: { x, y },
                   initialStart: { ...d.start },
-                  initialEnd: { ...d.end }
+                  initialEnd: { ...d.end },
+                  initialEntry: d.entryPrice,
+                  initialSL: d.stopLoss,
+                  initialTP: d.takeProfit,
               });
               chartRef.current!.applyOptions({ handleScroll: false, handleScale: false });
           } else {
@@ -599,7 +769,13 @@ const Chart: React.FC<ChartProps> = ({
       if (activeTool === 'cursor' && !dragState) {
           const hit = hitTest(x, y);
           setHoveredDrawingId(hit ? hit.id : null);
-          chartContainerRef.current!.style.cursor = hit ? (hit.part === 'body' ? 'move' : 'crosshair') : 'default';
+          const cursor = hit
+              ? hit.part === 'body' ? 'move'
+              : hit.part === 'tp' || hit.part === 'sl' || hit.part === 'entry' ? 'ns-resize'
+              : hit.part === 'start' || hit.part === 'end' ? 'ew-resize'
+              : 'crosshair'
+              : 'default';
+          chartContainerRef.current!.style.cursor = cursor;
       } else if (activeTool !== 'cursor') {
           chartContainerRef.current!.style.cursor = 'crosshair';
       }
@@ -620,12 +796,49 @@ const Chart: React.FC<ChartProps> = ({
                   const dt = logic.time - startLogic.time;
                   const dp = logic.price - startLogic.price;
 
-                  onUpdateDrawing(drawing.id, {
+                  const updates: Partial<DrawingObject> = {
                       start: { time: dragState.initialStart.time + dt, price: dragState.initialStart.price + dp },
                       end: { time: dragState.initialEnd.time + dt, price: dragState.initialEnd.price + dp }
-                  });
+                  };
+                  // Move positions — update all price fields together using initial values
+                  if (drawing.tool === 'longPosition' || drawing.tool === 'shortPosition') {
+                      if (dragState.initialEntry != null) updates.entryPrice = dragState.initialEntry + dp;
+                      if (dragState.initialSL != null) updates.stopLoss = dragState.initialSL + dp;
+                      if (dragState.initialTP != null) updates.takeProfit = dragState.initialTP + dp;
+                  }
+                  onUpdateDrawing(drawing.id, updates);
+              } else if (dragState.part === 'tp') {
+                  // Drag TP handle — only update takeProfit price
+                  onUpdateDrawing(drawing.id, { takeProfit: logic.price });
+              } else if (dragState.part === 'sl') {
+                  // Drag SL handle — update stopLoss price
+                  onUpdateDrawing(drawing.id, { stopLoss: logic.price });
+              } else if (dragState.part === 'entry') {
+                  // Drag entry line — move entry price vertically, keep SL/TP distances
+                  const isPosition = drawing.tool === 'longPosition' || drawing.tool === 'shortPosition';
+                  if (isPosition && dragState.initialEntry != null) {
+                      const dp = logic.price - dragState.initialEntry;
+                      const updates: Partial<DrawingObject> = {
+                          entryPrice: logic.price,
+                          start: { ...drawing.start, price: logic.price },
+                      };
+                      if (dragState.initialSL != null) updates.stopLoss = dragState.initialSL + dp;
+                      if (dragState.initialTP != null) updates.takeProfit = dragState.initialTP + dp;
+                      onUpdateDrawing(drawing.id, updates);
+                  }
               } else {
-                  onUpdateDrawing(drawing.id, { [dragState.part]: logic });
+                  // For position tools: start/end only change TIME (width), not price
+                  const isPosition = drawing.tool === 'longPosition' || drawing.tool === 'shortPosition';
+                  if (isPosition) {
+                      // Only update the time component, keep prices unchanged
+                      if (dragState.part === 'start') {
+                          onUpdateDrawing(drawing.id, { start: { time: logic.time, price: drawing.start.price } });
+                      } else {
+                          onUpdateDrawing(drawing.id, { end: { time: logic.time, price: drawing.end.price } });
+                      }
+                  } else {
+                      onUpdateDrawing(drawing.id, { [dragState.part]: logic });
+                  }
               }
           }
       }
@@ -649,8 +862,25 @@ const Chart: React.FC<ChartProps> = ({
                       end: logicEnd,
                       style: { ...defaultStyle, showLabel: false, fontSize: 12 }
                   };
+
+                  // For position tools, auto-calculate entry/SL/TP
+                  if (activeTool === 'longPosition' || activeTool === 'shortPosition') {
+                      const isLong = activeTool === 'longPosition';
+                      const entry = logicStart.price;
+                      const sl = logicEnd.price;
+                      const risk = Math.abs(entry - sl);
+                      const tp = isLong ? entry + risk * 2 : entry - risk * 2;
+                      newDrawing.entryPrice = entry;
+                      newDrawing.stopLoss = sl;
+                      newDrawing.takeProfit = tp;
+                      newDrawing.positionSide = isLong ? 'long' : 'short';
+                      newDrawing.style = { ...defaultStyle, lineColor: '#ffffff', showLabel: true, fontSize: 10 };
+                  }
+
                   onAddDrawing(newDrawing);
                   setSelectedDrawingId(newDrawing.id);
+                  // Auto-reset to cursor after drawing
+                  onDrawingComplete?.();
               }
           }
       }
@@ -680,17 +910,31 @@ const Chart: React.FC<ChartProps> = ({
       const allDrawings = [...drawings];
       if (isDrawing && tempDrawing && dragState?.initialStart && dragState?.initialEnd) {
           // Render temp drawing while dragging to create
-          allDrawings.push({ 
+          const tempStart = toLogic(tempDrawing.start.x, tempDrawing.start.y)!;
+          const tempEnd = toLogic(tempDrawing.end.x, tempDrawing.end.y)!;
+          const isPositionTool = activeTool === 'longPosition' || activeTool === 'shortPosition';
+          const tempObj: any = { 
               id: 'temp', 
               tool: activeTool, 
-              start: toLogic(tempDrawing.start.x, tempDrawing.start.y)!, 
-              end: toLogic(tempDrawing.end.x, tempDrawing.end.y)!, 
+              start: tempStart, 
+              end: tempEnd, 
               style: { 
-                  lineColor: '#2962ff', lineWidth: 2, lineStyle: 0, 
-                  fillColor: '#2962ff', fillOpacity: 0.2, fillEnabled: true,
+                  lineColor: '#ffffff', lineWidth: 2, lineStyle: 0, 
+                  fillColor: '#ffffff', fillOpacity: 0.2, fillEnabled: true,
                   showLabel: false, fontSize: 12
-              } 
-          } as any);
+              }
+          };
+          if (isPositionTool) {
+              const isLong = activeTool === 'longPosition';
+              const entry = tempStart.price;
+              const sl = tempEnd.price;
+              const risk = Math.abs(entry - sl);
+              tempObj.entryPrice = entry;
+              tempObj.stopLoss = sl;
+              tempObj.takeProfit = isLong ? entry + risk * 2 : entry - risk * 2;
+              tempObj.positionSide = isLong ? 'long' : 'short';
+          }
+          allDrawings.push(tempObj);
       }
 
       allDrawings.forEach(d => {
@@ -750,8 +994,208 @@ const Chart: React.FC<ChartProps> = ({
               ctx.font = `${style.fontSize || 16}px Inter`;
               ctx.fillStyle = style.lineColor;
               ctx.fillText(d.text || "Text", p1.x, p1.y);
+          } else if (d.tool === 'longPosition' || d.tool === 'shortPosition') {
+              // Position tool — classic red/green with 4 control points
+              const isLong = d.tool === 'longPosition';
+              const entry = d.entryPrice ?? d.start.price;
+              const sl = d.stopLoss ?? d.end.price;
+              const tp = d.takeProfit ?? (isLong ? entry + (entry - sl) * 2 : entry - (sl - entry) * 2);
+              
+              const entryY = seriesRef.current!.priceToCoordinate(entry);
+              const slY = seriesRef.current!.priceToCoordinate(sl);
+              const tpY = seriesRef.current!.priceToCoordinate(tp);
+              
+              if (entryY != null && slY != null && tpY != null) {
+                  const left = Math.min(p1.x, p2.x);
+                  const right = Math.max(p1.x, p2.x, left + 250);
+                  
+                  // TP zone (profit) — green
+                  ctx.save();
+                  ctx.fillStyle = 'rgba(38, 166, 154, 0.12)';
+                  ctx.fillRect(left, Math.min(entryY, tpY), right - left, Math.abs(tpY - entryY));
+                  ctx.strokeStyle = 'rgba(38, 166, 154, 0.3)';
+                  ctx.lineWidth = 1; ctx.setLineDash([]);
+                  ctx.strokeRect(left, Math.min(entryY, tpY), right - left, Math.abs(tpY - entryY));
+                  ctx.restore();
+                  
+                  // SL zone (loss) — red
+                  ctx.save();
+                  ctx.fillStyle = 'rgba(239, 83, 80, 0.12)';
+                  ctx.fillRect(left, Math.min(entryY, slY), right - left, Math.abs(slY - entryY));
+                  ctx.strokeStyle = 'rgba(239, 83, 80, 0.3)';
+                  ctx.lineWidth = 1; ctx.setLineDash([]);
+                  ctx.strokeRect(left, Math.min(entryY, slY), right - left, Math.abs(slY - entryY));
+                  ctx.restore();
+                  
+                  // Entry line — solid white
+                  ctx.save();
+                  ctx.strokeStyle = '#ffffff';
+                  ctx.lineWidth = 2;
+                  ctx.setLineDash([]);
+                  ctx.beginPath(); ctx.moveTo(left, entryY); ctx.lineTo(right, entryY); ctx.stroke();
+                  ctx.restore();
+                  
+                  // TP line — green
+                  ctx.save();
+                  ctx.strokeStyle = '#26a69a';
+                  ctx.lineWidth = 1.5;
+                  ctx.setLineDash([5, 3]);
+                  ctx.beginPath(); ctx.moveTo(left, tpY); ctx.lineTo(right, tpY); ctx.stroke();
+                  ctx.restore();
+                  
+                  // SL line — red
+                  ctx.save();
+                  ctx.strokeStyle = '#ef5350';
+                  ctx.lineWidth = 1.5;
+                  ctx.setLineDash([5, 3]);
+                  ctx.beginPath(); ctx.moveTo(left, slY); ctx.lineTo(right, slY); ctx.stroke();
+                  ctx.restore();
+                  
+                  // Labels
+                  const drawPositionLabel = (label: string, price: number, y: number, bgColor: string, textColor: string) => {
+                      ctx.save();
+                      const priceText = price.toFixed(price < 1 ? 6 : price < 100 ? 4 : 2);
+                      const fullText = `${label}  ${priceText}`;
+                      ctx.font = 'bold 10px Inter';
+                      const tw = ctx.measureText(fullText).width;
+                      ctx.fillStyle = bgColor;
+                      ctx.beginPath();
+                      ctx.roundRect(right - tw - 18, y - 9, tw + 14, 18, 3);
+                      ctx.fill();
+                      ctx.fillStyle = textColor;
+                      ctx.textBaseline = 'middle';
+                      ctx.fillText(fullText, right - tw - 12, y);
+                      ctx.restore();
+                  };
+                  
+                  drawPositionLabel(isLong ? 'LONG' : 'SHORT', entry, entryY, '#ffffff', '#000000');
+                  drawPositionLabel('TP', tp, tpY, '#26a69a', '#ffffff');
+                  drawPositionLabel('SL', sl, slY, '#ef5350', '#ffffff');
+                  
+                  // R:R ratio + P&L in profit zone center  
+                  const risk = Math.abs(entry - sl);
+                  const reward = Math.abs(tp - entry);
+                  const rr = risk > 0 ? (reward / risk).toFixed(2) : '∞';
+                  const profitPct = ((reward / entry) * 100).toFixed(2);
+                  const lossPct = ((risk / entry) * 100).toFixed(2);
+                  
+                  ctx.save();
+                  ctx.textBaseline = 'middle';
+                  // Profit zone info 
+                  const tpMidY = (Math.min(entryY, tpY) + Math.max(entryY, tpY)) / 2;
+                  ctx.font = 'bold 10px Inter';
+                  ctx.fillStyle = 'rgba(38, 166, 154, 0.7)';
+                  ctx.fillText(`+${profitPct}%`, left + 8, tpMidY - 6);
+                  ctx.font = '9px Inter';
+                  ctx.fillStyle = 'rgba(38, 166, 154, 0.5)';
+                  ctx.fillText(`R:R  1:${rr}`, left + 8, tpMidY + 8);
+                  // Loss zone info
+                  const slMidY = (Math.min(entryY, slY) + Math.max(entryY, slY)) / 2;
+                  ctx.font = 'bold 10px Inter';
+                  ctx.fillStyle = 'rgba(239, 83, 80, 0.7)';
+                  ctx.fillText(`-${lossPct}%`, left + 8, slMidY);
+                  ctx.restore();
+
+                  // Draw anchor dots if selected (4 points: entry-left, entry-right, tp, sl)
+                  if (isSelected) {
+                      const drawAnchorDot = (ax: number, ay: number, color: string) => {
+                          ctx.save();
+                          ctx.fillStyle = color; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
+                          ctx.beginPath(); ctx.arc(ax, ay, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                          ctx.restore();
+                      };
+                      drawAnchorDot(left, entryY, '#ffffff');
+                      drawAnchorDot(right, entryY, '#ffffff');
+                      drawAnchorDot((left + right) / 2, tpY, '#26a69a');
+                      drawAnchorDot((left + right) / 2, slY, '#ef5350');
+                  }
+              }
           }
           ctx.restore();
+
+          // Draw price labels on right side (price scale) for selected drawing or while drawing
+          if (isSelected || d.id === 'temp') {
+              const labelColor = '#2962ff'; // Blue color for labels
+              
+              const drawPriceLabel = (price: number, y: number) => {
+                  ctx.save();
+                  const priceText = price.toFixed(price < 1 ? 6 : price < 100 ? 4 : 2);
+                  ctx.font = 'bold 11px Inter';
+                  const textWidth = ctx.measureText(priceText).width;
+                  const labelWidth = textWidth + 20; // Wider label
+                  const labelHeight = 22;
+                  const labelX = canvas.width - labelWidth - 3;
+                  const labelY = y - labelHeight / 2;
+                  
+                  // Background
+                  ctx.fillStyle = labelColor;
+                  ctx.beginPath();
+                  ctx.roundRect(labelX, labelY, labelWidth, labelHeight, 3);
+                  ctx.fill();
+                  
+                  // Arrow pointing to line
+                  ctx.beginPath();
+                  ctx.moveTo(labelX, y);
+                  ctx.lineTo(labelX - 6, y - 4);
+                  ctx.lineTo(labelX - 6, y + 4);
+                  ctx.closePath();
+                  ctx.fill();
+                  
+                  // Text
+                  ctx.fillStyle = '#ffffff';
+                  ctx.textAlign = 'center';
+                  ctx.textBaseline = 'middle';
+                  ctx.fillText(priceText, labelX + labelWidth / 2, y);
+                  ctx.restore();
+              };
+              
+              // Draw range highlight between two prices
+              const drawPriceRange = (y1: number, y2: number) => {
+                  ctx.save();
+                  const rangeWidth = 85; // Wider range
+                  const rangeX = canvas.width - rangeWidth - 3;
+                  const top = Math.min(y1, y2);
+                  const bottom = Math.max(y1, y2);
+                  const height = bottom - top;
+                  
+                  // Draw range background
+                  ctx.fillStyle = 'rgba(41, 98, 255, 0.15)';
+                  ctx.fillRect(rangeX, top, rangeWidth, height);
+                  
+                  // Draw range border
+                  ctx.strokeStyle = labelColor;
+                  ctx.lineWidth = 1;
+                  ctx.setLineDash([]);
+                  ctx.strokeRect(rangeX, top, rangeWidth, height);
+                  ctx.restore();
+              };
+              
+              // Draw labels based on tool type
+              if (d.tool === 'horizontal') {
+                  drawPriceLabel(d.start.price, p1.y);
+              } else if (d.tool === 'trendline' || d.tool === 'arrow' || d.tool === 'rectangle') {
+                  // Draw range highlight first (below labels)
+                  if (Math.abs(p1.y - p2.y) > 10) {
+                      drawPriceRange(p1.y, p2.y);
+                  }
+                  // Show both start and end prices
+                  drawPriceLabel(d.start.price, p1.y);
+                  if (Math.abs(p1.y - p2.y) > 25) { // Only show second if not too close
+                      drawPriceLabel(d.end.price, p2.y);
+                  }
+              } else if (d.tool === 'fibonacci') {
+                  // Draw range for fib
+                  drawPriceRange(p1.y, p2.y);
+                  // Show fib levels prices
+                  const levels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+                  const priceRange = d.end.price - d.start.price;
+                  levels.forEach(l => {
+                      const levelPrice = d.start.price + priceRange * l;
+                      const y = p1.y + (p2.y - p1.y) * l;
+                      drawPriceLabel(levelPrice, y);
+                  });
+              }
+          }
 
           if (isSelected) {
               const drawAnchor = (x:number, y:number) => {
@@ -1297,7 +1741,7 @@ const Chart: React.FC<ChartProps> = ({
                                         : 'bg-[#111] border-[#222] hover:border-[#333]'
                                 }`}>
                                     <div className="flex items-center gap-3">
-                                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center">
+                                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-gray-600 to-gray-700 flex items-center justify-center">
                                             <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                                             </svg>
@@ -1325,7 +1769,7 @@ const Chart: React.FC<ChartProps> = ({
                                         : 'bg-[#111] border-[#222] hover:border-[#333]'
                                 }`}>
                                     <div className="flex items-center gap-3">
-                                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
+                                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-gray-600 to-gray-700 flex items-center justify-center">
                                             <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
                                             </svg>
@@ -1421,6 +1865,346 @@ const Chart: React.FC<ChartProps> = ({
                     </div>
                 </div>
             </>
+        )}
+        
+        {/* Position Overlays with info/buttons - positioned using chart coordinates */}
+        {positions.map(pos => {
+            const coords = positionCoords.get(pos.id);
+            if (!coords || coords.entryY === null) return null;
+            
+            const pnl = pos.side === 'long' 
+                ? (currentPrice - pos.entryPrice) * pos.quantity
+                : (pos.entryPrice - currentPrice) * pos.quantity;
+            const pnlPercent = ((pos.side === 'long' 
+                ? (currentPrice - pos.entryPrice) 
+                : (pos.entryPrice - currentPrice)) / pos.entryPrice) * 100;
+            const isProfit = pnl >= 0;
+            
+            // Calculate SL/TP PnL
+            const slPnl = pos.stopLoss ? (pos.side === 'long' 
+                ? (pos.stopLoss - pos.entryPrice) * pos.quantity
+                : (pos.entryPrice - pos.stopLoss) * pos.quantity) : 0;
+            const tpPnl = pos.takeProfit ? (pos.side === 'long'
+                ? (pos.takeProfit - pos.entryPrice) * pos.quantity
+                : (pos.entryPrice - pos.takeProfit) * pos.quantity) : 0;
+            
+            return (
+                <React.Fragment key={pos.id}>
+                    {/* Entry line overlay */}
+                    <div 
+                        className="absolute left-0 right-14 pointer-events-auto z-20"
+                        style={{ top: coords.entryY }}
+                    >
+                        {/* Position info badge */}
+                        <div className={`absolute left-2 -top-3 px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 ${
+                            pos.side === 'long' ? 'bg-green-500/90 text-white' : 'bg-red-500/90 text-white'
+                        }`}>
+                            <span>{pos.side === 'long' ? '▲ LONG' : '▼ SHORT'}</span>
+                            <span className="opacity-70">@ ${pos.entryPrice.toFixed(2)}</span>
+                            <span className="ml-1">x{pos.quantity}</span>
+                            <button 
+                                onClick={() => onClosePosition?.(pos.id)}
+                                className="ml-1 p-0.5 hover:bg-white/20 rounded"
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                            </button>
+                        </div>
+                        
+                        {/* PnL badge - moved left */}
+                        <div className={`absolute right-2 -top-3 px-2 py-0.5 rounded text-[10px] font-bold font-mono ${
+                            isProfit ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
+                        }`}>
+                            {isProfit ? '+' : ''}{pnl.toFixed(2)} USD ({pnlPercent.toFixed(2)}%)
+                        </div>
+                        
+                        {/* Action buttons - drag to place SL/TP */}
+                        {(!pos.stopLoss || !pos.takeProfit) && (
+                            <div className="absolute left-1/2 -translate-x-1/2 -bottom-5 flex gap-1">
+                                {!pos.stopLoss && (
+                                    <button
+                                        className="px-2 py-0.5 bg-red-500/80 hover:bg-red-500 text-white text-[9px] font-bold rounded cursor-grab active:cursor-grabbing"
+                                        onMouseDown={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            // Create initial SL at entry price and start dragging
+                                            const initialSL = pos.side === 'long' 
+                                                ? pos.entryPrice * 0.98  // 2% below for long
+                                                : pos.entryPrice * 1.02; // 2% above for short
+                                            onUpdatePosition?.(pos.id, { stopLoss: initialSL });
+                                            setDraggingSlTp({ posId: pos.id, type: 'sl', startY: e.clientY, isNew: true });
+                                            chartRef.current?.applyOptions({ handleScroll: false, handleScale: false });
+                                        }}
+                                        onTouchStart={(e) => {
+                                            e.stopPropagation();
+                                            const touch = e.touches[0];
+                                            const initialSL = pos.side === 'long' 
+                                                ? pos.entryPrice * 0.98 
+                                                : pos.entryPrice * 1.02;
+                                            onUpdatePosition?.(pos.id, { stopLoss: initialSL });
+                                            setDraggingSlTp({ posId: pos.id, type: 'sl', startY: touch.clientY, isNew: true });
+                                            chartRef.current?.applyOptions({ handleScroll: false, handleScale: false });
+                                        }}
+                                    >
+                                        + SL ↕
+                                    </button>
+                                )}
+                                {!pos.takeProfit && (
+                                    <button
+                                        className="px-2 py-0.5 bg-green-500/80 hover:bg-green-500 text-white text-[9px] font-bold rounded cursor-grab active:cursor-grabbing"
+                                        onMouseDown={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            // Create initial TP at entry price and start dragging
+                                            const initialTP = pos.side === 'long'
+                                                ? pos.entryPrice * 1.02  // 2% above for long
+                                                : pos.entryPrice * 0.98; // 2% below for short
+                                            onUpdatePosition?.(pos.id, { takeProfit: initialTP });
+                                            setDraggingSlTp({ posId: pos.id, type: 'tp', startY: e.clientY, isNew: true });
+                                            chartRef.current?.applyOptions({ handleScroll: false, handleScale: false });
+                                        }}
+                                        onTouchStart={(e) => {
+                                            e.stopPropagation();
+                                            const touch = e.touches[0];
+                                            const initialTP = pos.side === 'long'
+                                                ? pos.entryPrice * 1.02
+                                                : pos.entryPrice * 0.98;
+                                            onUpdatePosition?.(pos.id, { takeProfit: initialTP });
+                                            setDraggingSlTp({ posId: pos.id, type: 'tp', startY: touch.clientY, isNew: true });
+                                            chartRef.current?.applyOptions({ handleScroll: false, handleScale: false });
+                                        }}
+                                    >
+                                        + TP ↕
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                    
+                    {/* Stop Loss draggable overlay */}
+                    {pos.stopLoss && coords.slY !== undefined && (
+                        <div 
+                            className="absolute left-0 right-14 pointer-events-auto z-20 cursor-ns-resize group"
+                            style={{ top: coords.slY }}
+                            onMouseDown={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setDraggingSlTp({ posId: pos.id, type: 'sl', startY: e.clientY, startPrice: pos.stopLoss! });
+                                chartRef.current?.applyOptions({ handleScroll: false, handleScale: false });
+                            }}
+                            onTouchStart={(e) => {
+                                e.stopPropagation();
+                                const touch = e.touches[0];
+                                setDraggingSlTp({ posId: pos.id, type: 'sl', startY: touch.clientY, startPrice: pos.stopLoss! });
+                                chartRef.current?.applyOptions({ handleScroll: false, handleScale: false });
+                            }}
+                        >
+                            <div className="h-1 bg-red-500/50 group-hover:bg-red-500/80 transition-colors" />
+                            <div className="absolute left-2 -top-3 px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-2 bg-red-500/90 text-white">
+                                <svg className="w-3 h-3 cursor-grab" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M8 6h2v2H8V6zm6 0h2v2h-2V6zM8 11h2v2H8v-2zm6 0h2v2h-2v-2zm-6 5h2v2H8v-2zm6 0h2v2h-2v-2z"/>
+                                </svg>
+                                <span>SL @ ${pos.stopLoss.toFixed(2)}</span>
+                                <span className={`${slPnl >= 0 ? 'text-green-300' : 'text-red-200'}`}>
+                                    ({slPnl >= 0 ? '+' : ''}{slPnl.toFixed(2)})
+                                </span>
+                            </div>
+                        </div>
+                    )}
+                    
+                    {/* Take Profit draggable overlay */}
+                    {pos.takeProfit && coords.tpY !== undefined && (
+                        <div 
+                            className="absolute left-0 right-14 pointer-events-auto z-20 cursor-ns-resize group"
+                            style={{ top: coords.tpY }}
+                            onMouseDown={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setDraggingSlTp({ posId: pos.id, type: 'tp', startY: e.clientY, startPrice: pos.takeProfit! });
+                                chartRef.current?.applyOptions({ handleScroll: false, handleScale: false });
+                            }}
+                            onTouchStart={(e) => {
+                                e.stopPropagation();
+                                const touch = e.touches[0];
+                                setDraggingSlTp({ posId: pos.id, type: 'tp', startY: touch.clientY, startPrice: pos.takeProfit! });
+                                chartRef.current?.applyOptions({ handleScroll: false, handleScale: false });
+                            }}
+                        >
+                            <div className="h-1 bg-green-500/50 group-hover:bg-green-500/80 transition-colors" />
+                            <div className="absolute left-2 -top-3 px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-2 bg-green-500/90 text-white">
+                                <svg className="w-3 h-3 cursor-grab" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M8 6h2v2H8V6zm6 0h2v2h-2V6zM8 11h2v2H8v-2zm6 0h2v2h-2v-2zm-6 5h2v2H8v-2zm6 0h2v2h-2v-2z"/>
+                                </svg>
+                                <span>TP @ ${pos.takeProfit.toFixed(2)}</span>
+                                <span className={`${tpPnl >= 0 ? 'text-green-200' : 'text-red-300'}`}>
+                                    ({tpPnl >= 0 ? '+' : ''}{tpPnl.toFixed(2)})
+                                </span>
+                            </div>
+                        </div>
+                    )}
+                </React.Fragment>
+            );
+        })}
+        
+        {/* Global mouse/touch handlers for SL/TP drag */}
+        {draggingSlTp && (
+            <div 
+                className="fixed inset-0 z-50 cursor-ns-resize"
+                onMouseMove={(e) => {
+                    if (!draggingSlTp || !seriesRef.current) return;
+                    const rect = chartContainerRef.current?.getBoundingClientRect();
+                    if (!rect) return;
+                    const y = e.clientY - rect.top;
+                    const newPrice = seriesRef.current.coordinateToPrice(y as Coordinate);
+                    if (newPrice !== null) {
+                        lastDragPriceRef.current = newPrice as number;
+                        const update = draggingSlTp.type === 'sl' 
+                            ? { stopLoss: newPrice as number }
+                            : { takeProfit: newPrice as number };
+                        onUpdatePosition?.(draggingSlTp.posId, update);
+                    }
+                }}
+                onMouseUp={() => {
+                    const dragInfo = draggingSlTpRef.current;
+                    const finalPrice = lastDragPriceRef.current;
+                    console.log('MouseUp', { dragInfo, finalPrice, dontShowConfirmation });
+                    
+                    if (dragInfo && finalPrice) {
+                        if (dontShowConfirmation) {
+                            // Already confirmed - just save
+                            console.log('Skipping confirmation');
+                        } else {
+                            // Show confirmation modal
+                            console.log('Showing confirmation modal');
+                            setPendingSlTp({ 
+                                posId: dragInfo.posId, 
+                                type: dragInfo.type, 
+                                price: finalPrice,
+                                originalPrice: dragInfo.isNew ? undefined : dragInfo.startPrice 
+                            });
+                        }
+                    }
+                    setDraggingSlTp(null);
+                    lastDragPriceRef.current = null;
+                    chartRef.current?.applyOptions({ handleScroll: true, handleScale: true });
+                }}
+                onTouchMove={(e) => {
+                    if (!draggingSlTp || !seriesRef.current) return;
+                    const rect = chartContainerRef.current?.getBoundingClientRect();
+                    if (!rect) return;
+                    const touch = e.touches[0];
+                    const y = touch.clientY - rect.top;
+                    const newPrice = seriesRef.current.coordinateToPrice(y as Coordinate);
+                    if (newPrice !== null) {
+                        lastDragPriceRef.current = newPrice as number;
+                        const update = draggingSlTp.type === 'sl' 
+                            ? { stopLoss: newPrice as number }
+                            : { takeProfit: newPrice as number };
+                        onUpdatePosition?.(draggingSlTp.posId, update);
+                    }
+                }}
+                onTouchEnd={() => {
+                    const dragInfo = draggingSlTpRef.current;
+                    const finalPrice = lastDragPriceRef.current;
+                    
+                    if (dragInfo && finalPrice) {
+                        if (dontShowConfirmation) {
+                            // Already confirmed - just save
+                        } else {
+                            // Show confirmation modal
+                            setPendingSlTp({ 
+                                posId: dragInfo.posId, 
+                                type: dragInfo.type, 
+                                price: finalPrice,
+                                originalPrice: dragInfo.isNew ? undefined : dragInfo.startPrice 
+                            });
+                        }
+                    }
+                    setDraggingSlTp(null);
+                    lastDragPriceRef.current = null;
+                    chartRef.current?.applyOptions({ handleScroll: true, handleScale: true });
+                }}
+            />
+        )}
+        
+        {/* SL/TP Confirmation Modal */}
+        {pendingSlTp && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm">
+                <div className="bg-[#1a1a1a] border border-[#333] rounded-2xl shadow-2xl w-[300px] overflow-hidden">
+                    {/* Header */}
+                    <div className={`px-4 py-3 ${
+                        pendingSlTp.type === 'sl' ? 'bg-red-500/20' : 'bg-green-500/20'
+                    }`}>
+                        <h3 className={`font-bold text-lg ${
+                            pendingSlTp.type === 'sl' ? 'text-red-400' : 'text-green-400'
+                        }`}>
+                            {pendingSlTp.type === 'sl' ? '🛑 Stop Loss' : '🎯 Take Profit'}
+                        </h3>
+                    </div>
+                    
+                    {/* Content */}
+                    <div className="p-4">
+                        <div className="text-center mb-4">
+                            <p className="text-gray-400 text-sm mb-2">Установить на цену:</p>
+                            <p className={`text-2xl font-bold font-mono ${
+                                pendingSlTp.type === 'sl' ? 'text-red-400' : 'text-green-400'
+                            }`}>
+                                ${pendingSlTp.price.toFixed(2)}
+                            </p>
+                        </div>
+                        
+                        {/* Buttons */}
+                        <div className="flex gap-2">
+                            <button
+                                onClick={() => {
+                                    // Cancel - revert to original or remove
+                                    if (pendingSlTp.originalPrice) {
+                                        const update = pendingSlTp.type === 'sl'
+                                            ? { stopLoss: pendingSlTp.originalPrice }
+                                            : { takeProfit: pendingSlTp.originalPrice };
+                                        onUpdatePosition?.(pendingSlTp.posId, update);
+                                    } else {
+                                        const update = pendingSlTp.type === 'sl'
+                                            ? { stopLoss: undefined }
+                                            : { takeProfit: undefined };
+                                        onUpdatePosition?.(pendingSlTp.posId, update);
+                                    }
+                                    setPendingSlTp(null);
+                                }}
+                                className="flex-1 py-2.5 bg-gray-700 hover:bg-gray-600 text-white font-medium rounded-lg transition-colors"
+                            >
+                                Отмена
+                            </button>
+                            <button
+                                onClick={() => {
+                                    // Confirm - already saved, just close
+                                    setPendingSlTp(null);
+                                }}
+                                className={`flex-1 py-2.5 font-bold rounded-lg transition-colors ${
+                                    pendingSlTp.type === 'sl' 
+                                        ? 'bg-red-500 hover:bg-red-600 text-white'
+                                        : 'bg-green-500 hover:bg-green-600 text-white'
+                                }`}
+                            >
+                                Подтвердить ✓
+                            </button>
+                        </div>
+                        
+                        {/* Don't show again */}
+                        <label className="flex items-center justify-center gap-2 mt-4 pt-3 border-t border-[#333] cursor-pointer">
+                            <input 
+                                type="checkbox"
+                                checked={dontShowConfirmation}
+                                onChange={(e) => {
+                                    setDontShowConfirmation(e.target.checked);
+                                    localStorage.setItem('tv_hide_sltp_confirmation', e.target.checked.toString());
+                                }}
+                                className="w-4 h-4 rounded bg-gray-700 border-gray-600"
+                            />
+                            <span className="text-xs text-gray-400">Больше не спрашивать</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
         )}
     </div>
   );

@@ -162,6 +162,9 @@ const AIQuickActions: React.FC<AIQuickActionsProps> = ({
     }, 800);
   }, [chartData, symbol, timeframe, isAnalyzing, drawWithAnimation]);
   
+  // Component disabled - returning null
+  return null;
+  
   if (!isVisible || !chartData || chartData.length < 30) return null;
   
   return (
@@ -174,8 +177,8 @@ const AIQuickActions: React.FC<AIQuickActionsProps> = ({
           disabled={isAnalyzing}
           className={`group relative flex items-center gap-2 px-3 py-2 rounded-xl transition-all duration-300 shadow-lg ${
             isAnalyzing && lastAction === 'full'
-              ? 'bg-purple-500 text-white scale-105'
-              : 'bg-[var(--bg-secondary)]/90 backdrop-blur-md border border-[var(--border-color)] text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] hover:border-purple-500 hover:scale-105'
+              ? 'bg-white text-black scale-105'
+              : 'bg-[var(--bg-secondary)]/90 backdrop-blur-md border border-[var(--border-color)] text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] hover:border-gray-400 hover:scale-105'
           }`}
         >
           {isAnalyzing && lastAction === 'full' ? (
@@ -184,7 +187,7 @@ const AIQuickActions: React.FC<AIQuickActionsProps> = ({
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
             </svg>
           ) : (
-            <svg className="w-5 h-5 text-purple-400 group-hover:text-purple-300" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+            <svg className="w-5 h-5 text-gray-400 group-hover:text-white" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
             </svg>
           )}
@@ -202,8 +205,8 @@ const AIQuickActions: React.FC<AIQuickActionsProps> = ({
             title="Draw Supply & Demand Zones"
             className={`flex items-center justify-center w-10 h-10 rounded-lg transition-all duration-200 shadow-md ${
               isAnalyzing && lastAction === 'zones'
-                ? 'bg-emerald-500 text-white animate-pulse'
-                : 'bg-[var(--bg-secondary)]/90 backdrop-blur-md border border-[var(--border-color)] text-emerald-400 hover:bg-emerald-500/20 hover:border-emerald-500'
+                ? 'bg-gray-300 text-black animate-pulse'
+                : 'bg-[var(--bg-secondary)]/90 backdrop-blur-md border border-[var(--border-color)] text-gray-400 hover:bg-gray-500/20 hover:border-gray-400'
             }`}
           >
             {isAnalyzing && lastAction === 'zones' ? (
@@ -225,8 +228,8 @@ const AIQuickActions: React.FC<AIQuickActionsProps> = ({
             title="Draw Support & Resistance"
             className={`flex items-center justify-center w-10 h-10 rounded-lg transition-all duration-200 shadow-md ${
               isAnalyzing && lastAction === 'levels'
-                ? 'bg-blue-500 text-white animate-pulse'
-                : 'bg-[var(--bg-secondary)]/90 backdrop-blur-md border border-[var(--border-color)] text-blue-400 hover:bg-blue-500/20 hover:border-blue-500'
+                ? 'bg-gray-300 text-black animate-pulse'
+                : 'bg-[var(--bg-secondary)]/90 backdrop-blur-md border border-[var(--border-color)] text-gray-400 hover:bg-gray-500/20 hover:border-gray-400'
             }`}
           >
             {isAnalyzing && lastAction === 'levels' ? (

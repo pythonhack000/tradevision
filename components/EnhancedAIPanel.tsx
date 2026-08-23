@@ -116,7 +116,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
       <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
         isUser 
           ? 'bg-[var(--accent-primary)]' 
-          : 'bg-gradient-to-br from-purple-500 to-blue-500'
+          : 'bg-gradient-to-br from-gray-700 to-gray-800'
       }`}>
         {isUser ? (
           <User className="w-4 h-4 text-white" />
@@ -526,7 +526,7 @@ export const EnhancedAIPanel: React.FC<EnhancedAIPanelProps> = ({
       {/* Header */}
       <div className="px-4 py-3 border-b border-[var(--border-color)] flex items-center justify-between bg-[var(--bg-secondary)]">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-gray-700 to-gray-800 flex items-center justify-center">
             <Sparkles className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -595,7 +595,7 @@ export const EnhancedAIPanel: React.FC<EnhancedAIPanelProps> = ({
         {/* Loading Indicator */}
         {isLoading && !typingMessageId && (
           <div className="flex gap-3">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-gray-700 to-gray-800 flex items-center justify-center">
               <Bot className="w-4 h-4 text-white" />
             </div>
             <div className="flex items-center gap-1">

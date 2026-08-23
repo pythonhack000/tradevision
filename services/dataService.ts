@@ -112,12 +112,12 @@ export const fetchHistoricalData = async (symbol: string, timeframe: Timeframe):
     
     console.log(`Fetching data for ${symbol} -> ${binanceSymbol}`);
     
-    // Create abort controller for timeout - increased to 10 seconds
+    // Create abort controller for timeout
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
     
     // Retry logic
-    const maxRetries = 3;
+    const maxRetries = 2;
     let lastError: string = '';
     
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
@@ -166,9 +166,9 @@ export const fetchHistoricalData = async (symbol: string, timeframe: Timeframe):
                 console.warn(`Attempt ${attempt}/${maxRetries}: ${lastError}`);
             }
             
-            // Wait before retry (exponential backoff)
+            // Wait before retry (shorter backoff)
             if (attempt < maxRetries) {
-                await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+                await new Promise(resolve => setTimeout(resolve, 500 * attempt));
             }
         }
     }

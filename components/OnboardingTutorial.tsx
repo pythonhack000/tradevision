@@ -147,11 +147,11 @@ export const OnboardingTutorial: React.FC<OnboardingTutorialProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
-      <div className="bg-gradient-to-br from-[#1a1a2e] to-[#16213e] border border-[var(--accent-blue)]/30 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-in">
+      <div className="bg-gradient-to-br from-[#1a1a1a] to-[#0a0a0a] border border-gray-700/30 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-in">
         {/* Progress Bar */}
         <div className="h-1 bg-[var(--bg-primary)]">
           <div
-            className="h-full bg-gradient-to-r from-[var(--accent-blue)] to-purple-500 transition-all duration-300"
+            className="h-full bg-gradient-to-r from-gray-400 to-white transition-all duration-300"
             style={{ width: `${((currentStep + 1) / TUTORIAL_STEPS.length) * 100}%` }}
           />
         </div>

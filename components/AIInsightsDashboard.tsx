@@ -316,7 +316,7 @@ export const AIInsightsDashboard: React.FC<AIInsightsDashboardProps> = ({
           id: `pattern-${p.name}`,
           type: 'pattern',
           title: `${p.name} Detected`,
-          description: `${p.direction === 'bullish' ? '📈' : '📉'} ${p.type} pattern with ${p.confidence}% confidence. Target: $${p.target.toLocaleString()}`,
+          description: `${p.direction === 'bullish' ? '[BULL]' : '[BEAR]'} ${p.type} pattern with ${p.confidence}% confidence. Target: $${p.target.toLocaleString()}`,
           importance: p.confidence > 75 ? 'high' : 'medium',
           timestamp: Date.now(),
           data: p,
@@ -401,7 +401,7 @@ export const AIInsightsDashboard: React.FC<AIInsightsDashboardProps> = ({
         {/* Header */}
         <div className="px-6 py-4 border-b border-[var(--border-color)] flex items-center justify-between bg-[var(--bg-secondary)]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-gray-700 to-gray-800 flex items-center justify-center">
               <Sparkles className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -576,7 +576,7 @@ export const AIInsightsDashboard: React.FC<AIInsightsDashboardProps> = ({
                         <div key={i} className="flex items-center justify-between p-2 rounded-lg bg-[var(--bg-tertiary)]">
                           <div className="flex items-center gap-2">
                             <span className={p.direction === 'bullish' ? 'text-green-400' : 'text-red-400'}>
-                              {p.direction === 'bullish' ? '📈' : '📉'}
+                              {p.direction === 'bullish' ? '+' : '-'}
                             </span>
                             <span className="text-sm text-[var(--text-primary)]">{p.name}</span>
                           </div>

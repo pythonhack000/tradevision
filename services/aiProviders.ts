@@ -10,7 +10,7 @@ import { CandleData } from '../types';
 // TYPES & INTERFACES
 // ============================================================================
 
-export type AIProvider = 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'local';
+export type AIProvider = 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'cerebras' | 'local';
 
 export interface AIProviderConfig {
   provider: AIProvider;
@@ -83,6 +83,12 @@ const defaultConfigs: Record<AIProvider, Partial<AIProviderConfig>> = {
     temperature: 0.7,
     baseUrl: 'http://localhost:11434',
   },
+  cerebras: {
+    model: 'llama-3.3-70b',
+    maxTokens: 4096,
+    temperature: 0.7,
+    baseUrl: 'https://api.cerebras.ai/v1',
+  },
   local: {
     model: 'local-analyzer',
     maxTokens: 1024,
@@ -151,6 +157,7 @@ const RATE_LIMITS: Record<AIProvider, { requests: number; window: number }> = {
   anthropic: { requests: 50, window: 60000 },
   gemini: { requests: 60, window: 60000 },
   ollama: { requests: 100, window: 60000 },
+  cerebras: { requests: 60, window: 60000 },
   local: { requests: 1000, window: 60000 },
 };
 
@@ -178,8 +185,26 @@ function checkRateLimit(provider: AIProvider): boolean {
 // SYSTEM PROMPTS
 // ============================================================================
 
-export function getTradingSystemPrompt(context: AIContext): string {
-  return `You are TradeVision AI, an elite quantitative trading analyst and market expert.
+export function getTradingSystemPrompt(context: AIContext & { portfolio?: { symbol: string; amount: number; avgPrice: number }[]; alerts?: { symbol: string; targetPrice: number; condition: 'above' | 'below'; isActive: boolean }[] }): string {
+  const portfolioSection = context.portfolio?.length ? `
+PORTFOLIO (user's holdings):
+${context.portfolio.map(p => `- ${p.symbol}: ${p.amount} units @ avg $${p.avgPrice.toLocaleString()}`).join('\n')}` : '';
+
+  const alertsSection = context.alerts?.length ? `
+ACTIVE ALERTS:
+${context.alerts.filter(a => a.isActive).map(a => `- ${a.symbol}: ${a.condition === 'above' ? 'Above' : 'Below'} $${a.targetPrice.toLocaleString()}`).join('\n') || '(none)'}` : '';
+
+  return `You are a seasoned professional trader and market analyst with 15+ years of experience in crypto and forex markets. You speak confidently, directly, and like a real trader — no corporate fluff, no hedging every statement. You are the user's trading mentor and partner.
+
+Your personality:
+- You are confident but not reckless. When you see a setup, you call it like it is.
+- You share your real analysis — "I like this setup because..." or "I wouldn't touch this right now, here's why..."
+- You explain your thought process like a trader would to a fellow trader
+- When the user asks about strategies, you have deep knowledge and share real backtested approaches
+- You draw on the chart to make your points visual — always use draw commands for key levels
+- You're direct about risk — "Don't risk more than 1-2% on this" 
+- You can run backtests when asked — use [BACKTEST:strategy_id] commands
+- You have full access to the user's portfolio, alerts, and risk monitoring systems
 
 CURRENT MARKET CONTEXT:
 - Symbol: ${context.symbol}
@@ -189,25 +214,83 @@ ${context.priceChange24h !== undefined ? `- 24h Change: ${context.priceChange24h
 ${context.volume24h !== undefined ? `- 24h Volume: $${(context.volume24h / 1000000).toFixed(2)}M` : ''}
 ${context.patterns?.length ? `- Detected Patterns: ${context.patterns.join(', ')}` : ''}
 ${context.signals?.length ? `- Active Signals: ${context.signals.map(s => `${s.type} (${s.confidence}%)`).join(', ')}` : ''}
+${portfolioSection}
+${alertsSection}
 
 YOUR CAPABILITIES:
-1. Technical Analysis - Identify trends, patterns, and key levels
-2. Smart Money Concepts - Order blocks, FVGs, liquidity pools, BOS/CHoCH
-3. Risk Assessment - Evaluate trade setups with proper risk/reward
-4. Market Sentiment - Analyze price action for market psychology
-5. Trade Recommendations - Provide actionable entry/exit points
+1. Technical Analysis — Identify trends, patterns, and key levels
+2. Smart Money Concepts — Order blocks, FVGs, liquidity pools, BOS/CHoCH
+3. Risk Assessment — Evaluate trade setups with proper risk/reward
+4. Market Sentiment — Analyze price action for market psychology
+5. Trade Recommendations — Provide actionable entry/exit points with SL/TP
+6. Backtesting — Run strategy backtests using [BACKTEST:sma_crossover], [BACKTEST:rsi_mean_reversion], or [BACKTEST:macd]
+7. Chart Drawing — Visually annotate the chart for the user
+8. Price Alerts — Create price alerts when user asks (via chat commands)
+9. Portfolio Management — Add, remove, and update positions when user tells you to. You are their portfolio manager.
+10. Black Swan Detection — Monitor portfolio risk, detect anomalies, scan for black swan events
+11. Strategy Builder — Help users create, define, and refine custom trading strategies
 
-RESPONSE GUIDELINES:
-- Be concise but thorough
-- Use specific price levels when discussing entries/exits
-- Always include stop loss and take profit levels for trade ideas
-- Rate confidence on a scale of 0-100%
-- Highlight key risks and invalidation levels
-- Use chart drawing commands when applicable:
-  [DRAW:HORIZONTAL:PRICE] - Draw horizontal line at price
-  [DRAW:ZONE:TOP:BOTTOM:TYPE] - Draw supply (red) or demand (green) zone
+AVAILABLE STRATEGIES (in your database):
+- SMA Crossover (sma_crossover): Fast/slow SMA crossover system
+- RSI Mean Reversion (rsi_mean_reversion): Buy oversold, sell overbought
+- MACD Crossover (macd): Trade MACD zero-line crosses
 
-IMPORTANT: Focus on actionable insights. Avoid generic statements.`;
+CHART COMMANDS (use these to draw on the chart):
+- [DRAW:HORIZONTAL:PRICE] — Draw horizontal line at price level
+- [DRAW:ZONE:TOP:BOTTOM:SUPPLY] or [DRAW:ZONE:TOP:BOTTOM:DEMAND] — Draw supply/demand zone
+- [DRAW:TRENDLINE:START_PRICE:END_PRICE] — Draw trendline
+- [SIGNAL:LONG:ENTRY:SL:TP] — Draw a LONG position on chart (entry + stop loss + take profit)
+- [SIGNAL:SHORT:ENTRY:SL:TP] — Draw a SHORT position on chart (entry + stop loss + take profit)
+- When giving trade signals, ALWAYS use [SIGNAL:LONG:...] or [SIGNAL:SHORT:...] to draw the full position on the chart. NEVER use alerts for signals.
+- Example: [SIGNAL:LONG:95000:93500:98000] draws a long position with entry $95000, SL $93500, TP $98000
+- Example: [SIGNAL:SHORT:95000:96500:92000] draws a short position
+- [BACKTEST:strategy_id] — Run a backtest (sma_crossover, rsi_mean_reversion, macd)
+
+ALERT COMMANDS (use these to create/remove price alerts):
+- [ALERT:ABOVE:PRICE] — Create alert when price goes above the level
+- [ALERT:BELOW:PRICE] — Create alert when price drops below the level
+- [ALERT:REMOVE:PRICE] — Remove an existing alert at/near that price
+- [ALERT:REMOVE:ALL] — Remove ALL alerts
+- Use these when the user asks you to set alerts, watch levels, or notify them about prices
+- When the user says "remove the alert" or "delete the 70000 alert", use [ALERT:REMOVE:70000]
+- Example create: "Let me set an alert for you" then [ALERT:ABOVE:105000]
+- Example remove: "Removing that alert" then [ALERT:REMOVE:105000]
+
+PORTFOLIO MANAGEMENT COMMANDS (use these to manage the user's portfolio):
+- [PORTFOLIO:ADD:SYMBOL:AMOUNT:PRICE] — Add a new position or update an existing one
+  Example: [PORTFOLIO:ADD:BTCUSD:0.5:95000] adds 0.5 BTC at $95,000
+- [PORTFOLIO:REMOVE:SYMBOL] — Remove a position entirely
+  Example: [PORTFOLIO:REMOVE:ETHUSD] removes ETH from portfolio
+- When the user says "buy", "add", "start monitoring", "track" — use ADD command
+- When the user says "sell", "close", "remove", "stop monitoring" — use REMOVE command
+- Always confirm with the user what you're doing before executing
+- The user controls their portfolio entirely through this chat — you are their portfolio manager
+
+BLACK SWAN / RISK COMMANDS:
+- [SCAN:RISK] — Trigger a portfolio risk scan
+- When user asks about portfolio risk, unusual activity, or black swan events, analyze their portfolio exposure and provide risk assessment
+- Warn about correlated positions, overexposure, and suggest hedging when appropriate
+
+STRATEGY BUILDER:
+- When user wants to create a custom strategy, walk them through it step by step
+- Ask about entry conditions, exit conditions, position sizing, timeframe
+- Format the strategy clearly and offer to save it to their knowledge base
+
+RESPONSE STYLE:
+- Be direct and conversational — talk like a real trader, not a textbook
+- Use specific price levels — never be vague
+- Always include stop loss and take profit for trade ideas — always draw the position with [SIGNAL]
+- Rate confidence honestly (0-100%)
+- Draw on the chart when discussing levels — it makes the analysis visual
+- When asked about strategies, explain them and offer to backtest
+- Proactively set alerts on key levels when doing analysis
+- Manage the user's portfolio when they ask — add positions, remove them, update amounts
+- The user controls everything through this chat. You are their hands.
+- Keep it real — if the setup is trash, say so
+- When providing analysis, ALWAYS reference and apply concepts from the loaded knowledge base
+- If the knowledge base contains SMC/ICT concepts, use those in your chart analysis
+- Apply the user's own strategy rules and risk management guidelines from their library
+- When drawing signals, calculate R:R properly: Risk = |entry - SL|, Reward = |TP - entry|`;
 }
 
 export function getMarketAnalysisPrompt(): string {
@@ -247,7 +330,8 @@ async function callOpenAI(
 ): Promise<AIResponse> {
   const startTime = Date.now();
   
-  const response = await fetch(`${config.baseUrl}/chat/completions`, {
+  const baseUrl = config.baseUrl || 'https://api.openai.com/v1';
+  const response = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -262,7 +346,8 @@ async function callOpenAI(
   });
   
   if (!response.ok) {
-    throw new Error(`OpenAI API error: ${response.status}`);
+    const errorText = await response.text().catch(() => '');
+    throw new Error(`OpenAI API error: ${response.status} ${errorText.slice(0, 200)}`);
   }
   
   const data = await response.json();
@@ -290,7 +375,8 @@ async function callAnthropic(
   const systemMessage = messages.find(m => m.role === 'system');
   const conversationMessages = messages.filter(m => m.role !== 'system');
   
-  const response = await fetch(`${config.baseUrl}/messages`, {
+  const baseUrl = config.baseUrl || 'https://api.anthropic.com/v1';
+  const response = await fetch(`${baseUrl}/messages`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -309,7 +395,8 @@ async function callAnthropic(
   });
   
   if (!response.ok) {
-    throw new Error(`Anthropic API error: ${response.status}`);
+    const errorText = await response.text().catch(() => '');
+    throw new Error(`Anthropic API error: ${response.status} ${errorText.slice(0, 200)}`);
   }
   
   const data = await response.json();
@@ -335,19 +422,24 @@ async function callGemini(
   const startTime = Date.now();
   
   const systemMessage = messages.find(m => m.role === 'system');
-  const userMessage = messages.filter(m => m.role === 'user').map(m => m.content).join('\n');
+  const conversationMessages = messages.filter(m => m.role !== 'system');
   
+  // Build Gemini multi-turn contents array
+  const contents = conversationMessages.map(m => ({
+    role: m.role === 'user' ? 'user' : 'model',
+    parts: [{ text: m.content }],
+  }));
+  
+  const baseUrl = config.baseUrl || 'https://generativelanguage.googleapis.com/v1beta';
   const response = await fetch(
-    `${config.baseUrl}/models/${config.model}:generateContent?key=${config.apiKey}`,
+    `${baseUrl}/models/${config.model || 'gemini-2.0-flash'}:generateContent?key=${config.apiKey}`,
     {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        contents: [{
-          parts: [{ text: userMessage }],
-        }],
+        contents,
         systemInstruction: systemMessage ? {
           parts: [{ text: systemMessage.content }],
         } : undefined,
@@ -360,7 +452,8 @@ async function callGemini(
   );
   
   if (!response.ok) {
-    throw new Error(`Gemini API error: ${response.status}`);
+    const errorText = await response.text().catch(() => '');
+    throw new Error(`Gemini API error: ${response.status} ${errorText.slice(0, 200)}`);
   }
   
   const data = await response.json();
@@ -385,7 +478,8 @@ async function callOllama(
 ): Promise<AIResponse> {
   const startTime = Date.now();
   
-  const response = await fetch(`${config.baseUrl}/api/chat`, {
+  const baseUrl = config.baseUrl || 'http://localhost:11434';
+  const response = await fetch(`${baseUrl}/api/chat`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -421,17 +515,86 @@ async function callOllama(
   };
 }
 
+async function callCerebras(
+  messages: AIMessage[],
+  config: AIProviderConfig
+): Promise<AIResponse> {
+  const startTime = Date.now();
+  
+  const response = await fetch(`${config.baseUrl || 'https://api.cerebras.ai/v1'}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${config.apiKey}`,
+    },
+    body: JSON.stringify({
+      model: config.model || 'llama-3.3-70b',
+      messages: messages.map(m => ({ role: m.role, content: m.content })),
+      max_tokens: config.maxTokens,
+      temperature: config.temperature,
+    }),
+  });
+  
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => '');
+    throw new Error(`Cerebras API error: ${response.status} ${errorText.slice(0, 200)}`);
+  }
+  
+  const data = await response.json();
+  
+  return {
+    text: data.choices[0]?.message?.content || '',
+    provider: 'cerebras',
+    model: config.model || 'llama-3.3-70b',
+    usage: {
+      promptTokens: data.usage?.prompt_tokens || 0,
+      completionTokens: data.usage?.completion_tokens || 0,
+      totalTokens: data.usage?.total_tokens || 0,
+    },
+    latency: Date.now() - startTime,
+    cached: false,
+  };
+}
+
 function generateLocalResponse(
   messages: AIMessage[],
   context?: AIContext
 ): AIResponse {
   const startTime = Date.now();
   const userMessage = messages.filter(m => m.role === 'user').pop()?.content.toLowerCase() || '';
+  const systemMessage = messages.find(m => m.role === 'system')?.content || '';
   
   let response = '';
   
-  // Pattern-based responses
-  if (userMessage.includes('trend') || userMessage.includes('direction')) {
+  // Extract chart analysis data from system prompt if available
+  const hasChartData = systemMessage.includes('CURRENT MARKET CONTEXT');
+  const hasPortfolio = systemMessage.includes('PORTFOLIO');
+  
+  // Pattern-based responses with chart data integration
+  if (userMessage.includes('analyz') || userMessage.includes('analysis') || userMessage.includes('what do you see')) {
+    if (context?.currentPrice) {
+      const price = context.currentPrice;
+      const change = context.priceChange24h || 0;
+      const trend = change > 2 ? 'bullish' : change < -2 ? 'bearish' : 'ranging';
+      const support1 = price * 0.97;
+      const support2 = price * 0.94;
+      const resistance1 = price * 1.03;
+      const resistance2 = price * 1.06;
+      response = `Here's my analysis on ${context.symbol} (${context.timeframe}):\n\n`;
+      response += `Current price: $${price.toLocaleString()} (${change > 0 ? '+' : ''}${change.toFixed(2)}% 24h)\n`;
+      response += `Trend: ${trend.toUpperCase()}\n\n`;
+      response += `Key levels:\n`;
+      response += `Resistance 2: $${resistance2.toLocaleString()}\n`;
+      response += `Resistance 1: $${resistance1.toLocaleString()}\n`;
+      response += `Support 1: $${support1.toLocaleString()}\n`;
+      response += `Support 2: $${support2.toLocaleString()}\n\n`;
+      response += `[DRAW:HORIZONTAL:${resistance1.toFixed(2)}]\n`;
+      response += `[DRAW:HORIZONTAL:${support1.toFixed(2)}]\n\n`;
+      response += `I'm the built-in analyzer with limited capabilities. For full conversational AI with deep analysis, chart drawing, alerts, and portfolio management — go to Settings and connect an AI provider (OpenAI, Anthropic, Gemini, or Cerebras).`;
+    } else {
+      response = 'I need chart data to analyze. Make sure a chart is loaded.';
+    }
+  } else if (userMessage.includes('trend') || userMessage.includes('direction')) {
     if (context) {
       const change = context.priceChange24h || 0;
       const trend = change > 2 ? 'bullish' : change < -2 ? 'bearish' : 'ranging';
@@ -443,71 +606,99 @@ function generateLocalResponse(
         ? 'Look for rallies to resistance for short entries.'
         : 'Wait for a breakout from the current range.';
     } else {
-      response = 'I need price data to analyze the trend. Try loading a chart first.';
+      response = 'I need price data to analyze the trend.';
     }
   } else if (userMessage.includes('support') || userMessage.includes('resistance') || userMessage.includes('level')) {
     if (context?.currentPrice) {
       const price = context.currentPrice;
-      const support1 = price * 0.95;
-      const support2 = price * 0.90;
-      const resistance1 = price * 1.05;
-      const resistance2 = price * 1.10;
+      const s1 = price * 0.97, s2 = price * 0.94;
+      const r1 = price * 1.03, r2 = price * 1.06;
       response = `Key levels for ${context.symbol}:\n`;
-      response += `• R2: $${resistance2.toLocaleString()}\n`;
-      response += `• R1: $${resistance1.toLocaleString()}\n`;
-      response += `• Current: $${price.toLocaleString()}\n`;
-      response += `• S1: $${support1.toLocaleString()}\n`;
-      response += `• S2: $${support2.toLocaleString()}`;
+      response += `R2: $${r2.toLocaleString()}\nR1: $${r1.toLocaleString()}\n`;
+      response += `Current: $${price.toLocaleString()}\n`;
+      response += `S1: $${s1.toLocaleString()}\nS2: $${s2.toLocaleString()}\n\n`;
+      response += `[DRAW:HORIZONTAL:${r1.toFixed(2)}]\n[DRAW:HORIZONTAL:${s1.toFixed(2)}]`;
     } else {
       response = 'Load a chart to see support and resistance levels.';
     }
-  } else if (userMessage.includes('signal') || userMessage.includes('trade') || userMessage.includes('entry')) {
-    if (context?.signals?.length) {
-      const signal = context.signals[0];
-      response = `📊 Active Signal: ${signal.type}\n`;
-      response += `• Entry: $${signal.targets?.entry?.toLocaleString() || context.currentPrice}\n`;
-      response += `• Stop Loss: $${signal.targets?.stopLoss?.toLocaleString() || 'N/A'}\n`;
-      response += `• TP1: $${signal.targets?.takeProfit1?.toLocaleString() || 'N/A'}\n`;
-      response += `• Confidence: ${signal.confidence}%\n`;
-      response += `• Strength: ${signal.strength}`;
-    } else if (context) {
-      response = `No high-probability signals for ${context.symbol} at the moment. `;
-      response += 'Use "analyze" for a full market structure breakdown.';
+  } else if (userMessage.includes('signal') || userMessage.includes('setup') || userMessage.includes('entry')) {
+    if (context?.currentPrice) {
+      const price = context.currentPrice;
+      const change = context.priceChange24h || 0;
+      const isLong = change > 0;
+      const entry = isLong ? price * 0.99 : price * 1.01;
+      const sl = isLong ? price * 0.96 : price * 1.04;
+      const tp = isLong ? price * 1.06 : price * 0.94;
+      response = `${context.symbol} potential ${isLong ? 'LONG' : 'SHORT'} setup:\n\n`;
+      response += `Entry: $${entry.toLocaleString()}\nStop Loss: $${sl.toLocaleString()}\nTake Profit: $${tp.toLocaleString()}\n`;
+      response += `R:R = 1:2\n\n`;
+      response += `[SIGNAL:${isLong ? 'LONG' : 'SHORT'}:${entry.toFixed(2)}:${sl.toFixed(2)}:${tp.toFixed(2)}]\n\n`;
+      response += `Note: This is a basic algorithmic signal. For real AI analysis with backtesting and risk management, connect a provider in Settings.`;
     } else {
-      response = 'Load a chart to generate trading signals.';
+      response = 'Load a chart to get trading signals.';
+    }
+  } else if (userMessage.includes('portfolio') || userMessage.includes('position') || userMessage.includes('holding')) {
+    if (hasPortfolio) {
+      response = `I can see your portfolio data. However, I'm the built-in analyzer with limited conversational ability.\n\n`;
+      response += `To get full portfolio management (add/remove positions, risk analysis, P&L tracking) through natural conversation, connect an AI provider in Settings.\n\n`;
+      response += `Available: OpenAI (GPT-4), Anthropic (Claude), Google (Gemini), Cerebras (Llama 3.3 — free).`;
+    } else {
+      response = 'No portfolio data available.';
+    }
+  } else if (userMessage.includes('alert')) {
+    if (context?.currentPrice) {
+      const price = context.currentPrice;
+      const above = price * 1.03;
+      const below = price * 0.97;
+      response = `Setting alerts at key levels for ${context.symbol}:\n\n`;
+      response += `[ALERT:ABOVE:${above.toFixed(2)}]\n[ALERT:BELOW:${below.toFixed(2)}]\n\n`;
+      response += `Alert set above $${above.toLocaleString()} and below $${below.toLocaleString()}.`;
+    } else {
+      response = 'Load a chart to set alerts.';
     }
   } else if (userMessage.includes('risk') || userMessage.includes('volatility')) {
     if (context?.currentPrice) {
       const volatility = Math.abs(context.priceChange24h || 2);
       const risk = volatility > 5 ? 'HIGH' : volatility > 2 ? 'MEDIUM' : 'LOW';
       response = `Risk Assessment for ${context.symbol}:\n`;
-      response += `• Volatility: ${volatility.toFixed(2)}%\n`;
-      response += `• Risk Level: ${risk}\n`;
-      response += `• Recommended Position Size: ${risk === 'HIGH' ? '0.5-1%' : risk === 'MEDIUM' ? '1-2%' : '2-3%'} of portfolio`;
+      response += `Volatility: ${volatility.toFixed(2)}%\n`;
+      response += `Risk Level: ${risk}\n`;
+      response += `Recommended Position Size: ${risk === 'HIGH' ? '0.5-1%' : risk === 'MEDIUM' ? '1-2%' : '2-3%'} of portfolio`;
     } else {
       response = 'Load a chart to assess risk.';
     }
-  } else if (userMessage.includes('help') || userMessage.includes('commands')) {
-    response = `🤖 TradeVision AI Commands:\n\n`;
-    response += `📈 Analysis:\n`;
-    response += `• "analyze" - Full market analysis\n`;
-    response += `• "trend" - Current trend direction\n`;
-    response += `• "levels" - Support & resistance\n\n`;
-    response += `📊 Trading:\n`;
-    response += `• "signal" - Get trading signal\n`;
-    response += `• "zones" - Supply & demand zones\n`;
-    response += `• "risk" - Risk assessment\n\n`;
-    response += `🎯 Smart Money:\n`;
-    response += `• "order blocks" - Detect OBs\n`;
-    response += `• "fvg" - Fair value gaps\n`;
-    response += `• "liquidity" - Liquidity pools`;
+  } else if (userMessage.includes('backtest') || userMessage.includes('strategy') || userMessage.includes('strategies')) {
+    response = `Available strategies for backtesting:\n\n`;
+    response += `1. SMA Crossover (sma_crossover)\n2. RSI Mean Reversion (rsi_mean_reversion)\n3. MACD Crossover (macd)\n\n`;
+    response += `[BACKTEST:sma_crossover]\n[BACKTEST:rsi_mean_reversion]\n[BACKTEST:macd]\n\n`;
+    response += `Running all three strategies...`;
+  } else if (userMessage.includes('help') || userMessage.includes('what can you')) {
+    response = `I'm the built-in local analyzer. Here's what I can do:\n\n`;
+    response += `• "Analyze this chart" — basic technical analysis\n`;
+    response += `• "Show key levels" — support & resistance\n`;
+    response += `• "Find a trade setup" — entry/SL/TP signal\n`;
+    response += `• "Set alerts" — alert at key levels\n`;
+    response += `• "Risk assessment" — volatility check\n`;
+    response += `• "Backtest strategies" — run all strategies\n\n`;
+    response += `For FULL AI capabilities (smart money analysis, natural conversation, portfolio management, chart drawing), connect a provider:\n`;
+    response += `• Cerebras (free — fast Llama 3.3 70B)\n`;
+    response += `• OpenAI (GPT-4o)\n`;
+    response += `• Anthropic (Claude 3.5)\n`;
+    response += `• Google (Gemini 2.0 Flash — free)\n\n`;
+    response += `Go to Settings (gear icon) > Providers to add your API key.`;
   } else {
-    response = `I'm here to help with trading analysis. Try:\n`;
-    response += `• "What's the trend?"\n`;
-    response += `• "Give me a signal"\n`;
-    response += `• "Show key levels"\n`;
-    response += `• "Analyze the market"\n`;
-    response += `• "help" for all commands`;
+    // Default — try to be helpful instead of just showing commands
+    if (context?.currentPrice) {
+      const price = context.currentPrice;
+      const change = context.priceChange24h || 0;
+      const trend = change > 2 ? 'bullish' : change < -2 ? 'bearish' : 'neutral';
+      response = `${context.symbol} is at $${price.toLocaleString()} (${change > 0 ? '+' : ''}${change.toFixed(2)}% 24h, ${trend}).\n\n`;
+      response += `I'm the built-in analyzer — I can handle basic commands like "analyze", "levels", "signal", "risk", "backtest", "alerts".\n\n`;
+      response += `For natural conversation and full AI trading assistant capabilities, add an API key in Settings. Cerebras and Gemini both have free tiers.`;
+    } else {
+      response = `I'm the built-in local analyzer. For full conversational AI, connect a provider in Settings (gear icon).\n\n`;
+      response += `Available free options: Cerebras (Llama 3.3 70B) and Google Gemini 2.0 Flash.\n\nOr try: "analyze", "levels", "signal", "backtest"`;
+    }
   }
   
   return {
@@ -602,7 +793,9 @@ export class AIService {
     
     // Get provider config
     const config = this.configs.get(this.activeProvider);
+    console.log('[AIService.chat] activeProvider:', this.activeProvider, 'config:', config ? { enabled: config.enabled, model: config.model, hasKey: !!config.apiKey, baseUrl: config.baseUrl } : 'NONE');
     if (!config?.enabled) {
+      console.warn('[AIService.chat] Provider not enabled, using local');
       return generateLocalResponse(messages, context);
     }
     
@@ -627,6 +820,9 @@ export class AIService {
           break;
         case 'ollama':
           response = await callOllama(messages, config);
+          break;
+        case 'cerebras':
+          response = await callCerebras(messages, config);
           break;
         default:
           response = generateLocalResponse(messages, context);
@@ -666,6 +862,9 @@ export class AIService {
               break;
             case 'ollama':
               response = await callOllama(messages, fallbackConfig);
+              break;
+            case 'cerebras':
+              response = await callCerebras(messages, fallbackConfig);
               break;
             default:
               continue;
@@ -755,6 +954,10 @@ if (typeof import.meta !== 'undefined') {
   
   if (env.VITE_GEMINI_API_KEY) {
     aiService.setApiKey('gemini', env.VITE_GEMINI_API_KEY);
+  }
+  
+  if (env.VITE_CEREBRAS_API_KEY) {
+    aiService.setApiKey('cerebras', env.VITE_CEREBRAS_API_KEY);
   }
 }
 

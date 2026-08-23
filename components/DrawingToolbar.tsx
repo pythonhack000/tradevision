@@ -1,7 +1,7 @@
 import React from 'react';
 import { 
   MousePointer2, Crosshair, TrendingUp, Minus, SeparatorVertical, 
-  Square, GitMerge, Type, Magnet, LockOpen, Eye, Trash2 
+  Square, GitMerge, Type, Magnet, LockOpen, Eye, Trash2, Star
 } from './Icons';
 import { DrawingTool } from '../types';
 
@@ -10,10 +10,12 @@ interface DrawingToolbarProps {
   onToolChange: (tool: DrawingTool) => void;
   onClearDrawings: () => void;
   onOpenTemplates?: () => void;
+  onToggleFavorites?: () => void;
+  isFavoritesVisible?: boolean;
   isHidden: boolean;
 }
 
-const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onToolChange, onClearDrawings, onOpenTemplates, isHidden }) => {
+const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onToolChange, onClearDrawings, onOpenTemplates, onToggleFavorites, isFavoritesVisible = true, isHidden }) => {
   if (isHidden) return null;
 
   const tools: { id: DrawingTool; icon: React.ReactNode; label: string }[] = [
@@ -23,6 +25,8 @@ const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onToolChang
     { id: 'horizontal', icon: <Minus className="h-5 w-5" />, label: 'Horizontal Line' },
     { id: 'vertical', icon: <SeparatorVertical className="h-5 w-5" />, label: 'Vertical Line' },
     { id: 'rectangle', icon: <Square className="h-5 w-5" />, label: 'Rectangle' },
+    { id: 'longPosition', icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width="20" height="20" fill="none"><path fill="currentColor" fillRule="evenodd" clipRule="evenodd" d="M4.5 5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM2 6.5A2.5 2.5 0 0 1 6.95 6H24v1H6.95A2.5 2.5 0 0 1 2 6.5zM4.5 15a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM2 16.5a2.5 2.5 0 0 1 4.95-.5h13.1a2.5 2.5 0 1 1 0 1H6.95A2.5 2.5 0 0 1 2 16.5zM22.5 15a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm-18 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM2 22.5a2.5 2.5 0 0 1 4.95-.5H24v1H6.95A2.5 2.5 0 0 1 2 22.5z"></path><path fill="currentColor" fillRule="evenodd" clipRule="evenodd" d="M22.4 8.94l-1.39.63-.41-.91 1.39-.63.41.91zm-4 1.8l-1.39.63-.41-.91 1.39-.63.41.91zm-4 1.8l-1.4.63-.4-.91 1.39-.63.41.91zm-4 1.8l-1.4.63-.4-.91 1.39-.63.41.91z"></path></svg>, label: 'Long Position' },
+    { id: 'shortPosition', icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width="20" height="20" fill="none"><path fill="currentColor" fillRule="evenodd" clipRule="evenodd" d="M4.5 24a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM2 22.5a2.5 2.5 0 0 0 4.95.5H24v-1H6.95a2.5 2.5 0 0 0-4.95.5zM4.5 14a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM2 12.5a2.5 2.5 0 0 0 4.95.5h13.1a2.5 2.5 0 1 0 0-1H6.95a2.5 2.5 0 0 0-4.95.5zM22.5 14a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm-18-6a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM2 6.5a2.5 2.5 0 0 0 4.95.5H24V6H6.95A2.5 2.5 0 0 0 2 6.5z"></path><path fill="currentColor" fillRule="evenodd" clipRule="evenodd" d="M22.4 20.06l-1.39-.63-.41.91 1.39.63.41-.91zm-4-1.8l-1.39-.63-.41.91 1.39.63.41-.91zm-4-1.8l-1.4-.63-.4.91 1.39.63.41-.91zm-4-1.8L9 14.03l-.4.91 1.39.63.41-.91z"></path></svg>, label: 'Short Position' },
     { id: 'text', icon: <Type className="h-5 w-5" />, label: 'Text' },
   ];
 
@@ -75,6 +79,24 @@ const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onToolChang
             <svg className="h-4 w-4 sm:h-5 sm:w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
             </svg>
+          </button>
+        </>
+      )}
+      
+      {/* Floating Favorites Toolbar Toggle */}
+      {onToggleFavorites && (
+        <>
+          <div className="flex-1"></div>
+          <button 
+            onClick={onToggleFavorites}
+            className={`p-2 sm:p-3 rounded transition-colors touch-active ${
+              isFavoritesVisible
+                ? 'bg-[#2d2d2d] text-yellow-400'
+                : 'text-[var(--text-secondary)] hover:bg-[#252525] hover:text-yellow-400 active:bg-[#2d2d2d]'
+            }`}
+            title="Show Favorite Drawing Tools"
+          >
+            <Star className={`h-4 w-4 sm:h-5 sm:w-5 ${isFavoritesVisible ? 'fill-current' : ''}`} />
           </button>
         </>
       )}

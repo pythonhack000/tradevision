@@ -121,7 +121,7 @@ export const LocalAIButton: React.FC<LocalAIButtonProps> = ({
           transition-all duration-200 touch-manipulation
           ${isAnalyzing 
             ? 'bg-[var(--accent-primary)]/50' 
-            : 'bg-gradient-to-r from-[var(--accent-primary)] to-purple-600 hover:shadow-lg hover:shadow-[var(--accent-primary)]/30'
+            : 'bg-gradient-to-r from-gray-700 to-gray-800 hover:shadow-lg hover:shadow-gray-500/20'
           }
           text-white active:scale-[0.97]
         `}
@@ -161,7 +161,7 @@ export const LocalAIButtonCompact: React.FC<LocalAIButtonProps> = ({
     <button
       onClick={() => onAction('show_zones')}
       disabled={isAnalyzing}
-      className="relative p-3 rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-purple-600 text-white shadow-lg active:scale-95 transition-transform touch-manipulation"
+      className="relative p-3 rounded-xl bg-gradient-to-r from-gray-700 to-gray-800 text-white shadow-lg active:scale-95 transition-transform touch-manipulation"
     >
       {isAnalyzing ? (
         <div className="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin" />

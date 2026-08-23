@@ -182,7 +182,7 @@ const TopBar: React.FC<TopBarProps> = ({
         
         {isAuthenticated && user ? (
           <button onClick={onProfileClick} className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-1 sm:py-1.5 rounded-md border border-[var(--border-color)] hover:bg-[var(--bg-panel)] transition-colors">
-            <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-gradient-to-br from-[var(--accent-blue)] to-purple-600 flex items-center justify-center text-white text-[10px] sm:text-xs font-bold">
+            <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-gradient-to-br from-gray-600 to-gray-800 flex items-center justify-center text-white text-[10px] sm:text-xs font-bold">
               {user.name.charAt(0).toUpperCase()}
             </div>
             <span className="text-xs sm:text-sm text-white hidden md:inline">{user.name.split(' ')[0]}</span>

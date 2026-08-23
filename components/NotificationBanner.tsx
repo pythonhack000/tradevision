@@ -21,7 +21,7 @@ export const NotificationBanner: React.FC<NotificationBannerProps> = ({
   
   return (
     <div className="fixed top-16 left-1/2 transform -translate-x-1/2 z-50 animate-fade-in">
-      <div className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl shadow-2xl p-4 flex items-center gap-4 max-w-md mx-4">
+      <div className="bg-gradient-to-r from-gray-800 to-gray-900 border border-gray-700 rounded-xl shadow-2xl p-4 flex items-center gap-4 max-w-md mx-4">
         <div className="flex-shrink-0 w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
           <Bell className="w-5 h-5 text-white" />
         </div>

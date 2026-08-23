@@ -75,11 +75,10 @@ export const validateEnv = (): ValidationResult => {
     const errors: string[] = [];
     const warnings: string[] = [];
     
-    // Check for required API keys (only warn, don't error - features will be disabled)
+    // Check for API keys - just a quiet note, users enter keys in Settings UI
     if (!config.GEMINI_API_KEY) {
         warnings.push(
-            'VITE_GEMINI_API_KEY is not set. AI features will be disabled. ' +
-            'Get your API key at https://makersuite.google.com/app/apikey'
+            'VITE_GEMINI_API_KEY not set in .env (optional — you can enter API keys in the AI Settings panel)'
         );
     }
     
@@ -146,7 +145,7 @@ export const logEnvValidation = (): void => {
     
     // Log feature status
     console.info('%c📦 Features:', 'font-weight: bold; color: #8b5cf6;');
-    console.info(`   • AI Features: ${config.GEMINI_API_KEY ? '✅ Enabled' : '❌ Disabled'}`);
+    console.info(`   • AI Features: ${config.GEMINI_API_KEY ? '✅ Env key set' : '⚙️ Use Settings panel'}`);
     console.info(`   • Analytics: ${config.ENABLE_ANALYTICS ? '✅ Enabled' : '❌ Disabled'}`);
 };
 
