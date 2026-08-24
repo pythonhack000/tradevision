@@ -49,6 +49,9 @@ export interface DrawingObject {
     stopLoss?: number;
     takeProfit?: number;
     positionSide?: 'long' | 'short';
+    // Chalk reveal animation (AI-drawn objects only — see Chart.tsx redrawCanvas)
+    createdAt?: number;
+    animate?: boolean;
 }
 
 export interface ChartPosition {

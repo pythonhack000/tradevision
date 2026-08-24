@@ -348,6 +348,8 @@ const App: React.FC = () => {
             };
         }
 
+        newDrawing.createdAt = Date.now();
+        newDrawing.animate = true;
         handleAddDrawing(newDrawing);
     };
 

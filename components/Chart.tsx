@@ -218,6 +218,34 @@ const Chart: React.FC<ChartProps> = ({
       return `rgba(${r},${g},${b},${alpha})`;
   };
 
+  // Chalk reveal animation for AI-drawn objects: how long each shape takes to
+  // finish drawing, in ms. Manual drawings always render instantly (no entry here).
+  const CHALK_DURATION: Partial<Record<DrawingTool, number>> = {
+      trendline: 850,
+      horizontal: 700,
+      rectangle: 550,
+  };
+  const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+
+  // Hand-drawn "chalk" stroke: three jittered, increasingly-opaque passes
+  // instead of one clean line — mirrors the doska aesthetic the AI is meant
+  // to feel like it's drawing on, not just an eased line reveal.
+  const chalkStroke = (ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, color: string, width: number) => {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.setLineDash([]);
+      for (let i = 0; i < 3; i++) {
+          const j = () => (Math.random() - 0.5) * 1.4;
+          ctx.beginPath();
+          ctx.moveTo(x1 + j(), y1 + j());
+          ctx.lineTo(x2 + j(), y2 + j());
+          ctx.strokeStyle = hexToRgba(color, Math.min(1, 0.22 + i * 0.26));
+          ctx.lineWidth = Math.max(0.6, width - i * 0.5);
+          ctx.stroke();
+      }
+      ctx.restore();
+  };
+
   // --- Chart Initialization ---
   useEffect(() => {
     if (!chartContainerRef.current) return;
@@ -945,11 +973,19 @@ const Chart: React.FC<ChartProps> = ({
           // Fallback defaults if style is missing
           const style = d.style || { lineColor: '#fff', lineWidth: 1, lineStyle: 0, fillColor: '#fff', fillOpacity: 0.1, fillEnabled: true, showLabel: false, fontSize: 12 };
 
+          // Chalk reveal progress — 1 (fully drawn) unless this is a fresh AI drawing
+          const chalkDuration = CHALK_DURATION[d.tool];
+          let animProgress = 1;
+          if (d.animate && d.createdAt && chalkDuration) {
+              animProgress = Math.min(1, easeOutCubic((Date.now() - d.createdAt) / chalkDuration));
+          }
+          const isAnimating = animProgress < 1;
+
           ctx.save();
           ctx.strokeStyle = style.lineColor;
           ctx.lineWidth = style.lineWidth;
           ctx.setLineDash(style.lineStyle === 1 ? [5, 5] : style.lineStyle === 2 ? [2, 2] : []);
-          
+
           if (isSelected || isHovered) {
               ctx.shadowColor = style.lineColor;
               ctx.shadowBlur = 10;
@@ -957,8 +993,14 @@ const Chart: React.FC<ChartProps> = ({
 
           ctx.beginPath();
           if (d.tool === 'trendline' || d.tool === 'arrow') {
-              ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-              if (d.tool === 'arrow') {
+              if (isAnimating) {
+                  const ex = p1.x + (p2.x - p1.x) * animProgress;
+                  const ey = p1.y + (p2.y - p1.y) * animProgress;
+                  chalkStroke(ctx, p1.x, p1.y, ex, ey, style.lineColor, style.lineWidth);
+              } else {
+                  ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+              }
+              if (d.tool === 'arrow' && !isAnimating) {
                   const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
                   ctx.beginPath(); ctx.moveTo(p2.x, p2.y);
                   ctx.lineTo(p2.x - 10 * Math.cos(angle - Math.PI/6), p2.y - 10 * Math.sin(angle - Math.PI/6));
@@ -966,18 +1008,27 @@ const Chart: React.FC<ChartProps> = ({
                   ctx.fillStyle = style.lineColor; ctx.fill();
               }
           } else if (d.tool === 'rectangle') {
-              const w = p2.x - p1.x; 
+              const w = (p2.x - p1.x) * (isAnimating ? animProgress : 1);
               const h = p2.y - p1.y;
-              
+
               if (style.fillEnabled !== false) {
-                  ctx.fillStyle = hexToRgba(style.fillColor, style.fillOpacity ?? 0.2);
+                  ctx.fillStyle = hexToRgba(style.fillColor, (style.fillOpacity ?? 0.2) * animProgress);
                   ctx.fillRect(p1.x, p1.y, w, h);
               }
-              
-              ctx.strokeRect(p1.x, p1.y, w, h);
-              
+
+              if (isAnimating) {
+                  chalkStroke(ctx, p1.x, p1.y, p1.x + w, p1.y, style.lineColor, style.lineWidth);
+                  chalkStroke(ctx, p1.x, p1.y + h, p1.x + w, p1.y + h, style.lineColor, style.lineWidth);
+              } else {
+                  ctx.strokeRect(p1.x, p1.y, w, h);
+              }
+
           } else if (d.tool === 'horizontal') {
-              ctx.moveTo(0, p1.y); ctx.lineTo(canvas.width, p1.y); ctx.stroke();
+              if (isAnimating) {
+                  chalkStroke(ctx, 0, p1.y, canvas.width * animProgress, p1.y, style.lineColor, style.lineWidth);
+              } else {
+                  ctx.moveTo(0, p1.y); ctx.lineTo(canvas.width, p1.y); ctx.stroke();
+              }
           } else if (d.tool === 'vertical') {
               ctx.moveTo(p1.x, 0); ctx.lineTo(p1.x, canvas.height); ctx.stroke();
           } else if (d.tool === 'fibonacci') {

@@ -768,14 +768,9 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
         analysisData: analysis ? { type: 'full', confidence: analysis.confidence, summary: analysis.summary, details: { trend: analysis.trend, signals: analysis.signals } } : null,
       };
       setMessages(prev => [...prev, assistantMsg]);
-
-      // Auto-draw
-      if (autoDrawOnChart && drawCommands.length > 0) {
-        let delay = 0;
-        for (const cmd of drawCommands) {
-          if (animateDrawings) { setTimeout(() => onDrawCommand(cmd), delay); delay += 400; } else { onDrawCommand(cmd); }
-        }
-      }
+      // Drawing happens via <AnimatedTyping>'s onDrawCommand as the reply is
+      // revealed character-by-character — see the message render below —
+      // so it stays paced with the explanation instead of firing all at once.
     } catch (error) {
       setMessages(prev => [...prev, {
         id: crypto.randomUUID(), role: 'assistant',
