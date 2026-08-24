@@ -1,18 +1,16 @@
 /**
- * UltimateAIPanel - Full-access AI trading command center
- * 
- * Chat-first interface with access to: chart analysis, backtesting, alerts,
- * portfolio risk (Black Swan), knowledge base with bulk import, strategy builder
- * Aesthetic glass morphism design with refined typography
+ * UltimateAIPanel - the TRADEBOARD AI chat
+ *
+ * Chat-first interface that analyzes the chart and draws directly on it
+ * (trendlines, levels, zones) with an animated chalk effect. Also has a
+ * knowledge-base-backed Settings view for provider config and reference material.
  */
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useAIStore, AVAILABLE_MODELS, type AIChatMessage, type KnowledgeLibrary, type KnowledgeEntry, type AIProviderSetup } from '../store/aiStore';
 import { aiService, type AIProvider, type AIMessage, type AIContext, getTradingSystemPrompt } from '../services/aiProviders';
 import { analyzeChart, analysisToContext, type ChartAnalysisResult } from '../services/chartAnalysis';
-import { marketIntelligence } from '../services/marketIntelligence';
-import { BacktestEngine, createStrategy, getAvailableStrategies, type BacktestResult } from '../services/backtesting';
-import type { CandleData, AIDrawCommand, PriceAlert } from '../types';
+import type { CandleData, AIDrawCommand } from '../types';
 
 // ============================================================================
 // PROPS & TYPES
@@ -26,19 +24,9 @@ interface UltimateAIPanelProps {
   chartData: CandleData[];
   onDrawCommand: (command: AIDrawCommand) => void;
   onClose?: () => void;
-  // Alerts integration
-  alerts?: PriceAlert[];
-  onCreateAlert?: (price: number, condition: 'above' | 'below') => void;
-  onDeleteAlert?: (id: string) => void;
-  // Portfolio / Black Swan integration
-  portfolio?: { symbol: string; amount: number; avgPrice: number; entryTime?: number }[];
-  onSymbolSelect?: (symbol: string) => void;
-  // Portfolio management via AI
-  onAddPortfolioAsset?: (symbol: string, amount: number, avgPrice: number) => void;
-  onRemovePortfolioAsset?: (symbol: string) => void;
 }
 
-type PanelView = 'chat' | 'settings' | 'portfolio' | 'alerts';
+type PanelView = 'chat' | 'settings';
 
 // ============================================================================
 // COMMAND PARSERS
@@ -49,56 +37,10 @@ function parseDrawCommands(text: string): AIDrawCommand[] {
   const horizontalRegex = /\[DRAW:HORIZONTAL:([\d.]+)\]/g;
   const zoneRegex = /\[DRAW:ZONE:([\d.]+):([\d.]+):(SUPPLY|DEMAND)\]/g;
   const trendlineRegex = /\[DRAW:TRENDLINE:([\d.]+):([\d.]+)\]/g;
-  const signalRegex = /\[SIGNAL:(LONG|SHORT):([\d.]+):([\d.]+):([\d.]+)\]/g;
   let match;
   while ((match = horizontalRegex.exec(text)) !== null) commands.push({ type: 'HORIZONTAL', value: parseFloat(match[1]) });
   while ((match = zoneRegex.exec(text)) !== null) commands.push({ type: 'ZONE', priceTop: parseFloat(match[1]), priceBottom: parseFloat(match[2]), zoneType: match[3] as 'SUPPLY' | 'DEMAND' });
   while ((match = trendlineRegex.exec(text)) !== null) commands.push({ type: 'TRENDLINE', startPrice: parseFloat(match[1]), endPrice: parseFloat(match[2]) });
-  while ((match = signalRegex.exec(text)) !== null) commands.push({ type: 'SIGNAL', direction: match[1] as 'LONG' | 'SHORT', entry: parseFloat(match[2]), stopLoss: parseFloat(match[3]), takeProfit: parseFloat(match[4]) });
-  return commands;
-}
-
-function parseAlertCommands(text: string): { price: number; condition: 'above' | 'below' }[] {
-  const alerts: { price: number; condition: 'above' | 'below' }[] = [];
-  const regex = /\[ALERT:(ABOVE|BELOW):([\d.]+)\]/g;
-  let match;
-  while ((match = regex.exec(text)) !== null) {
-    alerts.push({ condition: match[1].toLowerCase() as 'above' | 'below', price: parseFloat(match[2]) });
-  }
-  return alerts;
-}
-
-function parseAlertRemoveCommands(text: string): number[] {
-  const prices: number[] = [];
-  const regex = /\[ALERT:REMOVE:([\d.]+)\]/g;
-  let match;
-  while ((match = regex.exec(text)) !== null) {
-    prices.push(parseFloat(match[1]));
-  }
-  // Also match [ALERT:REMOVE:ALL]
-  if (/\[ALERT:REMOVE:ALL\]/i.test(text)) prices.push(-1); // -1 signals remove all
-  return prices;
-}
-
-function parseBacktestCommands(text: string): string[] {
-  const commands: string[] = [];
-  const regex = /\[BACKTEST:([\w_]+)\]/g;
-  let match;
-  while ((match = regex.exec(text)) !== null) commands.push(match[1]);
-  return commands;
-}
-
-function parsePortfolioCommands(text: string): { action: 'add' | 'remove'; symbol: string; amount?: number; price?: number }[] {
-  const commands: { action: 'add' | 'remove'; symbol: string; amount?: number; price?: number }[] = [];
-  const addRegex = /\[PORTFOLIO:ADD:([A-Z]+):([\d.]+):([\d.]+)\]/g;
-  const removeRegex = /\[PORTFOLIO:REMOVE:([A-Z]+)\]/g;
-  let match;
-  while ((match = addRegex.exec(text)) !== null) {
-    commands.push({ action: 'add', symbol: match[1], amount: parseFloat(match[2]), price: parseFloat(match[3]) });
-  }
-  while ((match = removeRegex.exec(text)) !== null) {
-    commands.push({ action: 'remove', symbol: match[1] });
-  }
   return commands;
 }
 
@@ -107,20 +49,7 @@ function cleanAllCommands(text: string): string {
     .replace(/\[DRAW:HORIZONTAL:[\d.]+\]/g, '')
     .replace(/\[DRAW:ZONE:[\d.]+:[\d.]+:(SUPPLY|DEMAND)\]/g, '')
     .replace(/\[DRAW:TRENDLINE:[\d.]+:[\d.]+\]/g, '')
-    .replace(/\[SIGNAL:(LONG|SHORT):[\d.]+:[\d.]+:[\d.]+\]/g, '')
-    .replace(/\[BACKTEST:[\w_]+\]/g, '')
-    .replace(/\[ALERT:(ABOVE|BELOW):[\d.]+\]/g, '')
-    .replace(/\[ALERT:REMOVE:[\d.]+\]/g, '')
-    .replace(/\[ALERT:REMOVE:ALL\]/g, '')
-    .replace(/\[SCAN:RISK\]/g, '')
-    .replace(/\[PORTFOLIO:ADD:[A-Z]+:[\d.]+:[\d.]+\]/g, '')
-    .replace(/\[PORTFOLIO:REMOVE:[A-Z]+\]/g, '')
     .trim();
-}
-
-function formatBacktestResult(result: BacktestResult): string {
-  const m = result.metrics;
-  return `Strategy: ${result.strategyName}\nTotal Trades: ${m.totalTrades}\nWin Rate: ${m.winRate.toFixed(1)}%\nNet P&L: ${m.netProfit >= 0 ? '+' : ''}$${m.netProfit.toFixed(2)} (${m.netProfitPercent >= 0 ? '+' : ''}${m.netProfitPercent.toFixed(1)}%)\nProfit Factor: ${m.profitFactor === Infinity ? 'N/A' : m.profitFactor.toFixed(2)}\nMax Drawdown: ${m.maxDrawdownPercent.toFixed(1)}%\nSharpe Ratio: ${m.sharpeRatio.toFixed(2)}`;
 }
 
 // ============================================================================
@@ -148,26 +77,8 @@ const IconTarget = () => (
 const IconLayers = () => (
   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" /></svg>
 );
-const IconTrendUp = () => (
-  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>
-);
-const IconFlask = () => (
-  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 3v6l-4 8h14l-4-8V3M9 3h6" /></svg>
-);
 const IconTrash = () => (
   <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-);
-const IconBell = () => (
-  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
-);
-const IconShield = () => (
-  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
-);
-const IconBook = () => (
-  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
-);
-const IconPlus = () => (
-  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
 );
 
 // New AI Trader icon — neural network / brain motif
@@ -226,114 +137,6 @@ const AnimatedTyping: React.FC<{ text: string; speed?: number; onComplete?: () =
     <div className="whitespace-pre-wrap">
       {cleanAllCommands(displayed)}
       {indexRef.current < text.length && <span className="inline-block w-1.5 h-4 bg-white/50 animate-pulse ml-0.5 rounded-sm" />}
-    </div>
-  );
-};
-
-// ============================================================================
-// BACKTEST RESULT CARD (Glass style)
-// ============================================================================
-
-const BacktestCard: React.FC<{ result: BacktestResult }> = ({ result }) => {
-  const m = result.metrics;
-  const isProfit = m.netProfit >= 0;
-  return (
-    <div className="mt-2 rounded-xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-sm overflow-hidden">
-      <div className="px-3 py-2 border-b border-white/[0.06] flex items-center justify-between bg-white/[0.02]">
-        <div className="flex items-center gap-2">
-          <IconFlask />
-          <span className="text-[11px] font-semibold text-white/90">{result.strategyName}</span>
-        </div>
-        <span className={`text-[11px] font-bold ${isProfit ? 'text-white/90' : 'text-white/40'}`}>{isProfit ? '+' : ''}{m.netProfitPercent.toFixed(1)}%</span>
-      </div>
-      <div className="grid grid-cols-3 gap-px bg-white/[0.04]">
-        {[
-          { label: 'Trades', value: m.totalTrades },
-          { label: 'Win Rate', value: `${m.winRate.toFixed(0)}%` },
-          { label: 'PF', value: m.profitFactor === Infinity ? '--' : m.profitFactor.toFixed(2) },
-          { label: 'Avg Win', value: `$${m.avgWin.toFixed(0)}` },
-          { label: 'Avg Loss', value: `$${m.avgLoss.toFixed(0)}` },
-          { label: 'Max DD', value: `${m.maxDrawdownPercent.toFixed(1)}%` },
-        ].map((item, i) => (
-          <div key={i} className="bg-[#0d0d0f] px-2 py-1.5 text-center">
-            <div className="text-[8px] text-white/30 uppercase tracking-wider">{item.label}</div>
-            <div className="text-[10px] font-mono font-medium text-white/80">{item.value}</div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-// ============================================================================
-// ALERT CARD (inline in chat or panel)
-// ============================================================================
-
-const AlertCard: React.FC<{ price: number; condition: 'above' | 'below'; symbol: string; onDelete?: () => void }> = ({ price, condition, symbol, onDelete }) => (
-  <div className="mt-1.5 flex items-center gap-2 px-3 py-2 rounded-lg border border-white/[0.06] bg-white/[0.02] backdrop-blur-sm">
-    <div className={`w-6 h-6 rounded-full flex items-center justify-center ${condition === 'above' ? 'bg-white/10' : 'bg-white/5'}`}>
-      <IconBell />
-    </div>
-    <div className="flex-1 min-w-0">
-      <div className="text-[10px] text-white/60">Alert set for {symbol}</div>
-      <div className="text-[11px] font-mono font-semibold text-white/90">
-        {condition === 'above' ? 'Above' : 'Below'} ${price.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-      </div>
-    </div>
-    {onDelete && (
-      <button onClick={onDelete} className="text-white/20 hover:text-white/60 transition-colors p-1"><IconTrash /></button>
-    )}
-  </div>
-);
-
-// ============================================================================
-// PORTFOLIO ACTION CARD (inline in chat when AI manages portfolio)
-// ============================================================================
-
-const PortfolioActionCard: React.FC<{ action: 'add' | 'remove'; symbol: string; amount?: number; price?: number }> = ({ action, symbol, amount, price }) => (
-  <div className="mt-1.5 flex items-center gap-2 px-3 py-2 rounded-lg border border-white/[0.06] bg-white/[0.02] backdrop-blur-sm">
-    <div className={`w-6 h-6 rounded-full flex items-center justify-center ${action === 'add' ? 'bg-white/10' : 'bg-white/5'}`}>
-      {action === 'add' ? <IconPlus /> : <IconTrash />}
-    </div>
-    <div className="flex-1 min-w-0">
-      <div className="text-[10px] text-white/60">{action === 'add' ? 'Position added' : 'Position removed'}</div>
-      <div className="text-[11px] font-mono font-semibold text-white/90">
-        {symbol}{action === 'add' && amount ? ` — ${amount} @ $${price?.toLocaleString()}` : ''}
-      </div>
-    </div>
-  </div>
-);
-
-// ============================================================================
-// PORTFOLIO RISK CARD
-// ============================================================================
-
-const PortfolioCard: React.FC<{ portfolio: { symbol: string; amount: number; avgPrice: number }[]; currentPrice: number; currentSymbol: string }> = ({ portfolio, currentPrice, currentSymbol }) => {
-  const totalValue = portfolio.reduce((sum, p) => {
-    const price = p.symbol === currentSymbol ? currentPrice : p.avgPrice * 1.02; // approximate
-    return sum + p.amount * price;
-  }, 0);
-  return (
-    <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-sm overflow-hidden">
-      <div className="px-3 py-2 border-b border-white/[0.06] flex items-center gap-2 bg-white/[0.02]">
-        <IconShield />
-        <span className="text-[11px] font-semibold text-white/90">Portfolio Overview</span>
-        <span className="ml-auto text-[10px] font-mono text-white/50">${totalValue.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-      </div>
-      <div className="divide-y divide-white/[0.04]">
-        {portfolio.map(p => (
-          <div key={p.symbol} className="px-3 py-2 flex items-center justify-between">
-            <div>
-              <div className="text-[10px] font-bold text-white/80">{p.symbol}</div>
-              <div className="text-[9px] text-white/40">{p.amount} units</div>
-            </div>
-            <div className="text-right">
-              <div className="text-[10px] font-mono text-white/60">${p.avgPrice.toLocaleString()}</div>
-              <div className="text-[9px] text-white/30">avg entry</div>
-            </div>
-          </div>
-        ))}
-      </div>
     </div>
   );
 };
@@ -825,186 +628,6 @@ const SettingToggle: React.FC<{ label: string; value: boolean; onChange: (v: boo
   </label>
 );
 
-// ============================================================================
-// ALERTS PANEL (inline in sidebar)
-// ============================================================================
-
-const AlertsView: React.FC<{
-  alerts: PriceAlert[];
-  currentSymbol: string;
-  currentPrice: number;
-  onCreateAlert?: (price: number, condition: 'above' | 'below') => void;
-  onDeleteAlert?: (id: string) => void;
-  onBack: () => void;
-}> = ({ alerts, currentSymbol, currentPrice, onCreateAlert, onDeleteAlert, onBack }) => {
-  const [priceInput, setPriceInput] = useState('');
-  const [condition, setCondition] = useState<'above' | 'below'>('above');
-
-  const handleCreate = () => {
-    const price = parseFloat(priceInput);
-    if (!isNaN(price) && price > 0 && onCreateAlert) {
-      onCreateAlert(price, condition);
-      setPriceInput('');
-    }
-  };
-
-  const symbolAlerts = alerts.filter(a => a.symbol === currentSymbol);
-  const otherAlerts = alerts.filter(a => a.symbol !== currentSymbol);
-
-  return (
-    <div className="flex-1 flex flex-col overflow-hidden">
-      <div className="flex-shrink-0 px-3 py-2 border-b border-white/[0.06] flex items-center gap-2 bg-white/[0.02]">
-        <button onClick={onBack} className="w-7 h-7 rounded-lg hover:bg-white/[0.06] flex items-center justify-center text-white/40 hover:text-white/80 transition-colors"><IconBack /></button>
-        <IconBell />
-        <span className="text-xs font-semibold text-white/80">Price Alerts</span>
-        <span className="ml-auto text-[9px] text-white/25">{alerts.filter(a => a.isActive).length} active</span>
-      </div>
-
-      <div className="flex-1 overflow-y-auto p-3 space-y-2 scrollbar-thin">
-        {symbolAlerts.length === 0 && otherAlerts.length === 0 && (
-          <div className="text-center py-8">
-            <div className="w-10 h-10 mx-auto rounded-full bg-white/[0.04] flex items-center justify-center mb-2"><IconBell /></div>
-            <div className="text-[10px] text-white/25">No alerts set</div>
-            <div className="text-[9px] text-white/15 mt-0.5">Ask AI to set alerts or create them below</div>
-          </div>
-        )}
-
-        {symbolAlerts.length > 0 && (
-          <>
-            <div className="text-[9px] font-medium text-white/25 uppercase tracking-wider">{currentSymbol}</div>
-            {symbolAlerts.map(alert => (
-              <div key={alert.id} className={`flex items-center gap-2 px-3 py-2 rounded-xl border backdrop-blur-sm ${alert.isActive ? 'border-white/[0.08] bg-white/[0.03]' : 'border-white/[0.04] bg-white/[0.01] opacity-50'}`}>
-                <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${alert.condition === 'above' ? 'bg-white/10 text-white/70' : 'bg-white/5 text-white/40'}`}>
-                  {alert.condition === 'above' ? '\u2191' : '\u2193'}
-                </div>
-                <div className="flex-1">
-                  <div className="text-[10px] font-mono text-white/70">${alert.targetPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
-                  <div className="text-[8px] text-white/25">{alert.condition === 'above' ? 'Crossing up' : 'Crossing down'}</div>
-                </div>
-                {onDeleteAlert && (
-                  <button onClick={() => onDeleteAlert(alert.id)} className="p-1 text-white/15 hover:text-white/60 transition-colors"><IconTrash /></button>
-                )}
-              </div>
-            ))}
-          </>
-        )}
-
-        {otherAlerts.length > 0 && (
-          <>
-            <div className="text-[9px] font-medium text-white/25 uppercase tracking-wider mt-2">Other symbols</div>
-            {otherAlerts.map(alert => (
-              <div key={alert.id} className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-white/[0.04] bg-white/[0.01]">
-                <span className="text-[9px] font-bold text-white/40">{alert.symbol}</span>
-                <span className="text-[9px] text-white/30">{alert.condition === 'above' ? '\u2191' : '\u2193'}</span>
-                <span className="text-[9px] font-mono text-white/40">${alert.targetPrice.toLocaleString()}</span>
-                <div className="flex-1" />
-                {onDeleteAlert && (
-                  <button onClick={() => onDeleteAlert(alert.id)} className="p-1 text-white/10 hover:text-white/60 transition-colors"><IconTrash /></button>
-                )}
-              </div>
-            ))}
-          </>
-        )}
-      </div>
-
-      {/* Create alert */}
-      <div className="flex-shrink-0 p-3 border-t border-white/[0.06] bg-white/[0.02]">
-        <div className="text-[9px] text-white/25 mb-1.5">New alert for {currentSymbol}</div>
-        <div className="flex gap-1.5 mb-2">
-          <button onClick={() => setCondition('above')}
-            className={`flex-1 py-1.5 rounded-lg text-[9px] font-medium transition-all ${condition === 'above' ? 'bg-white/10 text-white/80 border border-white/20' : 'bg-white/[0.04] text-white/30 border border-transparent'}`}>Above</button>
-          <button onClick={() => setCondition('below')}
-            className={`flex-1 py-1.5 rounded-lg text-[9px] font-medium transition-all ${condition === 'below' ? 'bg-white/10 text-white/80 border border-white/20' : 'bg-white/[0.04] text-white/30 border border-transparent'}`}>Below</button>
-        </div>
-        <div className="flex gap-1.5">
-          <input type="number" step="0.01" value={priceInput} onChange={e => setPriceInput(e.target.value)}
-            placeholder={`$${currentPrice.toLocaleString()}`} onKeyDown={e => e.key === 'Enter' && handleCreate()}
-            className="flex-1 bg-black/30 border border-white/[0.08] rounded-lg px-3 py-2 text-[10px] text-white/80 font-mono placeholder:text-white/15 focus:outline-none focus:border-white/20" />
-          <button onClick={handleCreate} disabled={!priceInput}
-            className="px-4 py-2 rounded-lg bg-white text-[#0a0a0c] text-[10px] font-medium disabled:opacity-30 hover:bg-white/90 transition-colors">Set</button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// ============================================================================
-// PORTFOLIO / BLACK SWAN VIEW
-// ============================================================================
-
-const PortfolioView: React.FC<{
-  portfolio: { symbol: string; amount: number; avgPrice: number; entryTime?: number }[];
-  currentSymbol: string;
-  currentPrice: number;
-  onSymbolSelect?: (symbol: string) => void;
-  onBack: () => void;
-}> = ({ portfolio, currentSymbol, currentPrice, onSymbolSelect, onBack }) => {
-  const totalValue = portfolio.reduce((sum, p) => {
-    const price = p.symbol === currentSymbol ? currentPrice : p.avgPrice * 1.02;
-    return sum + p.amount * price;
-  }, 0);
-
-  return (
-    <div className="flex-1 flex flex-col overflow-hidden">
-      <div className="flex-shrink-0 px-3 py-2 border-b border-white/[0.06] flex items-center gap-2 bg-white/[0.02]">
-        <button onClick={onBack} className="w-7 h-7 rounded-lg hover:bg-white/[0.06] flex items-center justify-center text-white/40 hover:text-white/80 transition-colors"><IconBack /></button>
-        <IconShield />
-        <span className="text-xs font-semibold text-white/80">Portfolio & Risk</span>
-      </div>
-
-      <div className="flex-1 overflow-y-auto p-3 space-y-3 scrollbar-thin">
-        {/* Total value card */}
-        <div className="rounded-xl border border-white/[0.06] bg-gradient-to-br from-white/[0.04] to-transparent p-4 text-center">
-          <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Total Portfolio Value</div>
-          <div className="text-xl font-bold text-white/90 font-mono">${totalValue.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
-          <div className="text-[10px] text-white/20 mt-1">{portfolio.length} positions</div>
-        </div>
-
-        {/* Holdings */}
-        <div className="text-[9px] font-medium text-white/25 uppercase tracking-wider">Active Holdings</div>
-        {portfolio.map(asset => {
-          const estimatePrice = asset.symbol === currentSymbol ? currentPrice : asset.avgPrice * 1.02;
-          const pnl = ((estimatePrice - asset.avgPrice) / asset.avgPrice * 100);
-          return (
-            <div key={asset.symbol}
-              onClick={() => onSymbolSelect?.(asset.symbol)}
-              className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 cursor-pointer hover:border-white/15 hover:bg-white/[0.04] transition-all group">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[12px] font-bold text-white/80 group-hover:text-white transition-colors">{asset.symbol}</span>
-                <span className={`text-[11px] font-mono font-medium ${pnl >= 0 ? 'text-white/90' : 'text-white/40'}`}>{pnl >= 0 ? '+' : ''}{pnl.toFixed(1)}%</span>
-              </div>
-              <div className="flex items-center justify-between text-[9px] text-white/30">
-                <span>Size: <span className="text-white/50">{asset.amount}</span></span>
-                <span>Entry: <span className="text-white/50 font-mono">${asset.avgPrice.toLocaleString()}</span></span>
-              </div>
-              <div className="flex items-center justify-between mt-1.5">
-                <div className="text-[8px] text-white/15 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <span className="w-1.5 h-1.5 bg-white/60 rounded-full" /> Monitoring
-                </div>
-                <span className="text-[9px] font-mono text-white/25">${(asset.amount * estimatePrice).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-              </div>
-            </div>
-          );
-        })}
-
-        {/* Risk summary */}
-        <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
-          <div className="flex items-center gap-2 mb-2">
-            <div className="w-5 h-5 rounded-full bg-white/10 flex items-center justify-center">
-              <svg className="w-3 h-3 text-white/60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" /></svg>
-            </div>
-            <span className="text-[10px] font-semibold text-white/60">Risk Monitor</span>
-          </div>
-          <div className="text-[9px] text-white/30 space-y-1">
-            <div>Correlation risk: <span className="text-white/50">Medium</span> — crypto assets are correlated</div>
-            <div>Concentration: <span className="text-white/50">{portfolio.length > 0 ? ((portfolio[0].amount * portfolio[0].avgPrice / totalValue) * 100).toFixed(0) : 0}%</span> in {portfolio[0]?.symbol || 'N/A'}</div>
-            <div className="mt-1.5 text-[8px] text-white/20">Ask the AI for a detailed risk assessment</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
 
 // ============================================================================
 // MAIN COMPONENT
@@ -1012,9 +635,6 @@ const PortfolioView: React.FC<{
 
 const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
   isVisible, currentSymbol, currentTimeframe, currentPrice, chartData, onDrawCommand, onClose,
-  alerts = [], onCreateAlert, onDeleteAlert,
-  portfolio = [], onSymbolSelect,
-  onAddPortfolioAsset, onRemovePortfolioAsset,
 }) => {
   const [view, setView] = useState<PanelView>('chat');
   const [input, setInput] = useState('');
@@ -1048,7 +668,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
 
   // Derive messages from the persisted chat
   const activeChat = chatHistory.find(c => c.id === activeChatId);
-  const messages = (activeChat?.messages || []) as (AIChatMessage & { backtestResult?: BacktestResult; alertsCreated?: { price: number; condition: 'above' | 'below' }[]; portfolioActions?: { action: 'add' | 'remove'; symbol: string; amount?: number; price?: number }[] })[];
+  const messages = (activeChat?.messages || []) as AIChatMessage[];
 
   // Mark all existing messages as already-animated so they render instantly (not re-animated)
   // Must depend on activeChatId because messages are empty until chat is resolved
@@ -1076,30 +696,10 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
 
-  const runBacktest = useCallback((strategyId: string): BacktestResult | null => {
-    try {
-      const strategy = createStrategy(strategyId);
-      const config = {
-        symbol: currentSymbol, timeframe: currentTimeframe,
-        startDate: new Date(chartData[0]?.time * 1000 || Date.now() - 86400000 * 30),
-        endDate: new Date((chartData[chartData.length - 1]?.time || Date.now() / 1000) * 1000),
-        initialCapital: 10000, positionSize: 10, slippage: 0.1, commission: 0.1,
-      };
-      const engine = new BacktestEngine(config, strategy);
-      engine.setData(chartData);
-      return engine.run();
-    } catch { return null; }
-  }, [chartData, currentSymbol, currentTimeframe]);
-
-  const activeAlertCount = alerts.filter(a => a.isActive && a.symbol === currentSymbol).length;
-
   const starters = useMemo(() => [
-    { icon: <IconChart />, label: 'Full analysis with levels', prompt: 'Give me your full analysis on this chart. What do you see? Draw the key levels and set alerts on the important ones.' },
-    { icon: <IconTarget />, label: 'Find a trade setup', prompt: 'Is there a good trade setup here right now? Give me entry, SL, and TP with the reasoning. Draw everything on the chart.' },
+    { icon: <IconChart />, label: 'Full analysis with levels', prompt: 'Give me your full analysis on this chart. What do you see? Draw the key levels.' },
+    { icon: <IconTarget />, label: 'Find key levels', prompt: 'What are the key support and resistance levels here right now? Draw them on the chart with the reasoning.' },
     { icon: <IconLayers />, label: 'Smart Money breakdown', prompt: 'Break down the Smart Money structure — order blocks, FVGs, liquidity pools. Draw the key zones.' },
-    { icon: <IconShield />, label: 'Portfolio & risk scan', prompt: 'Show my portfolio status and scan for risk. Analyze exposure, correlation, and any black swan concerns.' },
-    { icon: <IconFlask />, label: 'Backtest all strategies', prompt: 'What strategies do you have? Run them all on this chart and show me which performs best.' },
-    { icon: <IconTrendUp />, label: 'Manage my positions', prompt: 'What positions do I have open? Show me the P&L and suggest what to do next — should I add, reduce, or close anything?' },
   ], []);
 
   const handleSend = useCallback(async (text?: string) => {
@@ -1119,20 +719,15 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
         analysis = analyzeChart(chartData);
         systemContent += analysisToContext(analysis);
       }
-      if (useChartContext) {
-        try { const marketCtx = await marketIntelligence.buildAIContext(currentSymbol, currentTimeframe, currentPrice, chartData); systemContent += marketCtx; } catch {}
-      }
       if (useLibraryContext) systemContent += getEnabledLibraryContext();
 
-      const aiContext: AIContext & { portfolio?: typeof portfolio; alerts?: typeof alerts } = {
+      const aiContext: AIContext = {
         symbol: currentSymbol, timeframe: currentTimeframe, currentPrice,
         candles: chartData?.slice(-100),
-        portfolio: portfolio.length > 0 ? portfolio : undefined,
-        alerts: alerts.length > 0 ? alerts : undefined,
       };
 
       const aiMessages: AIMessage[] = [
-        { role: 'system', content: getTradingSystemPrompt(aiContext) + systemContent + `\n\nWhen referencing price levels, use chart commands. For alerts use [ALERT:ABOVE:PRICE] or [ALERT:BELOW:PRICE] to create, [ALERT:REMOVE:PRICE] to remove a specific alert, or [ALERT:REMOVE:ALL] to clear all. For backtesting use [BACKTEST:strategy_id]. For portfolio management use [PORTFOLIO:ADD:SYMBOL:AMOUNT:PRICE] to add/update a position or [PORTFOLIO:REMOVE:SYMBOL] to remove one.` },
+        { role: 'system', content: getTradingSystemPrompt(aiContext) + systemContent + `\n\nWhen referencing price levels, use chart commands: [DRAW:HORIZONTAL:PRICE] for a level, [DRAW:ZONE:LOW:HIGH:SUPPLY] or [DRAW:ZONE:LOW:HIGH:DEMAND] for a zone, [DRAW:TRENDLINE:STARTPRICE:ENDPRICE] for a trendline. This is an educational tool — never present analysis as a buy/sell signal or guaranteed outcome.` },
       ];
       for (const msg of messages.slice(-8)) aiMessages.push({ role: msg.role as 'user' | 'assistant', content: msg.content });
       aiMessages.push({ role: 'user', content: messageText });
@@ -1161,62 +756,14 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
 
       const response = await aiService.chat(aiMessages, aiContext, false);
 
-      // Parse all commands
       const drawCommands = parseDrawCommands(response.text);
-      const alertCommands = parseAlertCommands(response.text);
-      const alertRemoveCommands = parseAlertRemoveCommands(response.text);
-      const backtestIds = parseBacktestCommands(response.text);
-      const portfolioCommands = parsePortfolioCommands(response.text);
 
-      // Execute alert commands
-      if (alertCommands.length > 0 && onCreateAlert) {
-        for (const ac of alertCommands) onCreateAlert(ac.price, ac.condition);
-      }
-
-      // Execute alert removal commands
-      if (alertRemoveCommands.length > 0 && onDeleteAlert && alerts.length > 0) {
-        for (const removePrice of alertRemoveCommands) {
-          if (removePrice === -1) {
-            // Remove all alerts
-            for (const a of alerts) onDeleteAlert(a.id);
-          } else {
-            // Find alert closest to the specified price and remove it
-            const target = alerts.find(a => Math.abs(a.targetPrice - removePrice) < removePrice * 0.001);
-            if (target) onDeleteAlert(target.id);
-          }
-        }
-      }
-
-      // Execute portfolio commands
-      if (portfolioCommands.length > 0) {
-        for (const pc of portfolioCommands) {
-          if (pc.action === 'add' && pc.amount && pc.price && onAddPortfolioAsset) {
-            onAddPortfolioAsset(pc.symbol, pc.amount, pc.price);
-          } else if (pc.action === 'remove' && onRemovePortfolioAsset) {
-            onRemovePortfolioAsset(pc.symbol);
-          }
-        }
-      }
-
-      // Run backtests
-      const backtestResults: BacktestResult[] = [];
-      for (const id of backtestIds) { const result = runBacktest(id); if (result) backtestResults.push(result); }
-
-      let finalText = response.text;
-      if (backtestResults.length > 0) {
-        finalText += '\n\n--- Backtest Results ---\n';
-        for (const r of backtestResults) finalText += '\n' + formatBacktestResult(r) + '\n';
-      }
-
-      const assistantMsg: AIChatMessage & { backtestResult?: BacktestResult; alertsCreated?: { price: number; condition: 'above' | 'below' }[]; portfolioActions?: { action: 'add' | 'remove'; symbol: string; amount?: number; price?: number }[] } = {
-        id: crypto.randomUUID(), role: 'assistant', content: finalText, timestamp: Date.now(),
+      const assistantMsg: AIChatMessage = {
+        id: crypto.randomUUID(), role: 'assistant', content: response.text, timestamp: Date.now(),
         provider: response.provider, model: response.model, latency: response.latency,
-        backtestResult: backtestResults[0] || undefined,
-        alertsCreated: alertCommands.length > 0 ? alertCommands : undefined,
-        portfolioActions: portfolioCommands.length > 0 ? portfolioCommands : undefined,
         chartActions: drawCommands.length > 0 ? drawCommands.map(cmd => ({
-          type: cmd.type === 'SIGNAL' ? 'draw_position' as const : cmd.type === 'HORIZONTAL' ? 'draw_line' as const : cmd.type === 'ZONE' ? 'draw_zone' as const : 'draw_line' as const,
-          params: cmd, label: cmd.type === 'SIGNAL' ? `${(cmd as any).direction} Position` : `${cmd.type}`, animated: animateDrawings,
+          type: cmd.type === 'HORIZONTAL' ? 'draw_line' as const : cmd.type === 'ZONE' ? 'draw_zone' as const : 'draw_line' as const,
+          params: cmd, label: `${cmd.type}`, animated: animateDrawings,
         })) : undefined,
         analysisData: analysis ? { type: 'full', confidence: analysis.confidence, summary: analysis.summary, details: { trend: analysis.trend, signals: analysis.signals } } : null,
       };
@@ -1236,7 +783,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
         timestamp: Date.now(),
       }]);
     } finally { setIsProcessing(false); }
-  }, [input, isProcessing, messages, activeProviderId, activeModelId, currentSymbol, currentTimeframe, currentPrice, chartData, useChartContext, useLibraryContext, autoDrawOnChart, animateDrawings, temperature, maxTokens, onDrawCommand, getEnabledLibraryContext, getActiveModel, runBacktest, alerts, portfolio, onCreateAlert, onDeleteAlert, onAddPortfolioAsset, onRemovePortfolioAsset]);
+  }, [input, isProcessing, messages, activeProviderId, activeModelId, currentSymbol, currentTimeframe, currentPrice, chartData, useChartContext, useLibraryContext, autoDrawOnChart, animateDrawings, temperature, maxTokens, onDrawCommand, getEnabledLibraryContext, getActiveModel]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
@@ -1264,7 +811,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
             <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-white rounded-full border-2 border-[#0a0a0c] shadow-[0_0_6px_rgba(255,255,255,0.4)]" />
           </div>
           <div>
-            <div className="text-[12px] font-bold text-white/90 tracking-tight">TradeVision AI</div>
+            <div className="text-[12px] font-bold text-white/90 tracking-tight">TRADEBOARD AI</div>
             <div className="flex items-center gap-1.5">
               <ProviderBadge provider={activeProviderId} />
               {activeModel && <span className="text-[8px] text-white/20">{activeModel.name}</span>}
@@ -1272,20 +819,6 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
           </div>
         </div>
         <div className="flex items-center gap-0.5">
-          {/* Quick nav buttons */}
-          <button onClick={() => setView(view === 'alerts' ? 'chat' : 'alerts')} title="Alerts"
-            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all relative ${view === 'alerts' ? 'bg-white/10 text-white/60' : 'hover:bg-white/[0.06] text-white/25 hover:text-white/60'}`}>
-            <IconTarget />
-            {alerts.filter(a => a.isActive && a.symbol === currentSymbol).length > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-white rounded-full text-[7px] text-[#0a0a0c] font-bold flex items-center justify-center">
-                {alerts.filter(a => a.isActive && a.symbol === currentSymbol).length}
-              </span>
-            )}
-          </button>
-          <button onClick={() => setView(view === 'portfolio' ? 'chat' : 'portfolio')} title="Portfolio"
-            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all ${view === 'portfolio' ? 'bg-white/10 text-white/60' : 'hover:bg-white/[0.06] text-white/25 hover:text-white/60'}`}>
-            <IconShield />
-          </button>
           <button onClick={() => setView(view === 'settings' ? 'chat' : 'settings')} title="Settings"
             className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all ${view === 'settings' ? 'bg-white/10 text-white/60' : 'hover:bg-white/[0.06] text-white/25 hover:text-white/60'}`}>
             <IconSettings />
@@ -1299,18 +832,6 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
       {/* Settings View */}
       {view === 'settings' && <SettingsPanel onBack={() => setView('chat')} />}
 
-      {/* Portfolio View */}
-      {view === 'portfolio' && (
-        <PortfolioView portfolio={portfolio} currentSymbol={currentSymbol} currentPrice={currentPrice}
-          onSymbolSelect={onSymbolSelect} onBack={() => setView('chat')} />
-      )}
-
-      {/* Alerts View */}
-      {view === 'alerts' && (
-        <AlertsView alerts={alerts} currentSymbol={currentSymbol} currentPrice={currentPrice}
-          onCreateAlert={onCreateAlert} onDeleteAlert={onDeleteAlert} onBack={() => setView('chat')} />
-      )}
-
       {/* Chat View */}
       {view === 'chat' && (
         <>
@@ -1321,9 +842,9 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
                 <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-white/10 to-white/5 flex items-center justify-center mb-3 border border-white/[0.06]">
                   <AITraderIcon size={28} className="text-white/60" />
                 </div>
-                <div className="text-[13px] font-bold text-white/90 mb-0.5 tracking-tight">Hey, what are we trading?</div>
+                <div className="text-[13px] font-bold text-white/90 mb-0.5 tracking-tight">What do you want to know?</div>
                 <div className="text-[10px] text-white/25 text-center max-w-[260px] mb-4 leading-relaxed">
-                  Watching {currentSymbol} at ${currentPrice.toLocaleString()}. I can analyze charts, run backtests, manage alerts, scan portfolio risk — ask me anything.
+                  Watching {currentSymbol} at ${currentPrice.toLocaleString()}. Ask me to find levels, draw zones, or break down the structure — I'll draw it on the chart as I explain.
                 </div>
                 <div className="w-full space-y-1.5">
                   {starters.map((s, i) => (
@@ -1368,18 +889,6 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
                     )}
                   </div>
 
-                  {/* Backtest card */}
-                  {msg.role === 'assistant' && (msg as any).backtestResult && <BacktestCard result={(msg as any).backtestResult} />}
-
-                  {/* Alert created cards */}
-                  {msg.role === 'assistant' && (msg as any).alertsCreated?.map((ac: { price: number; condition: 'above' | 'below' }, i: number) => (
-                    <AlertCard key={i} price={ac.price} condition={ac.condition} symbol={currentSymbol} />
-                  ))}
-
-                  {/* Portfolio action cards */}
-                  {msg.role === 'assistant' && (msg as any).portfolioActions?.map((pa: { action: 'add' | 'remove'; symbol: string; amount?: number; price?: number }, i: number) => (
-                    <PortfolioActionCard key={`pa-${i}`} action={pa.action} symbol={pa.symbol} amount={pa.amount} price={pa.price} />
-                  ))}
 
                   {/* Draw action chips */}
                   {msg.chartActions && msg.chartActions.length > 0 && msg.role === 'assistant' && !autoDrawOnChart && (
@@ -1427,17 +936,11 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
             </div>
             <div className="flex items-center justify-between mt-1.5 px-0.5">
               <div className="flex items-center gap-2 text-white/15">
-                <button onClick={() => { const strats = getAvailableStrategies(); handleSend(`Run all strategies: ${strats.map(s => s.name).join(', ')}. Show me the best one.`); }} disabled={isProcessing}
-                  className="text-[8px] hover:text-white/60 transition-colors disabled:opacity-50">Backtest</button>
-                <span className="text-white/[0.06]">|</span>
-                <button onClick={() => handleSend('Quick analysis with key levels drawn and alerts set on important ones.')} disabled={isProcessing}
+                <button onClick={() => handleSend('Quick analysis with key levels drawn on the chart.')} disabled={isProcessing}
                   className="text-[8px] hover:text-white/60 transition-colors disabled:opacity-50">Analyze</button>
                 <span className="text-white/[0.06]">|</span>
-                <button onClick={() => handleSend('Give me a trade signal for ' + currentSymbol + '. Draw the full position with entry, stop loss and take profit on the chart.')} disabled={isProcessing}
-                  className="text-[8px] hover:text-white/60 transition-colors disabled:opacity-50">Signal</button>
-                <span className="text-white/[0.06]">|</span>
-                <button onClick={() => handleSend('Scan my portfolio risk — any concerns?')} disabled={isProcessing}
-                  className="text-[8px] hover:text-white/60 transition-colors disabled:opacity-50">Risk</button>
+                <button onClick={() => handleSend('Break down the Smart Money structure and draw the key zones.')} disabled={isProcessing}
+                  className="text-[8px] hover:text-white/60 transition-colors disabled:opacity-50">Zones</button>
               </div>
               <button onClick={() => {
               setMessages([]);

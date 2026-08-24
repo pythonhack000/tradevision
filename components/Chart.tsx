@@ -15,11 +15,10 @@ import {
     HistogramSeries,
     Coordinate
 } from 'lightweight-charts';
-import { CandleData, DrawingObject, DrawingTool, PurchaseInfo, ChartType, PriceAlert, Indicator, DrawingStyle, ChartIndicatorSettings } from '../types';
+import { CandleData, DrawingObject, DrawingTool, PurchaseInfo, ChartType, PriceAlert, Indicator, DrawingStyle, ChartIndicatorSettings, ChartPosition } from '../types';
 import { calculateSMA, calculateEMA, calculateRSI } from '../utils/indicators';
 import { isNearLine, isNearPoint, isInRect, snapToAngle } from '../utils/drawingUtils';
 import DrawingSettingsPopup from './DrawingSettingsPopup';
-import { ChartPosition } from './ChartPositionOverlay';
 
 interface ChartProps {
   data: CandleData[];
@@ -403,7 +402,6 @@ const Chart: React.FC<ChartProps> = ({
               priceScaleId: '',  // Empty string = overlay, no separate scale
               lastValueVisible: false,
               priceLineVisible: false,
-              crosshairMarkerVisible: false,
               baseLineVisible: false,
           });
           

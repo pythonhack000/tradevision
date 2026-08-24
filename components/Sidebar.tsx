@@ -1,22 +1,15 @@
 
 import React from 'react';
-import { TrendingUp, Sparkles, UserCircle2, LogIn, Settings2, BookOpen, Keyboard } from './Icons';
+import { TrendingUp, Sparkles, Settings2 } from './Icons';
 import { ChartMode } from '../types';
 
 interface SidebarProps {
   currentMode: ChartMode;
   onModeChange: (mode: ChartMode) => void;
-  onAlertClick?: () => void;
-  hasActiveAlerts?: boolean;
-  onProfileClick?: () => void;
   onSettingsClick?: () => void;
-  onJournalClick?: () => void;
-  onShortcutsClick?: () => void;
-  onFeaturesClick?: () => void;
-  isAuthenticated?: boolean;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange, onAlertClick, hasActiveAlerts, onProfileClick, onSettingsClick, onJournalClick, onShortcutsClick, onFeaturesClick, isAuthenticated }) => {
+const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange, onSettingsClick }) => {
   const getButtonClass = (mode: ChartMode) => {
     const isActive = currentMode === mode;
     return `w-full p-2 sm:p-3 flex justify-center items-center transition-all duration-200 border-l-2 touch-active ${isActive 
@@ -43,46 +36,14 @@ const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange, onAlertCli
         <Sparkles className="h-5 w-5" />
       </button>
 
-      <button 
-        onClick={onJournalClick}
-        className="w-full p-2 sm:p-3 flex justify-center items-center text-gray-400 hover:text-white hover:bg-[#252525] active:bg-[#2d2d2d] transition-colors touch-active"
-        title="Trading Journal & History"
-      >
-        <BookOpen className="h-5 w-5" />
-      </button>
-
       <div className="flex-grow"></div>
 
-      <button 
-        onClick={onShortcutsClick}
-        className="w-full p-2 sm:p-3 flex justify-center items-center text-gray-400 hover:text-white hover:bg-[#252525] active:bg-[#2d2d2d] transition-colors touch-active"
-        title="Keyboard Shortcuts (?)"
-      >
-        <Keyboard className="h-4 w-4 sm:h-5 sm:w-5" />
-      </button>
-
-      <button 
+      <button
         onClick={onSettingsClick}
-        className="w-full p-2 sm:p-3 flex justify-center items-center text-gray-400 hover:text-white hover:bg-[#252525] active:bg-[#2d2d2d] transition-colors touch-active"
+        className="w-full p-2 sm:p-3 flex justify-center items-center text-gray-400 hover:text-white hover:bg-[#252525] active:bg-[#2d2d2d] transition-colors touch-active mb-2"
         title="Settings"
       >
         <Settings2 className="h-4 w-4 sm:h-5 sm:w-5" />
-      </button>
-
-      <button 
-        onClick={onProfileClick}
-        className={`w-full p-2 sm:p-3 flex justify-center items-center transition-colors mb-2 touch-active ${
-          isAuthenticated 
-            ? 'text-[var(--accent-blue)] hover:bg-[#252525] active:bg-[#2d2d2d]' 
-            : 'text-gray-400 hover:text-white hover:bg-[#252525] active:bg-[#2d2d2d]'
-        }`}
-        title={isAuthenticated ? 'Profile' : 'Sign In'}
-      >
-        {isAuthenticated ? (
-          <UserCircle2 className="h-5 w-5 sm:h-6 sm:w-6" />
-        ) : (
-          <LogIn className="h-4 w-4 sm:h-5 sm:w-5" />
-        )}
       </button>
     </aside>
   );

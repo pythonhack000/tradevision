@@ -1,7 +1,6 @@
 import React, { Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import { AuthProvider } from './contexts/AuthContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import { FullPageSkeleton } from './components/LoadingSkeleton';
 import { logEnvValidation } from './utils/env';
@@ -32,9 +31,7 @@ root.render(
   <React.StrictMode>
     <ErrorBoundary>
       <Suspense fallback={<FullPageSkeleton />}>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
+        <App />
       </Suspense>
     </ErrorBoundary>
   </React.StrictMode>

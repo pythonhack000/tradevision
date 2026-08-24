@@ -99,7 +99,6 @@ export default defineConfig(({ mode }) => {
             manualChunks: {
               'react-vendor': ['react', 'react-dom'],
               'chart-vendor': ['lightweight-charts'],
-              'ai-vendor': ['@google/genai']
             }
           }
         }

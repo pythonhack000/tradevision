@@ -130,9 +130,7 @@ const DEFAULT_FAVORITES: FavoriteDrawingTool[] = [
   { id: '3', tool: 'rectangle', icon: DrawingIcons.rectangle, name: 'Rectangle' },
   { id: '4', tool: 'vertical', icon: DrawingIcons.vertical, name: 'Vertical Line' },
   { id: '5', tool: 'fibonacci', icon: DrawingIcons.fibonacci, name: 'Fibonacci' },
-  { id: '6', tool: 'longPosition' as any, icon: DrawingIcons.longPosition, name: 'Long Position' },
-  { id: '7', tool: 'shortPosition' as any, icon: DrawingIcons.shortPosition, name: 'Short Position' },
-  { id: '8', tool: 'text', icon: DrawingIcons.text, name: 'Text' },
+  { id: '6', tool: 'text', icon: DrawingIcons.text, name: 'Text' },
 ];
 
 const STORAGE_KEY = 'tv_floating_toolbar_position';
