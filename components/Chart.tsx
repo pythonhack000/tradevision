@@ -1025,6 +1025,17 @@ const Chart: React.FC<ChartProps> = ({
           allDrawings.push(tempObj);
       }
 
+      // Confine drawings to the plot area — without this, lines/shapes that
+      // reach the edge (ray, extended line, fib fan, or just a trendline
+      // dragged near the axis) render over the price-scale digits on the
+      // right and the date labels on the bottom instead of stopping at them.
+      const rightGutter = chartRef.current?.priceScale('right').width() ?? 0;
+      const bottomGutter = chartRef.current?.timeScale().height() ?? 0;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, Math.max(0, canvas.width - rightGutter), Math.max(0, canvas.height - bottomGutter));
+      ctx.clip();
+
       allDrawings.forEach(d => {
           const p1 = toPixel(d.start.time, d.start.price);
           const p2 = toPixel(d.end.time, d.end.price);
@@ -1393,6 +1404,7 @@ const Chart: React.FC<ChartProps> = ({
               drawAnchor(p2.x, p2.y);
           }
       });
+      ctx.restore();
 
       // Draw entry marker if present
       if (entryMarker && entryMarker.symbol === symbol && seriesRef.current) {
