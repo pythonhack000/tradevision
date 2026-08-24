@@ -957,6 +957,19 @@ const Chart: React.FC<ChartProps> = ({
       const ctx = canvas?.getContext('2d');
       if (!canvas || !ctx || !seriesRef.current) return;
 
+      // Self-heal the backing buffer size every frame instead of relying only on
+      // ResizeObserver, whose callback can lag a frame behind a layout change
+      // (e.g. toggling the AI panel) — a stale canvas.width/height made ray /
+      // extended-line / fib-fan overshoot far past the real chart edge.
+      if (chartContainerRef.current) {
+          const w = chartContainerRef.current.clientWidth;
+          const h = chartContainerRef.current.clientHeight;
+          if (w > 0 && h > 0 && (canvas.width !== w || canvas.height !== h)) {
+              canvas.width = w;
+              canvas.height = h;
+          }
+      }
+
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       alerts?.forEach(a => {
