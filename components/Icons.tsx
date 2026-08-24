@@ -92,7 +92,15 @@ import {
   Bot,
   Users,
   Shield,
-  CheckCircle
+  CheckCircle,
+  PenTool,
+  Circle,
+  Ruler,
+  MoveUpRight,
+  ArrowLeftRight,
+  Radar,
+  Waypoints,
+  Triangle
 } from 'lucide-react';
 
 export {
@@ -189,5 +197,13 @@ export {
   Bot,
   Users,
   Shield,
-  CheckCircle
+  CheckCircle,
+  PenTool,
+  Circle,
+  Ruler,
+  MoveUpRight,
+  ArrowLeftRight,
+  Radar,
+  Waypoints,
+  Triangle
 };

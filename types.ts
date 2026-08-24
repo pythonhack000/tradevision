@@ -20,7 +20,8 @@ export type Timeframe = '1m' | '5m' | '15m' | '1H' | '4H' | '1D';
 
 export type ChartMode = 'standard' | 'ai';
 
-export type DrawingTool = 'cursor' | 'crosshair' | 'trendline' | 'horizontal' | 'vertical' | 'rectangle' | 'text' | 'alert' | 'fibonacci' | 'arrow' | 'longPosition' | 'shortPosition';
+export type DrawingTool = 'cursor' | 'crosshair' | 'trendline' | 'horizontal' | 'vertical' | 'rectangle' | 'text' | 'alert' | 'fibonacci' | 'arrow' | 'longPosition' | 'shortPosition'
+    | 'ray' | 'extendedLine' | 'ellipse' | 'triangle' | 'fibFan' | 'fibExtension' | 'brush' | 'measure';
 
 export type ChartType = 'Candlestick' | 'Area' | 'Line';
 
@@ -52,6 +53,8 @@ export interface DrawingObject {
     // Chalk reveal animation (AI-drawn objects only — see Chart.tsx redrawCanvas)
     createdAt?: number;
     animate?: boolean;
+    // Freehand path (brush tool) — logic-space points in drawing order
+    points?: { time: number; price: number }[];
 }
 
 export interface ChartPosition {

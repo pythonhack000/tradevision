@@ -139,6 +139,8 @@ const Chart: React.FC<ChartProps> = ({
   const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(null);
   const [hoveredDrawingId, setHoveredDrawingId] = useState<string | null>(null);
   const [tempDrawing, setTempDrawing] = useState<{ start: {x:number, y:number}, end: {x:number, y:number} } | null>(null);
+  // Live freehand path while the brush tool is active (pixel space)
+  const [brushPath, setBrushPath] = useState<{ x: number, y: number }[]>([]);
 
   // Load default drawing settings from localStorage
   const getDefaultDrawingStyle = useCallback((): DrawingStyle => {
@@ -691,11 +693,15 @@ const Chart: React.FC<ChartProps> = ({
           if (!p1 || !p2) continue;
 
           let hit = false;
-          if (d.tool === 'trendline' || d.tool === 'arrow') hit = isNearLine({x, y}, p1, p2);
-          else if (d.tool === 'rectangle' || d.tool === 'fibonacci') hit = isInRect({x, y}, p1, p2);
+          if (d.tool === 'trendline' || d.tool === 'arrow' || d.tool === 'ray' || d.tool === 'extendedLine' || d.tool === 'fibFan') hit = isNearLine({x, y}, p1, p2);
+          else if (d.tool === 'rectangle' || d.tool === 'fibonacci' || d.tool === 'fibExtension' || d.tool === 'ellipse' || d.tool === 'triangle') hit = isInRect({x, y}, p1, p2);
           else if (d.tool === 'horizontal') hit = Math.abs(y - p1.y) < 6;
           else if (d.tool === 'vertical') hit = Math.abs(x - p1.x) < 6;
           else if (d.tool === 'text') hit = isNearPoint({x,y}, p1, 20);
+          else if (d.tool === 'brush') {
+              const pts = (d.points || []).map(pt => toPixel(pt.time, pt.price)).filter(pt => pt !== null) as { x: number, y: number }[];
+              hit = pts.some(pt => isNearPoint({x, y}, pt, 8));
+          }
           else if (d.tool === 'longPosition' || d.tool === 'shortPosition') {
               // Hit anywhere in the position rectangle area (from TP to SL, left to right)
               if (seriesRef.current) {
@@ -777,6 +783,7 @@ const Chart: React.FC<ChartProps> = ({
       if (logic) {
           setIsDrawing(true);
           setTempDrawing({ start: {x, y}, end: {x, y} });
+          if (activeTool === 'brush') setBrushPath([{ x, y }]);
           setDragState({
               id: 'temp',
               part: 'end',
@@ -813,6 +820,13 @@ const Chart: React.FC<ChartProps> = ({
 
           if (isDrawing) {
               setTempDrawing(prev => prev ? ({ ...prev, end: {x, y} }) : null);
+              if (activeTool === 'brush') {
+                  setBrushPath(prev => {
+                      const last = prev[prev.length - 1];
+                      if (last && Math.hypot(x - last.x, y - last.y) < 2) return prev; // throttle
+                      return [...prev, { x, y }];
+                  });
+              }
           } else {
               const drawing = drawings.find(d => d.id === dragState.id);
               if (!drawing) return;
@@ -877,10 +891,19 @@ const Chart: React.FC<ChartProps> = ({
               const logicStart = dragState.initialStart;
               const logicEnd = coords ? toLogic(coords.x, coords.y) : null;
               
+              // Measure tool is ephemeral — show the readout while dragging, never persist it
+              if (logicEnd && activeTool === 'measure') {
+                  setIsDrawing(false);
+                  setDragState(null);
+                  setTempDrawing(null);
+                  setBrushPath([]);
+                  return;
+              }
+
               if (logicEnd) {
                   // Use saved defaults from localStorage
                   const defaultStyle: DrawingStyle = getDefaultDrawingStyle();
-                  
+
                   const newDrawing: DrawingObject = {
                       id: Date.now().toString(),
                       tool: activeTool,
@@ -888,6 +911,18 @@ const Chart: React.FC<ChartProps> = ({
                       end: logicEnd,
                       style: { ...defaultStyle, showLabel: false, fontSize: 12 }
                   };
+
+                  // Brush: persist the full freehand path (converted to logic space)
+                  if (activeTool === 'brush' && brushPath.length > 1) {
+                      const pathPoints = brushPath
+                          .map(p => toLogic(p.x, p.y))
+                          .filter(p => p !== null) as { time: number; price: number }[];
+                      if (pathPoints.length > 1) {
+                          newDrawing.points = pathPoints;
+                          newDrawing.start = pathPoints[0];
+                          newDrawing.end = pathPoints[pathPoints.length - 1];
+                      }
+                  }
 
                   // For position tools, auto-calculate entry/SL/TP
                   if (activeTool === 'longPosition' || activeTool === 'shortPosition') {
@@ -913,6 +948,7 @@ const Chart: React.FC<ChartProps> = ({
       setIsDrawing(false);
       setDragState(null);
       setTempDrawing(null);
+      setBrushPath([]);
   };
 
   // --- Rendering ---
@@ -933,8 +969,21 @@ const Chart: React.FC<ChartProps> = ({
            }
       });
 
+      // Live brush preview — pixel-space path, drawn directly while dragging
+      if (isDrawing && activeTool === 'brush' && brushPath.length > 1) {
+          ctx.save();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(brushPath[0].x, brushPath[0].y);
+          for (let i = 1; i < brushPath.length; i++) ctx.lineTo(brushPath[i].x, brushPath[i].y);
+          ctx.stroke();
+          ctx.restore();
+      }
+
       const allDrawings = [...drawings];
-      if (isDrawing && tempDrawing && dragState?.initialStart && dragState?.initialEnd) {
+      if (isDrawing && tempDrawing && dragState?.initialStart && dragState?.initialEnd && activeTool !== 'brush') {
           // Render temp drawing while dragging to create
           const tempStart = toLogic(tempDrawing.start.x, tempDrawing.start.y)!;
           const tempEnd = toLogic(tempDrawing.end.x, tempDrawing.end.y)!;
@@ -1039,6 +1088,82 @@ const Chart: React.FC<ChartProps> = ({
                    ctx.beginPath(); ctx.moveTo(p1.x, y); ctx.lineTo(p2.x, y); ctx.stroke();
                    ctx.fillStyle = style.lineColor; ctx.font = '10px sans-serif'; ctx.fillText(l.toString(), p1.x, y - 2);
                });
+          } else if (d.tool === 'fibExtension') {
+               // Extension levels beyond 100%, projected off the start→end swing
+               const levels = [0, 0.382, 0.618, 1, 1.618, 2.618];
+               const h = p2.y - p1.y;
+               levels.forEach(l => {
+                   const y = p1.y + h * l;
+                   ctx.beginPath(); ctx.moveTo(p1.x, y); ctx.lineTo(p2.x, y); ctx.stroke();
+                   ctx.fillStyle = style.lineColor; ctx.font = '10px sans-serif'; ctx.fillText((l * 100).toFixed(1) + '%', p1.x, y - 2);
+               });
+          } else if (d.tool === 'fibFan') {
+               const levels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+               const rayLen = canvas.width + canvas.height;
+               levels.forEach(l => {
+                   const fy = p1.y + (p2.y - p1.y) * l;
+                   const dx = p2.x - p1.x, dy = fy - p1.y;
+                   const len = Math.hypot(dx, dy) || 1;
+                   const scale = rayLen / len;
+                   ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p1.x + dx * scale, p1.y + dy * scale); ctx.stroke();
+               });
+          } else if (d.tool === 'ray') {
+               const dx = p2.x - p1.x, dy = p2.y - p1.y;
+               const len = Math.hypot(dx, dy) || 1;
+               const scale = (canvas.width + canvas.height) / len;
+               if (isAnimating) {
+                   chalkStroke(ctx, p1.x, p1.y, p1.x + dx * scale * animProgress, p1.y + dy * scale * animProgress, style.lineColor, style.lineWidth);
+               } else {
+                   ctx.moveTo(p1.x, p1.y); ctx.lineTo(p1.x + dx * scale, p1.y + dy * scale); ctx.stroke();
+               }
+          } else if (d.tool === 'extendedLine') {
+               const dx = p2.x - p1.x, dy = p2.y - p1.y;
+               const len = Math.hypot(dx, dy) || 1;
+               const scale = (canvas.width + canvas.height) / len;
+               ctx.moveTo(p1.x - dx * scale, p1.y - dy * scale);
+               ctx.lineTo(p2.x + dx * scale, p2.y + dy * scale);
+               ctx.stroke();
+          } else if (d.tool === 'ellipse') {
+               const cx = (p1.x + p2.x) / 2, cy = (p1.y + p2.y) / 2;
+               const rx = Math.abs(p2.x - p1.x) / 2, ry = Math.abs(p2.y - p1.y) / 2;
+               ctx.beginPath();
+               ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+               if (style.fillEnabled !== false) { ctx.fillStyle = hexToRgba(style.fillColor, style.fillOpacity ?? 0.2); ctx.fill(); }
+               ctx.stroke();
+          } else if (d.tool === 'triangle') {
+               const topX = (p1.x + p2.x) / 2;
+               ctx.beginPath();
+               ctx.moveTo(topX, p1.y);
+               ctx.lineTo(p2.x, p2.y);
+               ctx.lineTo(p1.x, p2.y);
+               ctx.closePath();
+               if (style.fillEnabled !== false) { ctx.fillStyle = hexToRgba(style.fillColor, style.fillOpacity ?? 0.2); ctx.fill(); }
+               ctx.stroke();
+          } else if (d.tool === 'brush') {
+               const pts = (d.points || []).map(pt => toPixel(pt.time, pt.price)).filter(pt => pt !== null) as { x: number, y: number }[];
+               if (pts.length > 1) {
+                   ctx.beginPath();
+                   ctx.moveTo(pts[0].x, pts[0].y);
+                   for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+                   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+                   ctx.stroke();
+               }
+          } else if (d.tool === 'measure') {
+               ctx.setLineDash([4, 4]);
+               ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+               ctx.setLineDash([]);
+               const priceDiff = d.end.price - d.start.price;
+               const pctDiff = d.start.price !== 0 ? (priceDiff / d.start.price) * 100 : 0;
+               const secDiff = d.end.time - d.start.time;
+               const bars = data.length > 1 ? Math.round(Math.abs(secDiff) / ((data[data.length - 1].time - data[0].time) / (data.length - 1))) : 0;
+               const label = `${priceDiff >= 0 ? '+' : ''}${priceDiff.toFixed(2)} (${pctDiff >= 0 ? '+' : ''}${pctDiff.toFixed(2)}%)  ${bars} bars`;
+               const lx = (p1.x + p2.x) / 2, ly = (p1.y + p2.y) / 2;
+               ctx.font = '11px Inter';
+               const textW = ctx.measureText(label).width;
+               ctx.fillStyle = pctDiff >= 0 ? 'rgba(255,255,255,0.9)' : 'rgba(150,150,150,0.9)';
+               ctx.fillRect(lx - textW / 2 - 6, ly - 20, textW + 12, 18);
+               ctx.fillStyle = '#0a0a0a';
+               ctx.fillText(label, lx - textW / 2, ly - 7);
           } else if (d.tool === 'text') {
               ctx.font = `${style.fontSize || 16}px Inter`;
               ctx.fillStyle = style.lineColor;
@@ -1403,7 +1528,7 @@ const Chart: React.FC<ChartProps> = ({
           ctx.restore();
       }
 
-  }, [drawings, selectedDrawingId, hoveredDrawingId, isDrawing, tempDrawing, alerts, entryMarker, symbol, chartIndicatorSettings, data]);
+  }, [drawings, selectedDrawingId, hoveredDrawingId, isDrawing, tempDrawing, brushPath, activeTool, alerts, entryMarker, symbol, chartIndicatorSettings, data]);
 
   useEffect(() => {
       let rafId: number;
