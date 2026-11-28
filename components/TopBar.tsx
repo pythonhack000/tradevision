@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Search, ChevronDown, CandlestickChart, Camera, TrendingUp
 } from './Icons';
+import { RadioPlayer } from '../portfolio/components/RadioPlayer';
 import { Timeframe, ChartType } from '../types';
 
 interface TopBarProps {
@@ -145,7 +146,8 @@ const TopBar: React.FC<TopBarProps> = ({
       <div className="flex-grow"></div>
 
       <div className="flex items-center space-x-1 sm:space-x-2">
-        <span className="hidden md:inline text-[9px] text-[var(--text-secondary)] tracking-wide mr-2">Educational tool — not investment advice</span>
+        <RadioPlayer />
+        <span className="hidden xl:inline text-[10px] text-[var(--text-secondary)] mx-2">Обучение, не совет</span>
         <button onClick={onScreenshot} className="p-1.5 sm:p-2 rounded hover:bg-[#252525] text-[var(--text-secondary)] hover:text-white hidden sm:block" title="Screenshot (Ctrl+Shift+S)"><Camera className="h-5 w-5" /></button>
         <button onClick={onSave} className="px-2 sm:px-4 py-1 sm:py-1.5 text-black bg-white rounded-md text-[10px] sm:text-xs font-semibold hover:bg-gray-200 transition-colors hidden sm:block">Save</button>
       </div>

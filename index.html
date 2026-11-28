@@ -59,9 +59,6 @@
         .tb-hud-money {
             font-family: 'Pricedown', 'Anton', Impact, sans-serif;
             color: var(--tb-money);
-            -webkit-text-stroke: 0.055em #000;
-            paint-order: stroke fill;
-            text-shadow: 0.035em 0.05em 0 #000;
             letter-spacing: 0.02em;
             line-height: 1;
             font-variant-numeric: tabular-nums;
@@ -73,9 +70,6 @@
             font-family: 'Pricedown', 'Anton', Impact, sans-serif;
             color: var(--tb-accent);
             font-size: clamp(28px, 4vw, 52px);
-            -webkit-text-stroke: 0.05em #000;
-            paint-order: stroke fill;
-            text-shadow: 0.04em 0.05em 0 #000;
         }
 
         .tb-star path { fill: transparent; stroke: var(--text-secondary); stroke-width: 1.4; }
@@ -96,8 +90,8 @@
             --bg-secondary: #0a0a0a;
             --bg-panel: #0f0f0f;
             --bg-tertiary: #141414;
-            --border-color: #1a1a1a;
-            --border-primary: #1a1a1a;
+            --border-color: #141414;
+            --border-primary: #141414;
             --text-primary: #ffffff;
             --text-secondary: #666666;
             --accent-bullish: #26a69a;
@@ -227,17 +221,35 @@
         }
         @keyframes tb-bar-grow-v { to { transform: scaleY(1); } }
 
+        /* No outlines: boxed controls are set apart by a soft surface, not a stroke.
+           Dividers between zones (border-r, border-b, ...) stay as quiet hairlines. */
+        html [class~="border"]:not(.tb-keep-border) { border-color: transparent; }
+        html [class~="border"]:not(.tb-keep-border):not([class*="bg-"]),
+        html [class~="border"]:not(.tb-keep-border)[class*="bg-[var(--bg-primary)]"],
+        html [class~="border"]:not(.tb-keep-border)[class*="bg-[var(--bg-secondary)]"],
+        html [class~="border"]:not(.tb-keep-border)[class*="bg-black"],
+        html [class~="border"]:not(.tb-keep-border)[class*="bg-transparent"] {
+            background-color: rgba(255, 255, 255, 0.045);
+        }
+        html [class~="border"]:not(.tb-keep-border):is(input, select, textarea):focus { background-color: rgba(255, 255, 255, 0.08); outline: none; }
+        html [class~="border"]:not(.tb-keep-border):is(button, a):hover { background-color: rgba(255, 255, 255, 0.07); }
+
+        /* Range sliders (radio volume): thin track, accent fill. */
+        .tb-range { -webkit-appearance: none; appearance: none; height: 2px; border-radius: 1px; background: rgba(255,255,255,0.15); accent-color: var(--tb-accent); }
+        .tb-range::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--tb-accent); cursor: pointer; }
+
         /* Chips: small selectable options (metals, filters). */
         .tb-chip {
-            border: 1px solid var(--border-color);
+            border: 0;
             border-radius: 8px;
             padding: 6px 12px;
             font-size: 12px;
             color: var(--text-secondary);
-            transition: color var(--tb-fast) var(--tb-ease), border-color var(--tb-fast) var(--tb-ease), background-color var(--tb-fast) var(--tb-ease);
+            background: rgba(255, 255, 255, 0.045);
+            transition: color var(--tb-fast) var(--tb-ease), background-color var(--tb-fast) var(--tb-ease);
         }
-        .tb-chip:hover { color: var(--text-primary); border-color: #3a3a3a; }
-        .tb-chip.is-active { color: var(--text-primary); border-color: var(--tb-accent); background: rgba(255, 255, 255, 0.04); }
+        .tb-chip:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.07); }
+        .tb-chip.is-active { color: var(--text-primary); background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 -2px 0 var(--tb-accent); }
 
         /* AI is thinking: a short straight bar sweeping across a hairline track. */
         .tb-thinking { position: relative; display: block; width: 44px; height: 2px; border-radius: 1px; background: var(--border-color); overflow: hidden; }

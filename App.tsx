@@ -154,6 +154,7 @@ const App: React.FC = () => {
 
             // Panel shortcuts
             if (key === 'i') { setMode(prev => prev === 'ai' ? 'standard' : 'ai'); return; }
+            if (key === 'b') { setMode('standard'); setActiveTool('brush'); return; }
         };
 
         window.addEventListener('keydown', handleKeyDown);

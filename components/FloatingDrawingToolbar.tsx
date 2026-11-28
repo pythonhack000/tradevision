@@ -131,6 +131,7 @@ const DEFAULT_FAVORITES: FavoriteDrawingTool[] = [
   { id: '4', tool: 'vertical', icon: DrawingIcons.vertical, name: 'Vertical Line' },
   { id: '5', tool: 'fibonacci', icon: DrawingIcons.fibonacci, name: 'Fibonacci' },
   { id: '6', tool: 'text', icon: DrawingIcons.text, name: 'Text' },
+  { id: '7', tool: 'brush', icon: DrawingIcons.brush, name: 'Brush (B)' },
 ];
 
 const STORAGE_KEY = 'tv_floating_toolbar_position';

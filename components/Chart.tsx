@@ -20,6 +20,7 @@ import { calculateSMA, calculateEMA, calculateRSI } from '../utils/indicators';
 import { isNearLine, isNearPoint, isInRect, snapToAngle } from '../utils/drawingUtils';
 import DrawingSettingsPopup from './DrawingSettingsPopup';
 import { accentHex, accentRgba } from '../portfolio/accent';
+import { strokeFreehand } from '../utils/freehand';
 
 interface ChartProps {
   data: CandleData[];
@@ -828,7 +829,7 @@ const Chart: React.FC<ChartProps> = ({
               if (activeTool === 'brush') {
                   setBrushPath(prev => {
                       const last = prev[prev.length - 1];
-                      if (last && Math.hypot(x - last.x, y - last.y) < 2) return prev; // throttle
+                      if (last && Math.hypot(x - last.x, y - last.y) < 1.5) return prev; // throttle
                       return [...prev, { x, y }];
                   });
               }
@@ -990,13 +991,8 @@ const Chart: React.FC<ChartProps> = ({
       // Live brush preview — pixel-space path, drawn directly while dragging
       if (isDrawing && activeTool === 'brush' && brushPath.length > 1) {
           ctx.save();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 2;
-          ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(brushPath[0].x, brushPath[0].y);
-          for (let i = 1; i < brushPath.length; i++) ctx.lineTo(brushPath[i].x, brushPath[i].y);
-          ctx.stroke();
+          ctx.strokeStyle = accentHex();
+          strokeFreehand(ctx, brushPath, 2);
           ctx.restore();
       }
 
@@ -1170,13 +1166,7 @@ const Chart: React.FC<ChartProps> = ({
                ctx.stroke();
           } else if (d.tool === 'brush') {
                const pts = (d.points || []).map(pt => toPixel(pt.time, pt.price)).filter(pt => pt !== null) as { x: number, y: number }[];
-               if (pts.length > 1) {
-                   ctx.beginPath();
-                   ctx.moveTo(pts[0].x, pts[0].y);
-                   for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-                   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-                   ctx.stroke();
-               }
+               if (pts.length > 1) strokeFreehand(ctx, pts, ctx.lineWidth);
           } else if (d.tool === 'measure') {
                ctx.setLineDash([4, 4]);
                ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();

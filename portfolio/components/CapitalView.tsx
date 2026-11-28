@@ -13,7 +13,6 @@ import { useNetWorth } from '../useNetWorth'
 import { sfx } from '../sound/sfx'
 import { MoneyHud } from './MoneyHud'
 import { HeatStars } from './HeatStars'
-import { RadioButton } from './RadioButton'
 import { AllocationRing } from './AllocationRing'
 import { Sparkline } from './Sparkline'
 import { AssetsScreen } from './AssetsScreen'
@@ -88,7 +87,6 @@ export function CapitalView() {
           </div>
           <div className="flex flex-col items-end gap-4">
             <HeatStars level={heat} />
-            <RadioButton />
           </div>
         </header>
 
