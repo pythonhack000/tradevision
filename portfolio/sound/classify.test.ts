@@ -26,6 +26,13 @@ describe('classifyClick', () => {
     expect(classifyClick(el('<div role="tablist"><button data-target>1H</button></div>'))).toBe('move')
     expect(classifyClick(el('<div role="radiogroup"><button role="radio" data-target>Серебро</button></div>'))).toBe('move')
   })
+  it('plays delete for remove, clear and trash controls', () => {
+    expect(classifyClick(el('<button title="Clear all drawings" data-target></button>'))).toBe('delete')
+    expect(classifyClick(el('<button data-target>Убрать</button>'))).toBe('delete')
+  })
+  it('plays toggle for checkboxes', () => {
+    expect(classifyClick(el('<label><input type="checkbox" data-target /></label>'))).toBe('toggle')
+  })
   it('ignores disabled controls and plain text', () => {
     expect(classifyClick(el('<button disabled data-target>Go</button>'))).toBeNull()
     expect(classifyClick(el('<p data-target>text</p>'))).toBeNull()

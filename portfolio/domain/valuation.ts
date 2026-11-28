@@ -49,3 +49,12 @@ export function missingPriceKinds(assets: readonly Asset[], prices: Prices): Kin
   }
   return KINDS.filter((k) => missing.has(k))
 }
+
+export type Gain = { usd: number; pct: number }
+
+/** Change since purchase for assets that record what was paid (metals today). Null when unknown. */
+export function gainSincePurchase(asset: Asset, valueUsd: number): Gain | null {
+  if (asset.kind !== 'metals' || !asset.purchasePrice || asset.purchasePrice <= 0) return null
+  const usd = valueUsd - asset.purchasePrice
+  return { usd, pct: Math.round((usd / asset.purchasePrice) * 10_000) / 10_000 }
+}

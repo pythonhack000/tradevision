@@ -56,3 +56,19 @@ describe('purity options', () => {
     expect(PURITY_OPTIONS.XAU.map((o) => o.label)).toContain('21K')
   })
 })
+
+import { gainSincePurchase } from './valuation'
+
+describe('gainSincePurchase', () => {
+  const bar = (purchasePrice?: number): MetalAsset => ({ ...metal('XAU', 10, 999), purchasePrice })
+  it('returns absolute and percent change against the purchase price', () => {
+    expect(gainSincePurchase(bar(1000), 1180)).toEqual({ usd: 180, pct: 0.18 })
+  })
+  it('reports a loss as negative', () => {
+    expect(gainSincePurchase(bar(1000), 900)).toEqual({ usd: -100, pct: -0.1 })
+  })
+  it('is null without a purchase price or for non-metal assets', () => {
+    expect(gainSincePurchase(bar(undefined), 1180)).toBeNull()
+    expect(gainSincePurchase({ id: 'c', kind: 'cash', name: 'c', ccy: 'USD', value: 5, updatedAt: 0 }, 5)).toBeNull()
+  })
+})

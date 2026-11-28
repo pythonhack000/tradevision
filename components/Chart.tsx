@@ -441,16 +441,17 @@ const Chart: React.FC<ChartProps> = ({
           
           // Set volume to bottom 20% of chart
           volumeSeries.priceScale().applyOptions({
-              scaleMargins: { top: 0.8, bottom: 0 },
+              scaleMargins: { top: 0.86, bottom: 0 },
           });
           
           // Use real volume data if available, otherwise use price range as proxy
           const volumeData = data.map(candle => ({
               time: candle.time as Time,
               value: candle.volume || (candle.high - candle.low) * 1000000, // Use real volume or scale up price range
-              color: candle.close >= candle.open 
-                  ? chartIndicatorSettings.volume.upColor + '80'
-                  : chartIndicatorSettings.volume.downColor + '80'
+              // Quiet volume: it supports the candles, it must not compete with them.
+              color: candle.close >= candle.open
+                  ? chartIndicatorSettings.volume.upColor + '2e'
+                  : chartIndicatorSettings.volume.downColor + '14'
           }));
           
           volumeSeries.setData(volumeData);

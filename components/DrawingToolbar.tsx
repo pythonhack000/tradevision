@@ -80,7 +80,7 @@ const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onToolChang
   };
 
   return (
-    <div ref={containerRef} className="hidden sm:flex flex-shrink-0 w-[44px] sm:w-[50px] bg-[var(--bg-primary)] border-r border-[var(--border-color)] flex-col items-center py-1 sm:py-2 space-y-0.5 sm:space-y-1 z-10">
+    <div ref={containerRef} className="hidden sm:flex flex-shrink-0 w-[44px] sm:w-[50px] bg-[var(--bg-primary)] border-r border-[var(--border-color)] flex-col items-center py-1 sm:py-2 space-y-0.5 sm:space-y-1 z-40">
       {GROUPS.map((group) => {
         const current = currentToolFor(group);
         const isGroupActive = group.tools.some(t => t.id === activeTool);
@@ -92,10 +92,11 @@ const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onToolChang
                 if (group.tools.length === 1) { pickTool(group, group.tools[0]); return; }
                 setOpenGroupId(isOpen ? null : group.id);
               }}
+              data-sfx="toolPick"
               className={`relative p-2 sm:p-3 rounded transition-colors touch-active ${
                 isGroupActive || isOpen
-                  ? 'bg-[#2d2d2d] text-[var(--accent-blue)]'
-                  : 'text-[var(--text-secondary)] hover:bg-[#252525] hover:text-white active:bg-[#2d2d2d]'
+                  ? 'text-white tb-chalk-v'
+                  : 'text-[var(--text-secondary)] hover:text-white'
               }`}
               title={current.label}
             >
@@ -155,8 +156,8 @@ const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onToolChang
             onClick={onToggleFavorites}
             className={`p-2 sm:p-3 rounded transition-colors touch-active ${
               isFavoritesVisible
-                ? 'bg-[#2d2d2d] text-yellow-400'
-                : 'text-[var(--text-secondary)] hover:bg-[#252525] hover:text-yellow-400 active:bg-[#2d2d2d]'
+                ? 'text-white tb-chalk-v'
+                : 'text-[var(--text-secondary)] hover:text-white'
             }`}
             title="Show Favorite Drawing Tools"
           >

@@ -7,6 +7,7 @@
  */
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { sfx } from '../portfolio/sound/sfx';
 import { useAIStore, AVAILABLE_MODELS, type AIChatMessage, type KnowledgeLibrary, type KnowledgeEntry, type AIProviderSetup } from '../store/aiStore';
 import { aiService, type AIProvider, type AIMessage, type AIContext, getTradingSystemPrompt } from '../services/aiProviders';
 import { analyzeChart, analysisToContext, type ChartAnalysisResult } from '../services/chartAnalysis';
@@ -705,6 +706,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
   const handleSend = useCallback(async (text?: string) => {
     const messageText = text || input.trim();
     if (!messageText || isProcessing) return;
+    sfx.play('send');
     setInput('');
     setIsProcessing(true);
 
@@ -777,7 +779,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
         content: `Error: ${error instanceof Error ? error.message : 'Failed to get response'}. Check your provider settings or switch to Built-in.`,
         timestamp: Date.now(),
       }]);
-    } finally { setIsProcessing(false); }
+    } finally { setIsProcessing(false); sfx.play('aiDone'); }
   }, [input, isProcessing, messages, activeProviderId, activeModelId, currentSymbol, currentTimeframe, currentPrice, chartData, useChartContext, useLibraryContext, autoDrawOnChart, animateDrawings, temperature, maxTokens, onDrawCommand, getEnabledLibraryContext, getActiveModel]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -841,7 +843,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
                 </div>
                 <div className="w-full space-y-1.5">
                   {starters.map((s, i) => (
-                    <button key={i} onClick={() => handleSend(s.prompt)}
+                    <button key={i} data-sfx="none" onClick={() => handleSend(s.prompt)}
                       className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.05] hover:border-white/15 transition-all text-left group backdrop-blur-sm">
                       <span className="text-white/20 group-hover:text-white/60 transition-colors">{s.icon}</span>
                       <span className="text-[10px] text-white/40 group-hover:text-white/70 transition-colors">{s.label}</span>
@@ -922,17 +924,17 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
                 placeholder={`Ask about ${currentSymbol}...`} rows={1}
                 className="flex-1 bg-white/[0.04] border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-[11px] text-white/80 placeholder:text-white/15 focus:outline-none focus:border-white/20 transition-all resize-none backdrop-blur-sm"
                 style={{ maxHeight: '80px' }} />
-              <button onClick={() => handleSend()} disabled={!input.trim() || isProcessing}
+              <button data-sfx="none" onClick={() => handleSend()} disabled={!input.trim() || isProcessing}
                 className="w-9 h-9 rounded-xl bg-white text-[#0a0a0c] flex items-center justify-center hover:bg-white/90 transition-all disabled:opacity-20 flex-shrink-0 ">
                 {isProcessing ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <IconSend />}
               </button>
             </div>
             <div className="flex items-center justify-between mt-1.5 px-0.5">
               <div className="flex items-center gap-2 text-white/15">
-                <button onClick={() => handleSend('Quick analysis with key levels drawn on the chart.')} disabled={isProcessing}
+                <button data-sfx="none" onClick={() => handleSend('Quick analysis with key levels drawn on the chart.')} disabled={isProcessing}
                   className="text-[8px] hover:text-white/60 transition-colors disabled:opacity-50">Analyze</button>
                 <span className="text-white/[0.06]">|</span>
-                <button onClick={() => handleSend('Break down the Smart Money structure and draw the key zones.')} disabled={isProcessing}
+                <button data-sfx="none" onClick={() => handleSend('Break down the Smart Money structure and draw the key zones.')} disabled={isProcessing}
                   className="text-[8px] hover:text-white/60 transition-colors disabled:opacity-50">Zones</button>
               </div>
               <button onClick={() => {

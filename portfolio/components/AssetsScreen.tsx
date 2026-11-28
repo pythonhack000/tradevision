@@ -6,7 +6,7 @@ import { usePortfolio } from '../store'
 import { useNetWorth } from '../useNetWorth'
 import { convert, formatMoney } from '../domain/money'
 import { fineGrams, METAL_LABEL, purityLabel } from '../domain/gold'
-import { valueAsset } from '../domain/valuation'
+import { gainSincePurchase, valueAsset } from '../domain/valuation'
 import { sfx } from '../sound/sfx'
 import { MetalForm } from './MetalForm'
 import { EASE, ENTER, MENU } from '../motion'
@@ -99,12 +99,12 @@ export function AssetsScreen() {
               {editing?.asset?.id === asset.id ? (
                 formFor(asset)
               ) : (
-                <div className="grid grid-cols-[1fr_auto_auto] items-baseline gap-6">
+                <div className="group grid grid-cols-[1fr_auto_auto] items-baseline gap-6">
                   <div>
                     <p>{asset.name}</p>
                     <p className="mt-1 text-xs text-mute">{describe(asset)}</p>
                   </div>
-                  <span className="num">{formatMoney(convert(valueAsset(asset, prices, rates), 'USD', primary, rates), primary)}</span>
+                  <AssetValue asset={asset} valueUsd={valueAsset(asset, prices, rates)} primary={primary} rates={rates} />
                   <span className="flex gap-4 text-xs">
                     {confirmId === asset.id ? (
                       <>
@@ -169,4 +169,24 @@ function describe(asset: Asset): string {
     default:
       return formatMoney(asset.value, asset.ccy)
   }
+}
+
+type AssetValueProps = { asset: Asset; valueUsd: number; primary: 'USD' | 'TJS'; rates: Parameters<typeof convert>[3] }
+
+function AssetValue({ asset, valueUsd, primary, rates }: AssetValueProps) {
+  const gain = gainSincePurchase(asset, valueUsd)
+  return (
+    <span className="flex flex-col items-end">
+      <span className="num">{formatMoney(convert(valueUsd, 'USD', primary, rates), primary)}</span>
+      {gain && (
+        <span className={`num mt-1 text-[11px] ${gain.usd >= 0 ? 'text-up' : 'text-down'}`}>
+          <span className="tb-chalk-hover">
+            {gain.usd >= 0 ? '+' : '-'}
+            {formatMoney(Math.abs(convert(gain.usd, 'USD', primary, rates)), primary)}, {gain.pct >= 0 ? '+' : ''}
+            {(gain.pct * 100).toFixed(1)}% с покупки
+          </span>
+        </span>
+      )}
+    </span>
+  )
 }

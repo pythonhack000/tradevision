@@ -57,9 +57,9 @@ const App: React.FC = () => {
 
     // Indicators State
     const [indicators, setIndicators] = useState<Indicator[]>([
-        { id: '1', type: 'SMA', period: 20, color: '#FF9800', active: false },
-        { id: '2', type: 'EMA', period: 50, color: '#2962FF', active: false },
-        { id: '3', type: 'RSI', period: 14, color: '#E91E63', active: false },
+        { id: '1', type: 'SMA', period: 20, color: '#E5E5E5', active: false },
+        { id: '2', type: 'EMA', period: 50, color: '#8A8A8A', active: false },
+        { id: '3', type: 'RSI', period: 14, color: '#B5B5B5', active: false },
     ]);
 
     // Chart Indicator Settings (Volume Profile, VWAP, etc.)
@@ -67,7 +67,7 @@ const App: React.FC = () => {
         volumeProfile: { enabled: false, rowCount: 24, valueAreaPercent: 70, pocColor: '#FFD700', valueAreaColor: '#3B82F6', volumeColor: '#6B7280' },
         vwap: { enabled: false, color: '#8B5CF6' },
         bollinger: { enabled: false, period: 20, stdDev: 2, color: '#10B981' },
-        volume: { enabled: true, upColor: '#22C55E', downColor: '#EF4444' },
+        volume: { enabled: true, upColor: '#FFFFFF', downColor: '#FFFFFF' },
     });
 
     const [timeLeft, setTimeLeft] = useState<string>("00:00");

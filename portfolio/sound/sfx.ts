@@ -2,13 +2,23 @@ import { createSoundKit, type SoundKit, type SoundName } from './soundKit'
 import { classifyClick } from './classify'
 
 /** App events that can make a sound. Each maps to a file in public/sounds or to the built-in synth. */
-export const SFX_EVENTS = ['select', 'move', 'back', 'saved', 'newHigh', 'heatUp', 'loss', 'chalk'] as const
+export const SFX_EVENTS = [
+  'select', 'move', 'back', 'open', 'timeframe', 'toolPick', 'toggle', 'delete',
+  'send', 'aiDone', 'saved', 'newHigh', 'heatUp', 'loss', 'chalk',
+] as const
 export type SfxEvent = (typeof SFX_EVENTS)[number]
 
 export const SFX_LABEL: Record<SfxEvent, string> = {
   select: 'Нажатие',
   move: 'Переключение вкладки',
   back: 'Отмена и закрытие',
+  open: 'Открытие панели',
+  timeframe: 'Смена таймфрейма',
+  toolPick: 'Инструмент рисования',
+  toggle: 'Переключатель и индикатор',
+  delete: 'Удаление',
+  send: 'Вопрос ИИ отправлен',
+  aiDone: 'ИИ ответил',
   saved: 'Актив сохранён',
   newHigh: 'Новый рекорд капитала',
   heatUp: 'Жара растёт',
@@ -39,6 +49,13 @@ export const DEFAULT_MAPPING: Record<SfxEvent, string> = {
   select: 'menu-select.wav',
   move: 'menu-move.wav',
   back: 'menu-back.wav',
+  open: 'sfx-073.mp3',
+  timeframe: 'sfx-034.mp3',
+  toolPick: 'sfx-037.mp3',
+  toggle: 'sfx-025.mp3',
+  delete: 'sfx-038.mp3',
+  send: 'sfx-039.mp3',
+  aiDone: 'sfx-040.mp3',
   saved: 'sfx-046.mp3',
   newHigh: 'sfx-001.mp3',
   heatUp: 'sfx-069.mp3',
@@ -50,6 +67,13 @@ const SYNTH_FALLBACK: Record<SfxEvent, SoundName> = {
   select: 'click',
   move: 'click',
   back: 'click',
+  open: 'click',
+  timeframe: 'click',
+  toolPick: 'click',
+  toggle: 'click',
+  delete: 'click',
+  send: 'click',
+  aiDone: 'cash',
   saved: 'cash',
   newHigh: 'stinger',
   heatUp: 'heatUp',

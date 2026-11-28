@@ -13,9 +13,9 @@ const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange: changeMode
   const onModeChange = changeMode;
   const getButtonClass = (mode: ChartMode) => {
     const isActive = currentMode === mode;
-    return `w-full p-2 sm:p-3 flex justify-center items-center transition-all duration-200 border-l-2 touch-active ${isActive 
-        ? 'border-[var(--accent-blue)] text-white bg-[#2d2d2d]' 
-        : 'border-transparent text-gray-400 hover:text-white hover:bg-[#252525] active:bg-[#2d2d2d]'
+    return `relative w-full p-2 sm:p-3 flex justify-center items-center transition-colors touch-active ${isActive
+        ? 'text-white tb-chalk-v'
+        : 'text-[var(--text-secondary)] hover:text-white'
     }`;
   };
 
@@ -32,6 +32,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange: changeMode
       <button 
         className={getButtonClass('ai')} 
         onClick={() => onModeChange('ai')}
+        data-sfx="open"
         title="AI Assistant"
       >
         <Sparkles className="h-5 w-5" />
@@ -49,6 +50,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange: changeMode
 
       <button
         onClick={onSettingsClick}
+        data-sfx="open"
         className="w-full p-2 sm:p-3 flex justify-center items-center text-gray-400 hover:text-white hover:bg-[#252525] active:bg-[#2d2d2d] transition-colors touch-active mb-2"
         title="Settings"
       >

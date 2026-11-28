@@ -61,6 +61,7 @@ const TopBar: React.FC<TopBarProps> = ({
         <span className="text-white font-semibold text-sm sm:text-lg tracking-tight sm:hidden">TB</span>
         <button
           onClick={onSymbolSearch}
+          data-sfx="open"
           className="flex items-center space-x-1 sm:space-x-2 px-2 sm:px-3 py-1 sm:py-1.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-gray-500 cursor-pointer transition-colors w-28 sm:w-44 group touch-active"
         >
           <Search className="h-3 w-3 sm:h-4 sm:w-4 text-[var(--text-secondary)]" />
@@ -80,7 +81,7 @@ const TopBar: React.FC<TopBarProps> = ({
             key={tf}
             onClick={() => onTimeframeChange(tf)}
             className={getTimeframeClass(tf)}
-            data-sfx="move"
+            data-sfx="timeframe"
           >
             {tf}
           </button>

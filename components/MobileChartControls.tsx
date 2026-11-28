@@ -370,7 +370,7 @@ export const MobileDrawingToolsPanel: React.FC<MobileDrawingToolsPanelProps> = (
   selectedTool, 
   onSelectTool, 
   onClearDrawings,
-  selectedColor = '#2962FF',
+  selectedColor = '#FFFFFF',
   onColorChange,
   lineWidth = 2,
   onLineWidthChange,
