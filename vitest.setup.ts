@@ -17,30 +17,33 @@ Object.defineProperty(window, 'matchMedia', {
 });
 
 // Mock ResizeObserver
-global.ResizeObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}));
+// Classes, not arrow functions: components construct these with `new`.
+class MockObserver {
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
+  takeRecords = vi.fn(() => []);
+}
+global.ResizeObserver = MockObserver as unknown as typeof ResizeObserver;
 
 // Mock IntersectionObserver
-global.IntersectionObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}));
+global.IntersectionObserver = MockObserver as unknown as typeof IntersectionObserver;
 
 // Mock scrollTo
 window.scrollTo = vi.fn();
 
 // Mock localStorage
+// In-memory and real: tests that persist settings must be able to read them back.
+const store = new Map<string, string>();
 const localStorageMock = {
-  getItem: vi.fn(),
-  setItem: vi.fn(),
-  removeItem: vi.fn(),
-  clear: vi.fn(),
-  length: 0,
-  key: vi.fn(),
+  getItem: vi.fn((key: string) => store.get(key) ?? null),
+  setItem: vi.fn((key: string, value: string) => void store.set(key, String(value))),
+  removeItem: vi.fn((key: string) => void store.delete(key)),
+  clear: vi.fn(() => store.clear()),
+  get length() {
+    return store.size;
+  },
+  key: vi.fn((i: number) => [...store.keys()][i] ?? null),
 };
 Object.defineProperty(global, 'localStorage', {
   value: localStorageMock,

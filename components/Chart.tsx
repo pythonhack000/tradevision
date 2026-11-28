@@ -54,6 +54,9 @@ interface ChartProps {
   onUpdatePosition?: (id: string, updates: Partial<ChartPosition>) => void;
 }
 
+/** Stable default: a fresh [] each render re-ran the positions effect, which set state, forever. */
+const NO_POSITIONS: ChartPosition[] = [];
+
 const Chart: React.FC<ChartProps> = ({ 
   data, 
   symbol, 
@@ -79,7 +82,7 @@ const Chart: React.FC<ChartProps> = ({
   onSell,
   isPaperMode = true,
   currentPrice = 0,
-  positions = [],
+  positions = NO_POSITIONS,
   onClosePosition,
   onAddStopLoss,
   onAddTakeProfit,
