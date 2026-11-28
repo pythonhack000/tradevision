@@ -398,9 +398,9 @@ const App: React.FC = () => {
                     <div ref={chartContainerRef} className="flex-1 relative min-w-0 min-h-0 bg-[var(--bg-primary)]">
                          {/* Data Source Indicator */}
                          {dataSource === 'mock' && !isLoading && (
-                            <div className="absolute top-2 left-1/2 -translate-x-1/2 z-40 px-3 py-1.5 bg-yellow-900/90 backdrop-blur-sm border border-yellow-700/50 rounded-full flex items-center gap-2 shadow-lg">
-                                <span className="w-2 h-2 bg-yellow-400 rounded-full animate-pulse"></span>
-                                <span className="text-yellow-200 text-[10px] font-medium uppercase tracking-wider">Simulated Data</span>
+                            <div className="absolute top-2 left-1/2 -translate-x-1/2 z-40 px-3 py-1.5 bg-[var(--bg-panel)] border border-[var(--border-color)] rounded-lg flex items-center gap-2">
+                                <span className="w-1.5 h-1.5 bg-[var(--tb-accent)] rounded-full"></span>
+                                <span className="text-[var(--text-secondary)] text-[11px]">Демо-данные: биржа не ответила</span>
                             </div>
                          )}
                          {isLoading && (
@@ -510,7 +510,6 @@ const App: React.FC = () => {
                     </button>
                     <button
                         onClick={() => {
-                            sfx.play('select');
                             setMode(mode === 'portfolio' ? 'standard' : 'portfolio');
                         }}
                         className={`flex-1 h-full flex flex-col items-center justify-center gap-1 transition-colors touch-active ${

@@ -36,7 +36,7 @@ export function parseOptional(raw: string): number | undefined | null {
 export function FormActions({ error, onCancel }: { error: string | null; onCancel?: () => void }) {
   return (
     <div className="col-span-full mt-2 flex items-center gap-6">
-      <button type="submit" className="bg-accent px-5 py-2 text-bg hover:bg-fg transition-colors">
+      <button type="submit" data-sfx="none" className="bg-accent px-5 py-2 text-bg hover:bg-fg transition-colors">
         Сохранить
       </button>
       {onCancel && (

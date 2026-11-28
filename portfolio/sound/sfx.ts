@@ -1,4 +1,5 @@
 import { createSoundKit, type SoundKit, type SoundName } from './soundKit'
+import { classifyClick } from './classify'
 
 /** App events that can make a sound. Each maps to a file in public/sounds or to the built-in synth. */
 export const SFX_EVENTS = ['select', 'move', 'back', 'saved', 'newHigh', 'heatUp', 'loss', 'chalk'] as const
@@ -174,9 +175,32 @@ function createSfx(kit: SoundKit): Sfx {
 
 export const sfx = createSfx(createSoundKit())
 
-/** Call once at app start: unlocks audio on the first gesture (browsers block it before). */
+/**
+ * Call once at app start. Unlocks audio on the first gesture (browsers block it before),
+ * then gives every control on the site a sound: buttons, tabs, selects, Escape.
+ */
 export function installSfxUnlock() {
   const onGesture = () => sfx.unlock()
   window.addEventListener('pointerdown', onGesture, { once: true })
   window.addEventListener('keydown', onGesture, { once: true })
+
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!(e.target instanceof Element)) return
+      const event = classifyClick(e.target)
+      if (event) sfx.play(event)
+    },
+    true,
+  )
+  document.addEventListener(
+    'change',
+    (e) => {
+      if (e.target instanceof HTMLSelectElement && !e.target.closest('[data-sfx="none"]')) sfx.play('move')
+    },
+    true,
+  )
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') sfx.play('back')
+  })
 }

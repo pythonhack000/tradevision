@@ -5,11 +5,11 @@ import { selectPrices, usePortfolio } from './store'
 
 export function useNetWorth() {
   const assets = usePortfolio((s) => s.assets)
-  const xau = usePortfolio((s) => s.xau)
+  const metals = usePortfolio((s) => s.metals)
   const crypto = usePortfolio((s) => s.crypto)
   const rates = usePortfolio((s) => s.rates.rates)
   return useMemo(() => {
-    const prices = selectPrices({ xau, crypto })
+    const prices = selectPrices({ metals, crypto })
     const nw = netWorth(assets, prices, rates)
     const positions: Position[] = assets.map((a) => ({
       key: a.kind === 'crypto' ? a.symbol.toUpperCase() : a.id,
@@ -24,5 +24,5 @@ export function useNetWorth() {
       maxPositionShare: liquidConcentration(positions),
     })
     return { ...nw, prices, rates, heat, positions, missing: missingPriceKinds(assets, prices) }
-  }, [assets, xau, crypto, rates])
+  }, [assets, metals, crypto, rates])
 }

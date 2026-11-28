@@ -29,8 +29,8 @@ export function heatLevel(input: HeatInput): Heat {
   return Math.max(0, ...levels) as Heat
 }
 
-/** Apartments and physical gold are not tradable positions; they never drive concentration heat. */
-const ILLIQUID: ReadonlySet<Kind> = new Set<Kind>(['realEstate', 'gold'])
+/** Property, physical metal, vehicles, business stakes and debts are not tradable positions; they never drive concentration heat. */
+const ILLIQUID: ReadonlySet<Kind> = new Set<Kind>(['realEstate', 'metals', 'vehicle', 'business', 'debt'])
 
 export function liquidConcentration(positions: readonly { kind: Kind; usd: number }[]): number {
   const liquid = positions.filter((p) => !ILLIQUID.has(p.kind) && p.usd > 0)

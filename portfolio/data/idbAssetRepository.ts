@@ -1,6 +1,7 @@
 import { openDB, type IDBPDatabase } from 'idb'
 import type { AssetRepository } from './assetRepository'
 import type { Asset } from './types'
+import { normalizeAsset } from './normalize'
 
 const STORE = 'assets'
 const DB_VERSION = 1
@@ -18,7 +19,8 @@ export function createIdbAssetRepository(dbName = 'vault'): AssetRepository {
 
   return {
     async list() {
-      const all = (await (await db()).getAll(STORE)) as Asset[]
+      const raw: unknown[] = await (await db()).getAll(STORE)
+      const all = raw.map(normalizeAsset).filter((a): a is Asset => a !== null)
       return all.sort((a, b) => b.updatedAt - a.updatedAt)
     },
     async upsert(asset) {

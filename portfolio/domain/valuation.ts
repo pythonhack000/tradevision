@@ -2,11 +2,13 @@ import { KINDS, type Asset, type Kind, type Prices, type Rates } from '../data/t
 import { fineGrams, TROY_OUNCE_GRAMS } from './gold'
 import { convert } from './money'
 
-/** Value of one asset in USD. Real estate counts equity (value minus mortgage); rent is informational. */
+/** Value of one asset in USD. Real estate counts equity (value minus mortgage); rent is informational; debt is negative. */
 export function valueAsset(asset: Asset, prices: Prices, rates: Rates): number {
   switch (asset.kind) {
-    case 'gold':
-      return (fineGrams(asset.grams, asset.purity) / TROY_OUNCE_GRAMS) * prices.xauUsdPerOz
+    case 'metals':
+      return (fineGrams(asset.grams, asset.purity) / TROY_OUNCE_GRAMS) * (prices.metals[asset.metal] ?? 0)
+    case 'debt':
+      return -convert(asset.value, asset.ccy, 'USD', rates)
     case 'realEstate':
       return convert(asset.value - (asset.mortgage ?? 0), asset.ccy, 'USD', rates)
     case 'crypto':
@@ -42,7 +44,7 @@ export function allocationShares(byKind: Record<Kind, number>): Record<Kind, num
 export function missingPriceKinds(assets: readonly Asset[], prices: Prices): Kind[] {
   const missing = new Set<Kind>()
   for (const a of assets) {
-    if (a.kind === 'gold' && !(prices.xauUsdPerOz > 0)) missing.add('gold')
+    if (a.kind === 'metals' && !((prices.metals[a.metal] ?? 0) > 0)) missing.add('metals')
     if (a.kind === 'crypto' && !(prices.crypto?.[a.symbol.toUpperCase()] ?? 0)) missing.add('crypto')
   }
   return KINDS.filter((k) => missing.has(k))

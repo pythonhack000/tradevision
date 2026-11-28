@@ -26,7 +26,6 @@ export function SoundSettings() {
               onClick={() => {
                 applyAccent(a.id)
                 setAccent(a.id)
-                sfx.play('select')
               }}
               className={`flex flex-1 flex-col items-center gap-2 rounded-lg border p-3 text-xs transition-colors ${
                 accent === a.id ? 'border-white text-white' : 'border-[var(--border-color)] text-[var(--text-secondary)] hover:border-[var(--text-secondary)]'

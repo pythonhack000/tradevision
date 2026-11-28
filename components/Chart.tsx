@@ -19,6 +19,7 @@ import { CandleData, DrawingObject, DrawingTool, PurchaseInfo, ChartType, PriceA
 import { calculateSMA, calculateEMA, calculateRSI } from '../utils/indicators';
 import { isNearLine, isNearPoint, isInRect, snapToAngle } from '../utils/drawingUtils';
 import DrawingSettingsPopup from './DrawingSettingsPopup';
+import { accentHex, accentRgba } from '../portfolio/accent';
 
 interface ChartProps {
   data: CandleData[];
@@ -151,7 +152,7 @@ const Chart: React.FC<ChartProps> = ({
     if (saved) {
       try { return JSON.parse(saved); } catch (e) { /* ignore */ }
     }
-    return { lineColor: '#2962ff', lineWidth: 2, lineStyle: 0, fillColor: '#2962ff', fillOpacity: 0.2, fillEnabled: true, showLabel: false, fontSize: 12 };
+    return { lineColor: accentHex(), lineWidth: 2, lineStyle: 0, fillColor: accentHex(), fillOpacity: 0.2, fillEnabled: true, showLabel: false, fontSize: 12 };
   }, []);
 
   // Save drawing settings to localStorage
@@ -281,13 +282,13 @@ const Chart: React.FC<ChartProps> = ({
           color: 'rgba(255, 255, 255, 0.4)',
           width: 1,
           style: 2,
-          labelBackgroundColor: '#2962ff',
+          labelBackgroundColor: accentHex(),
         },
         horzLine: {
           color: 'rgba(255, 255, 255, 0.4)',
           width: 1,
           style: 2,
-          labelBackgroundColor: '#2962ff',
+          labelBackgroundColor: accentHex(),
         },
       },
       handleScale: { 
@@ -350,8 +351,8 @@ const Chart: React.FC<ChartProps> = ({
     } catch (e) { /* Ignore removal errors */ }
     
     let newSeries: any;
-    if (chartType === 'Area') newSeries = chartRef.current.addSeries(AreaSeries, { lineColor: '#2962ff', topColor: 'rgba(41, 98, 255, 0.3)', bottomColor: 'rgba(41, 98, 255, 0)' });
-    else if (chartType === 'Line') newSeries = chartRef.current.addSeries(LineSeries, { color: '#2962ff', lineWidth: 2 });
+    if (chartType === 'Area') newSeries = chartRef.current.addSeries(AreaSeries, { lineColor: accentHex(), topColor: accentRgba(0.3), bottomColor: accentRgba(0) });
+    else if (chartType === 'Line') newSeries = chartRef.current.addSeries(LineSeries, { color: accentHex(), lineWidth: 2 });
     else newSeries = chartRef.current.addSeries(CandlestickSeries, { upColor: '#ffffff', downColor: '#666666', borderUpColor: '#ffffff', borderDownColor: '#666666', wickUpColor: '#ffffff', wickDownColor: '#666666' });
     
     seriesRef.current = newSeries;
@@ -1316,7 +1317,7 @@ const Chart: React.FC<ChartProps> = ({
 
           // Draw price labels on right side (price scale) for selected drawing or while drawing
           if (isSelected || d.id === 'temp') {
-              const labelColor = '#2962ff'; // Blue color for labels
+              const labelColor = accentHex();
               
               const drawPriceLabel = (price: number, y: number) => {
                   ctx.save();
@@ -1400,7 +1401,7 @@ const Chart: React.FC<ChartProps> = ({
 
           if (isSelected) {
               const drawAnchor = (x:number, y:number) => {
-                  ctx.fillStyle = 'white'; ctx.strokeStyle = '#2962ff'; ctx.lineWidth = 2;
+                  ctx.fillStyle = 'white'; ctx.strokeStyle = accentHex(); ctx.lineWidth = 2;
                   ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
               };
               drawAnchor(p1.x, p1.y);
@@ -1602,7 +1603,7 @@ const Chart: React.FC<ChartProps> = ({
         )}
         
         <div className="absolute top-2 sm:top-4 left-2 sm:left-4 z-20 pointer-events-none text-xs font-mono">
-             <h1 className="text-sm sm:text-base font-bold text-white mb-0.5 sm:mb-1 tracking-wider">{symbol} <span className="text-gray-500 hidden sm:inline">•</span> <span className="hidden sm:inline">{chartType}</span> <span className="text-blue-400">{data.length > 0 && data[data.length-1]?.close != null ? data[data.length-1].close.toFixed(2) : ''}</span></h1>
+             <h1 className="text-sm sm:text-base font-semibold text-white mb-0.5 sm:mb-1">{symbol} <span className="text-gray-500 hidden sm:inline">•</span> <span className="hidden sm:inline">{chartType}</span> <span className="text-[var(--tb-accent)] tabular-nums">{data.length > 0 && data[data.length-1]?.close != null ? data[data.length-1].close.toFixed(2) : ''}</span></h1>
              <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-6 mt-0.5 sm:mt-1">
                 {ohlc && (
                     <div className="flex space-x-2 sm:space-x-3 text-[10px] sm:text-[11px]">
@@ -1614,7 +1615,7 @@ const Chart: React.FC<ChartProps> = ({
                     </div>
                 )}
                 <div className="flex items-center gap-1 sm:gap-2 text-[10px] sm:text-xs bg-[#111] px-1.5 sm:px-2 py-0.5 rounded border border-[#333] w-fit">
-                    <span className="text-gray-500 uppercase text-[8px] sm:text-[10px]">Close</span>
+                    <span className="text-gray-500 text-[8px] sm:text-[10px]">Close</span>
                     <span className={`font-mono ${timeLeft === '00:00' ? 'text-orange-400' : 'text-gray-300'}`}>{timeLeft}</span>
                 </div>
             </div>
@@ -1672,7 +1673,7 @@ const Chart: React.FC<ChartProps> = ({
                                     <span className="text-xs text-gray-400">Active Indicators</span>
                                     <button
                                         onClick={() => { setShowActiveIndicatorsMenu(false); setShowIndicatorsModal(true); }}
-                                        className="text-[10px] text-[var(--accent-blue)] hover:text-blue-400 flex items-center gap-1"
+                                        className="text-[10px] text-[var(--accent-blue)] hover:text-white flex items-center gap-1"
                                     >
                                         <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -1889,7 +1890,7 @@ const Chart: React.FC<ChartProps> = ({
                     <div className="p-4 overflow-y-auto flex-1 space-y-4">
                         {/* Moving Averages */}
                         <div>
-                            <h3 className="text-xs uppercase text-gray-500 font-semibold mb-2">Moving Averages</h3>
+                            <h3 className="text-xs text-gray-500 font-semibold mb-2">Moving Averages</h3>
                             <div className="space-y-2">
                                 {indicators.map(ind => (
                                     <div 
@@ -1934,16 +1935,16 @@ const Chart: React.FC<ChartProps> = ({
                         
                         {/* Chart Overlays */}
                         <div>
-                            <h3 className="text-xs uppercase text-gray-500 font-semibold mb-2">Chart Overlays</h3>
+                            <h3 className="text-xs text-gray-500 font-semibold mb-2">Chart Overlays</h3>
                             <div className="space-y-2">
                                 {/* Volume Profile */}
                                 <div className={`flex items-center justify-between p-3 rounded-lg border transition-all ${
                                     chartIndicatorSettings?.volumeProfile?.enabled 
-                                        ? 'bg-blue-500/10 border-blue-500/50' 
+                                        ? 'bg-white/[0.04] border-[var(--tb-accent)]' 
                                         : 'bg-[#111] border-[#222] hover:border-[#333]'
                                 }`}>
                                     <div className="flex items-center gap-3">
-                                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-gray-600 to-gray-700 flex items-center justify-center">
+                                        <div className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-center">
                                             <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                                             </svg>
@@ -1967,11 +1968,11 @@ const Chart: React.FC<ChartProps> = ({
                                 {/* VWAP */}
                                 <div className={`flex items-center justify-between p-3 rounded-lg border transition-all ${
                                     chartIndicatorSettings?.vwap?.enabled 
-                                        ? 'bg-purple-500/10 border-purple-500/50' 
+                                        ? 'bg-white/[0.04] border-[var(--tb-accent)]' 
                                         : 'bg-[#111] border-[#222] hover:border-[#333]'
                                 }`}>
                                     <div className="flex items-center gap-3">
-                                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-gray-600 to-gray-700 flex items-center justify-center">
+                                        <div className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-center">
                                             <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
                                             </svg>
@@ -1999,7 +2000,7 @@ const Chart: React.FC<ChartProps> = ({
                                         : 'bg-[#111] border-[#222] hover:border-[#333]'
                                 }`}>
                                     <div className="flex items-center gap-3">
-                                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center">
+                                        <div className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-center">
                                             <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                                             </svg>
@@ -2024,7 +2025,7 @@ const Chart: React.FC<ChartProps> = ({
                         
                         {/* Lower Indicators */}
                         <div>
-                            <h3 className="text-xs uppercase text-gray-500 font-semibold mb-2">Lower Panels</h3>
+                            <h3 className="text-xs text-gray-500 font-semibold mb-2">Lower Panels</h3>
                             <div className="space-y-2">
                                 {/* Volume */}
                                 <div className={`flex items-center justify-between p-3 rounded-lg border transition-all ${
@@ -2033,7 +2034,7 @@ const Chart: React.FC<ChartProps> = ({
                                         : 'bg-[#111] border-[#222] hover:border-[#333]'
                                 }`}>
                                     <div className="flex items-center gap-3">
-                                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center">
+                                        <div className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-center">
                                             <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                                             </svg>
@@ -2060,7 +2061,7 @@ const Chart: React.FC<ChartProps> = ({
                     <div className="p-4 border-t border-[var(--border-color)]">
                         <button
                             onClick={() => setShowIndicatorsModal(false)}
-                            className="w-full py-2 bg-[var(--accent-blue)] text-white font-medium rounded-lg hover:bg-blue-600 transition-colors"
+                            className="w-full py-2 bg-[var(--accent-blue)] text-white font-medium rounded-lg hover:opacity-90 transition-colors"
                         >
                             Done
                         </button>
@@ -2098,7 +2099,7 @@ const Chart: React.FC<ChartProps> = ({
                         style={{ top: coords.entryY }}
                     >
                         {/* Position info badge */}
-                        <div className={`absolute left-2 -top-3 px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 ${
+                        <div className={`absolute left-2 -top-3 px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-1 ${
                             pos.side === 'long' ? 'bg-green-500/90 text-white' : 'bg-red-500/90 text-white'
                         }`}>
                             <span>{pos.side === 'long' ? '▲ LONG' : '▼ SHORT'}</span>
@@ -2113,7 +2114,7 @@ const Chart: React.FC<ChartProps> = ({
                         </div>
                         
                         {/* PnL badge - moved left */}
-                        <div className={`absolute right-2 -top-3 px-2 py-0.5 rounded text-[10px] font-bold font-mono ${
+                        <div className={`absolute right-2 -top-3 px-2 py-0.5 rounded text-[10px] font-semibold font-mono ${
                             isProfit ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
                         }`}>
                             {isProfit ? '+' : ''}{pnl.toFixed(2)} USD ({pnlPercent.toFixed(2)}%)
@@ -2124,7 +2125,7 @@ const Chart: React.FC<ChartProps> = ({
                             <div className="absolute left-1/2 -translate-x-1/2 -bottom-5 flex gap-1">
                                 {!pos.stopLoss && (
                                     <button
-                                        className="px-2 py-0.5 bg-red-500/80 hover:bg-red-500 text-white text-[9px] font-bold rounded cursor-grab active:cursor-grabbing"
+                                        className="px-2 py-0.5 bg-red-500/80 hover:bg-red-500 text-white text-[9px] font-semibold rounded cursor-grab active:cursor-grabbing"
                                         onMouseDown={(e) => {
                                             e.preventDefault();
                                             e.stopPropagation();
@@ -2152,7 +2153,7 @@ const Chart: React.FC<ChartProps> = ({
                                 )}
                                 {!pos.takeProfit && (
                                     <button
-                                        className="px-2 py-0.5 bg-green-500/80 hover:bg-green-500 text-white text-[9px] font-bold rounded cursor-grab active:cursor-grabbing"
+                                        className="px-2 py-0.5 bg-green-500/80 hover:bg-green-500 text-white text-[9px] font-semibold rounded cursor-grab active:cursor-grabbing"
                                         onMouseDown={(e) => {
                                             e.preventDefault();
                                             e.stopPropagation();
@@ -2201,7 +2202,7 @@ const Chart: React.FC<ChartProps> = ({
                             }}
                         >
                             <div className="h-1 bg-red-500/50 group-hover:bg-red-500/80 transition-colors" />
-                            <div className="absolute left-2 -top-3 px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-2 bg-red-500/90 text-white">
+                            <div className="absolute left-2 -top-3 px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-2 bg-red-500/90 text-white">
                                 <svg className="w-3 h-3 cursor-grab" viewBox="0 0 24 24" fill="currentColor">
                                     <path d="M8 6h2v2H8V6zm6 0h2v2h-2V6zM8 11h2v2H8v-2zm6 0h2v2h-2v-2zm-6 5h2v2H8v-2zm6 0h2v2h-2v-2z"/>
                                 </svg>
@@ -2232,7 +2233,7 @@ const Chart: React.FC<ChartProps> = ({
                             }}
                         >
                             <div className="h-1 bg-green-500/50 group-hover:bg-green-500/80 transition-colors" />
-                            <div className="absolute left-2 -top-3 px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-2 bg-green-500/90 text-white">
+                            <div className="absolute left-2 -top-3 px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-2 bg-green-500/90 text-white">
                                 <svg className="w-3 h-3 cursor-grab" viewBox="0 0 24 24" fill="currentColor">
                                     <path d="M8 6h2v2H8V6zm6 0h2v2h-2V6zM8 11h2v2H8v-2zm6 0h2v2h-2v-2zm-6 5h2v2H8v-2zm6 0h2v2h-2v-2z"/>
                                 </svg>
@@ -2336,7 +2337,7 @@ const Chart: React.FC<ChartProps> = ({
                     <div className={`px-4 py-3 ${
                         pendingSlTp.type === 'sl' ? 'bg-red-500/20' : 'bg-green-500/20'
                     }`}>
-                        <h3 className={`font-bold text-lg ${
+                        <h3 className={`font-semibold text-lg ${
                             pendingSlTp.type === 'sl' ? 'text-red-400' : 'text-green-400'
                         }`}>
                             {pendingSlTp.type === 'sl' ? '🛑 Stop Loss' : '🎯 Take Profit'}
@@ -2347,7 +2348,7 @@ const Chart: React.FC<ChartProps> = ({
                     <div className="p-4">
                         <div className="text-center mb-4">
                             <p className="text-gray-400 text-sm mb-2">Установить на цену:</p>
-                            <p className={`text-2xl font-bold font-mono ${
+                            <p className={`text-2xl font-semibold font-mono ${
                                 pendingSlTp.type === 'sl' ? 'text-red-400' : 'text-green-400'
                             }`}>
                                 ${pendingSlTp.price.toFixed(2)}
@@ -2381,7 +2382,7 @@ const Chart: React.FC<ChartProps> = ({
                                     // Confirm - already saved, just close
                                     setPendingSlTp(null);
                                 }}
-                                className={`flex-1 py-2.5 font-bold rounded-lg transition-colors ${
+                                className={`flex-1 py-2.5 font-semibold rounded-lg transition-colors ${
                                     pendingSlTp.type === 'sl' 
                                         ? 'bg-red-500 hover:bg-red-600 text-white'
                                         : 'bg-green-500 hover:bg-green-600 text-white'

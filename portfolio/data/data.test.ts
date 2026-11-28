@@ -1,10 +1,10 @@
 import 'fake-indexeddb/auto'
 import { createIdbAssetRepository } from './idbAssetRepository'
 import { createPriceService, isStale, STALE_AFTER_MS } from './priceService'
-import type { GoldAsset } from './types'
+import type { MetalAsset } from './types'
 
-const goldInput: GoldAsset = {
-  id: '', kind: 'gold', name: 'Coin', ccy: 'USD', grams: 8, purity: { karat: 22 }, updatedAt: 0,
+const goldInput: MetalAsset = {
+  id: '', kind: 'metals', metal: 'XAU', name: 'Coin', ccy: 'USD', grams: 8, purity: { karat: 22 }, updatedAt: 0,
 }
 
 describe('idbAssetRepository', () => {
@@ -32,11 +32,11 @@ describe('priceService', () => {
     })
     const now = vi.fn(() => 1_000)
     const svc = createPriceService({ fetcher, now, ttlMs: 0 })
-    const first = await svc.xau()
+    const first = await svc.metal('XAU')
     expect(first.value).toBe(2650.5)
     fail = true
     now.mockReturnValue(999_999)
-    const second = await svc.xau()
+    const second = await svc.metal('XAU')
     expect(second.value).toBe(2650.5)
     expect(second.asOf).toBe(1_000)
   })
@@ -44,7 +44,7 @@ describe('priceService', () => {
   it('rejects a malformed response when nothing is cached', async () => {
     const fetcher = vi.fn(async () => new Response(JSON.stringify({ nope: true })))
     const svc = createPriceService({ fetcher, now: () => 1, ttlMs: 0 })
-    await expect(svc.xau()).rejects.toThrow(/XAU/)
+    await expect(svc.metal('XAU')).rejects.toThrow(/XAU/)
   })
 
   it('isStale after 5 minutes', () => {
@@ -57,12 +57,12 @@ describe('priceService', () => {
 describe('priceService slow endpoints', () => {
   beforeEach(() => localStorage.clear())
 
-  it('peekXau returns the cached quote synchronously', async () => {
+  it('peekMetals returns the cached quote synchronously', async () => {
     const fetcher = vi.fn(async () => new Response(JSON.stringify({ price: 2600 })))
     const svc = createPriceService({ fetcher, now: () => 5, ttlMs: 0 })
-    expect(svc.peekXau()).toBeNull()
-    await svc.xau()
-    expect(svc.peekXau()?.value).toBe(2600)
+    expect(svc.peekMetals()).toBeNull()
+    await svc.metal('XAU')
+    expect(svc.peekMetals()?.prices.XAU).toBe(2600)
   })
 
   it('falls back to cache when the endpoint hangs past the timeout', async () => {
@@ -72,8 +72,8 @@ describe('priceService slow endpoints', () => {
       return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))))
     }) as unknown as typeof fetch
     const svc = createPriceService({ fetcher, now: () => 5, ttlMs: 0, timeoutMs: 20 })
-    await svc.xau()
+    await svc.metal('XAU')
     hang = true
-    expect((await svc.xau()).value).toBe(2600)
+    expect((await svc.metal('XAU')).value).toBe(2600)
   })
 })

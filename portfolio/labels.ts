@@ -4,10 +4,13 @@ export const KIND_LABEL: Record<Kind, string> = {
   stocks: 'Акции',
   crypto: 'Крипта',
   forex: 'Валюта',
-  gold: 'Золото',
+  metals: 'Металлы',
   realEstate: 'Недвижимость',
+  vehicle: 'Транспорт',
+  business: 'Бизнес',
   cash: 'Наличные',
   other: 'Другое',
+  debt: 'Долги',
 }
 
 export function timeAgo(asOf: number, now = Date.now()): string {

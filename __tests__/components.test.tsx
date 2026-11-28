@@ -42,7 +42,7 @@ describe('Toast Component', () => {
     render(<Toast message="Price reached target!" type="alert" onClose={onClose} />);
     
     expect(screen.getByText('Price reached target!')).toBeInTheDocument();
-    expect(screen.getByText('Price Alert')).toBeInTheDocument();
+    expect(screen.getByText('Ценовой алерт')).toBeInTheDocument();
   });
 
   it('calls onClose when close button clicked', () => {

@@ -1,7 +1,6 @@
 
 import React from 'react';
 import { TrendingUp, Sparkles, Settings2, Wallet } from './Icons';
-import { sfx } from '../portfolio/sound/sfx';
 import { ChartMode } from '../types';
 
 interface SidebarProps {
@@ -11,10 +10,7 @@ interface SidebarProps {
 }
 
 const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange: changeMode, onSettingsClick }) => {
-  const onModeChange = (mode: ChartMode) => {
-    sfx.play('select');
-    changeMode(mode);
-  };
+  const onModeChange = changeMode;
   const getButtonClass = (mode: ChartMode) => {
     const isActive = currentMode === mode;
     return `w-full p-2 sm:p-3 flex justify-center items-center transition-all duration-200 border-l-2 touch-active ${isActive 

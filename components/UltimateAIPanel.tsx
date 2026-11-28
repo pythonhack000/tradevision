@@ -454,7 +454,7 @@ const SettingsPanel: React.FC<{ onBack: () => void }> = ({ onBack }) => {
               return (
               <div key={lib.id} className={`rounded-xl border transition-all backdrop-blur-sm ${lib.enabled ? 'border-white/[0.1] bg-white/[0.03]' : 'border-white/[0.06] bg-white/[0.02] opacity-60'}`}>
                 <div className="p-2.5 flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-white/[0.06] flex items-center justify-center text-[9px] font-bold text-white/40 flex-shrink-0">{lib.icon}</div>
+                  <div className="w-7 h-7 rounded-lg bg-white/[0.06] flex items-center justify-center text-[9px] font-semibold text-white/40 flex-shrink-0">{lib.icon}</div>
                   <div className="flex-1 min-w-0 cursor-pointer" onClick={() => setExpandedLib(isExpanded ? null : lib.id)}>
                     <div className="text-[10px] font-semibold text-white/80 truncate">{lib.name}</div>
                     <div className="text-[9px] text-white/25 truncate">{lib.entries.length} entries{lib.description ? ` · ${lib.description}` : ''}</div>
@@ -794,19 +794,17 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
     >
       {/* Subtle gradient background accent */}
       <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-b from-white/[0.03] to-transparent" />
-        <div className="absolute bottom-0 left-0 w-full h-24 bg-gradient-to-t from-white/[0.02] to-transparent" />
       </div>
 
       {/* Header — Glass style */}
       <div className="flex-shrink-0 px-3 py-2.5 border-b border-white/[0.06] flex items-center justify-between relative z-10 bg-white/[0.02] backdrop-blur-xl">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-white/10 to-white/5 flex items-center justify-center relative border border-white/[0.08]">
+          <div className="w-8 h-8 rounded-xl bg-white/[0.06] flex items-center justify-center relative border border-white/[0.08]">
             <AITraderIcon size={18} className="text-white/50" />
             <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-white rounded-full border-2 border-[#0a0a0c] shadow-[0_0_6px_rgba(255,255,255,0.4)]" />
           </div>
           <div>
-            <div className="text-[12px] font-bold text-white/90 tracking-tight">TRADEBOARD AI</div>
+            <div className="text-[12px] font-semibold text-white/90 tracking-tight">TRADEBOARD AI</div>
             <div className="flex items-center gap-1.5">
               <ProviderBadge provider={activeProviderId} />
               {activeModel && <span className="text-[8px] text-white/20">{activeModel.name}</span>}
@@ -834,10 +832,10 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
             {/* Empty state */}
             {messages.length === 0 && (
               <div className="flex flex-col items-center justify-center pt-4 pb-3">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-white/10 to-white/5 flex items-center justify-center mb-3 border border-white/[0.06]">
+                <div className="w-14 h-14 rounded-2xl bg-white/[0.06] flex items-center justify-center mb-3 border border-white/[0.06]">
                   <AITraderIcon size={28} className="text-white/60" />
                 </div>
-                <div className="text-[13px] font-bold text-white/90 mb-0.5 tracking-tight">What do you want to know?</div>
+                <div className="text-[13px] font-semibold text-white/90 mb-0.5 tracking-tight">What do you want to know?</div>
                 <div className="text-[10px] text-white/25 text-center max-w-[260px] mb-4 leading-relaxed">
                   Watching {currentSymbol} at ${currentPrice.toLocaleString()}. Ask me to find levels, draw zones, or break down the structure — I'll draw it on the chart as I explain.
                 </div>
@@ -855,11 +853,11 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
 
             {/* Messages */}
             {messages.map((msg) => (
-              <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'} animate-slideUp`}>
+              <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'} animate-fade-in`}>
                 <div className="max-w-[90%]">
                   {msg.role === 'assistant' && (
                     <div className="flex items-center gap-1.5 mb-1">
-                      <div className="w-4 h-4 rounded-md bg-gradient-to-br from-white/10 to-white/5 flex items-center justify-center border border-white/[0.06]">
+                      <div className="w-4 h-4 rounded-md bg-white/[0.06] flex items-center justify-center border border-white/[0.06]">
                         <AITraderIcon size={10} className="text-white/50" />
                       </div>
                       {msg.provider && <ProviderBadge provider={msg.provider} />}
@@ -906,11 +904,11 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
 
             {/* Typing indicator */}
             {isProcessing && messages[messages.length - 1]?.role === 'user' && (
-              <div className="flex justify-start animate-slideUp">
-                <div className="flex items-center gap-1.5 bg-white/[0.04] border border-white/[0.06] rounded-2xl rounded-tl-md px-4 py-3 backdrop-blur-sm">
-                  <span className="w-1.5 h-1.5 bg-white/50 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                  <span className="w-1.5 h-1.5 bg-white/50 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                  <span className="w-1.5 h-1.5 bg-white/50 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+              <div className="flex justify-start animate-fade-in">
+                <div className="flex items-center gap-2 bg-white/[0.04] border border-white/[0.06] rounded-2xl rounded-tl-md px-4 py-3" aria-label="ИИ думает">
+                  <svg className="tb-scribble" width="44" height="14" viewBox="0 0 44 14" aria-hidden="true">
+                    <path d="M2 9C7 3 11 12 16 7S24 3 29 8 37 11 42 5" fill="none" stroke="var(--tb-accent)" strokeWidth="2" strokeLinecap="round" />
+                  </svg>
                 </div>
               </div>
             )}
@@ -950,7 +948,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
       <style>{`
         @keyframes slideUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes slideRight { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
-        .animate-slideUp { animation: slideUp 0.3s ease-out forwards; }
+        .animate-fade-in { animation: slideUp 0.3s ease-out forwards; }
         .animate-slideRight { animation: slideRight 0.3s ease-out; }
         .scrollbar-thin::-webkit-scrollbar { width: 3px; }
         .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }

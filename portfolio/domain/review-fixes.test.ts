@@ -15,13 +15,13 @@ describe('allocationShares', () => {
 })
 
 describe('missingPriceKinds', () => {
-  const gold: Asset = { id: 'g', kind: 'gold', name: 'g', ccy: 'USD', grams: 1, purity: { karat: 24 }, updatedAt: 0 }
+  const gold: Asset = { id: 'g', kind: 'metals', metal: 'XAU', name: 'g', ccy: 'USD', grams: 1, purity: { karat: 24 }, updatedAt: 0 }
   const btc: Asset = { id: 'b', kind: 'crypto', name: 'b', ccy: 'USD', symbol: 'BTC', qty: 1, updatedAt: 0 }
   it('flags gold when XAU is missing and crypto when its symbol has no price', () => {
-    expect(missingPriceKinds([gold, btc], { xauUsdPerOz: 0, crypto: {} })).toEqual(['crypto', 'gold'])
+    expect(missingPriceKinds([gold, btc], { metals: {}, crypto: {} })).toEqual(['crypto', 'metals'])
   })
   it('is empty when prices exist', () => {
-    expect(missingPriceKinds([gold, btc], { xauUsdPerOz: 2600, crypto: { BTC: 90_000 } })).toEqual([])
+    expect(missingPriceKinds([gold, btc], { metals: { XAU: 2600 }, crypto: { BTC: 90_000 } })).toEqual([])
   })
 })
 

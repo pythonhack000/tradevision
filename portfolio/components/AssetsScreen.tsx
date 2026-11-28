@@ -5,18 +5,19 @@ import { KIND_LABEL } from '../labels'
 import { usePortfolio } from '../store'
 import { useNetWorth } from '../useNetWorth'
 import { convert, formatMoney } from '../domain/money'
-import { fineGrams } from '../domain/gold'
+import { fineGrams, METAL_LABEL, purityLabel } from '../domain/gold'
 import { valueAsset } from '../domain/valuation'
 import { sfx } from '../sound/sfx'
-import { GoldForm } from './GoldForm'
+import { MetalForm } from './MetalForm'
+import { EASE, ENTER, MENU } from '../motion'
 import { ApartmentForm } from './ApartmentForm'
 import { CryptoForm, ManualForm } from './SimpleForms'
 
-const TABS: Kind[] = ['gold', 'realEstate', 'crypto', 'cash', 'stocks', 'forex', 'other']
+const TABS: Kind[] = ['metals', 'realEstate', 'crypto', 'cash', 'stocks', 'forex', 'vehicle', 'business', 'debt', 'other']
 type Editing = { asset?: Asset } | null
 
 export function AssetsScreen() {
-  const [tab, setTab] = useState<Kind>('gold')
+  const [tab, setTab] = useState<Kind>('metals')
   const [editing, setEditing] = useState<Editing>(null)
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -42,7 +43,6 @@ export function AssetsScreen() {
   const onRemove = async (id: string) => {
     try {
       await remove(id)
-      sfx.play('move')
     } catch (e) {
       console.error('Remove failed', e)
       setError('Не удалилось.')
@@ -52,17 +52,16 @@ export function AssetsScreen() {
   }
 
   const switchTab = (k: Kind) => {
-    sfx.play('move')
     setTab(k)
     setEditing(null)
   }
 
   const formFor = (asset?: Asset) => {
     const common = { onSubmit: (a: Asset) => void onSubmit(a), onCancel: () => setEditing(null) }
-    if (tab === 'gold') return <GoldForm {...common} initial={asset?.kind === 'gold' ? asset : undefined} />
+    if (tab === 'metals') return <MetalForm {...common} initial={asset?.kind === 'metals' ? asset : undefined} />
     if (tab === 'realEstate') return <ApartmentForm {...common} initial={asset?.kind === 'realEstate' ? asset : undefined} />
     if (tab === 'crypto') return <CryptoForm {...common} initial={asset?.kind === 'crypto' ? asset : undefined} />
-    const manual = asset && asset.kind !== 'gold' && asset.kind !== 'realEstate' && asset.kind !== 'crypto' ? asset : undefined
+    const manual = asset && asset.kind !== 'metals' && asset.kind !== 'realEstate' && asset.kind !== 'crypto' ? asset : undefined
     return <ManualForm {...common} kind={tab} initial={manual} />
   }
 
@@ -72,12 +71,14 @@ export function AssetsScreen() {
       <div className="mt-10 flex flex-wrap gap-x-6 gap-y-2 border-b border-line">
         {TABS.map((k) => (
           <button key={k} onClick={() => switchTab(k)} className="relative pb-3 text-sm">
-            <span className={tab === k ? 'text-fg' : 'text-mute hover:text-fg'}>{KIND_LABEL[k]}</span>
-            {tab === k && <motion.span layoutId="asset-tab" className="absolute inset-x-0 -bottom-px h-px bg-accent" />}
+            <span key={tab === k ? 'on' : 'off'} className={tab === k ? 'tb-chalk text-fg' : 'text-mute transition-colors hover:text-fg'}>{KIND_LABEL[k]}</span>
           </button>
         ))}
       </div>
 
+      {tab === 'debt' && (
+        <p className="mt-6 text-xs text-mute">Кредиты и займы вычитаются из капитала. Ипотеку указывай прямо в квартире.</p>
+      )}
       {(tab === 'stocks' || tab === 'forex') && (
         <p className="mt-6 text-xs text-mute">Брокерские счета подтянутся сами, когда подключим IBKR. Пока можно вписать руками.</p>
       )}
@@ -89,9 +90,10 @@ export function AssetsScreen() {
             <motion.li
               key={asset.id}
               layout
-              initial={{ opacity: 0, x: -12 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 12 }}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: MENU, ease: EASE }}
+              exit={{ opacity: 0 }}
               className="py-5"
             >
               {editing?.asset?.id === asset.id ? (
@@ -125,7 +127,7 @@ export function AssetsScreen() {
 
       <AnimatePresence mode="wait">
         {editing && !editing.asset ? (
-          <motion.div key="form" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-8 border-t border-accent pt-8">
+          <motion.div key="form" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: ENTER, ease: EASE }} className="mt-8 border-t border-accent pt-8">
             {formFor()}
           </motion.div>
         ) : (
@@ -146,21 +148,24 @@ export function AssetsScreen() {
 
 function describe(asset: Asset): string {
   switch (asset.kind) {
-    case 'gold': {
-      const p = 'karat' in asset.purity ? `${asset.purity.karat}K` : `${asset.purity.fineness}`
-      return `${asset.grams} г · ${p} · ${fineGrams(asset.grams, asset.purity).toFixed(2)} г чистого${asset.note ? ` · ${asset.note}` : ''}`
+    case 'metals': {
+      const pure = fineGrams(asset.grams, asset.purity).toFixed(2)
+      const where = asset.note ? `, ${asset.note}` : ''
+      return `${METAL_LABEL[asset.metal]} ${purityLabel(asset.purity)}, ${asset.grams} г, чистого ${pure} г${where}`
     }
     case 'realEstate':
       return [
         formatMoney(asset.value, asset.ccy),
         asset.mortgage ? `ипотека ${formatMoney(asset.mortgage, asset.ccy)}` : null,
-        asset.rent ? `аренда ${formatMoney(asset.rent, asset.ccy)}/мес` : null,
+        asset.rent ? `аренда ${formatMoney(asset.rent, asset.ccy)} в месяц` : null,
         asset.address,
       ]
         .filter(Boolean)
-        .join(' · ')
+        .join(', ')
     case 'crypto':
       return `${asset.qty} ${asset.symbol}`
+    case 'debt':
+      return `должен ${formatMoney(asset.value, asset.ccy)}`
     default:
       return formatMoney(asset.value, asset.ccy)
   }

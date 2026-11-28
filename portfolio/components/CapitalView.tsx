@@ -5,6 +5,8 @@ import { convert, formatMoney } from '../domain/money'
 import { allocationShares } from '../domain/valuation'
 import { takeNewMilestone } from '../domain/milestones'
 import { isStale } from '../data/priceService'
+import { METALS } from '../data/types'
+import { METAL_LABEL } from '../domain/gold'
 import { KIND_LABEL, timeAgo } from '../labels'
 import { readSnapshots, recordSnapshot, usePortfolio, type Snapshot } from '../store'
 import { useNetWorth } from '../useNetWorth'
@@ -40,7 +42,7 @@ export function CapitalView() {
   const isLoading = usePortfolio((s) => s.isLoading)
   const assetsCount = usePortfolio((s) => s.assets.length)
   const error = usePortfolio((s) => s.error)
-  const xau = usePortfolio((s) => s.xau)
+  const metals = usePortfolio((s) => s.metals)
   const fx = usePortfolio((s) => s.rates)
   const [history, setHistory] = useState<Snapshot[]>(readSnapshots)
   const [milestone, setMilestone] = useState<number | null>(null)
@@ -70,7 +72,7 @@ export function CapitalView() {
           {error}
         </p>
       )}
-      <div className="mx-auto max-w-6xl px-4 pb-24 pt-8 sm:px-8">
+      <div className="animate-fade-in mx-auto max-w-6xl px-4 pb-24 pt-8 sm:px-8">
         <header className="flex flex-wrap items-start justify-between gap-6">
           <div>
             <p className="text-sm text-[var(--text-secondary)]">Мой капитал</p>
@@ -119,7 +121,11 @@ export function CapitalView() {
         <AssetsScreen />
 
         <footer className="mt-12 flex flex-wrap gap-x-8 gap-y-1 text-[11px] text-[var(--text-secondary)]">
-          <PriceSource label={`Золото ${xau ? formatMoney(xau.value, 'USD') : 'нет цены'} за унцию`} source={xau?.source ?? 'нет связи'} asOf={xau?.asOf ?? 0} />
+          <PriceSource
+            label={METALS.map((m) => `${METAL_LABEL[m]} ${metals?.prices[m] ? formatMoney(metals.prices[m] ?? 0, 'USD') : 'нет цены'}`).join(', ') + ' за унцию'}
+            source={metals?.source ?? 'нет связи'}
+            asOf={metals?.asOf ?? 0}
+          />
           <PriceSource label={`Курс сомони ${fx.rates.TJS.toFixed(2)} за доллар`} source={fx.source} asOf={fx.asOf} />
         </footer>
       </div>

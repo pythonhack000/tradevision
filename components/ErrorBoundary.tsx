@@ -66,7 +66,7 @@ class ErrorBoundary extends Component<Props, State> {
                         </div>
 
                         {/* Error Title */}
-                        <h1 className="text-xl font-bold text-white mb-2">
+                        <h1 className="text-xl font-semibold text-white mb-2">
                             Something went wrong
                         </h1>
                         

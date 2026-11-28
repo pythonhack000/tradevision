@@ -201,7 +201,7 @@ export const MobilePriceDisplay: React.FC<MobilePriceDisplayProps> = ({
   return (
     <div className="px-4 py-3 bg-[var(--bg-secondary)] border-b border-[var(--border-color)]">
       <div className="flex items-center gap-3">
-        <span className="text-2xl md:text-3xl font-bold text-[var(--text-primary)] tabular-nums">
+        <span className="text-2xl md:text-3xl font-semibold text-[var(--text-primary)] tabular-nums">
           ${price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
         <span className={`px-2.5 py-1 rounded-lg text-sm font-semibold ${changeColor} ${changeBg}`}>
@@ -430,7 +430,7 @@ export const MobileDrawingToolsPanel: React.FC<MobileDrawingToolsPanelProps> = (
 
             {/* Quick Actions */}
             <div className="space-y-3">
-              <h3 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Actions</h3>
+              <h3 className="text-xs font-semibold text-[var(--text-secondary)]">Actions</h3>
               <div className="grid grid-cols-2 gap-3">
                 <button 
                   onClick={onClearDrawings} 
@@ -452,7 +452,7 @@ export const MobileDrawingToolsPanel: React.FC<MobileDrawingToolsPanelProps> = (
           <>
             {/* Color Picker */}
             <div className="mb-6">
-              <h3 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-3">Color</h3>
+              <h3 className="text-xs font-semibold text-[var(--text-secondary)] mb-3">Color</h3>
               <div className="flex flex-wrap gap-3">
                 {toolColors.map((color) => (
                   <button
@@ -461,7 +461,7 @@ export const MobileDrawingToolsPanel: React.FC<MobileDrawingToolsPanelProps> = (
                     className={`w-12 h-12 rounded-2xl transition-all touch-active ${
                       selectedColor === color
                         ? 'ring-2 ring-offset-2 ring-offset-[var(--bg-secondary)] ring-[var(--accent-primary)] scale-110'
-                        : 'hover:scale-105'
+                        : 'hover:ring-1 hover:ring-white/40'
                     }`}
                     style={{ backgroundColor: color }}
                   />
@@ -471,7 +471,7 @@ export const MobileDrawingToolsPanel: React.FC<MobileDrawingToolsPanelProps> = (
 
             {/* Line Width */}
             <div className="mb-6">
-              <h3 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-3">Line Width</h3>
+              <h3 className="text-xs font-semibold text-[var(--text-secondary)] mb-3">Line Width</h3>
               <div className="flex gap-3">
                 {lineWidths.map((width) => (
                   <button
@@ -495,7 +495,7 @@ export const MobileDrawingToolsPanel: React.FC<MobileDrawingToolsPanelProps> = (
 
             {/* Line Style (future) */}
             <div>
-              <h3 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-3">Line Style</h3>
+              <h3 className="text-xs font-semibold text-[var(--text-secondary)] mb-3">Line Style</h3>
               <div className="flex gap-3">
                 <button className="flex-1 py-4 rounded-2xl bg-[var(--accent-primary)] text-white transition-all touch-active">
                   <div className="w-full h-0.5 bg-current mx-4" />

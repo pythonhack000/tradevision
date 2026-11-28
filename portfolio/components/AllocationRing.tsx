@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { motion } from 'motion/react'
 import type { Kind } from '../data/types'
 import { KIND_LABEL } from '../labels'
+import { EASE, FAST, MENU } from '../motion'
 
 type Slice = { kind: Kind; share: number }
 type AllocationRingProps = { slices: Slice[]; size?: number }
@@ -39,7 +40,7 @@ export function AllocationRing({ slices, size = 300 }: AllocationRingProps) {
               strokeDashoffset={dashOffset}
               initial={{ strokeDasharray: `0 ${CIRC}`, strokeWidth: STROKE }}
               animate={{ strokeDasharray: `${length * CIRC} ${CIRC}`, strokeWidth: isFocus ? STROKE + 8 : STROKE }}
-              transition={{ strokeDasharray: { duration: 1.2, delay: 0.25 + index * 0.08, ease: [0.16, 1, 0.3, 1] }, strokeWidth: { duration: 0.35 } }}
+              transition={{ strokeDasharray: { duration: 0.5, delay: index * 0.05, ease: EASE }, strokeWidth: { duration: FAST, ease: EASE } }}
               onPointerEnter={() => setActive(slice.kind)}
               onPointerLeave={() => setActive(null)}
               style={{ cursor: 'pointer' }}
@@ -50,8 +51,9 @@ export function AllocationRing({ slices, size = 300 }: AllocationRingProps) {
       {focus && (
         <motion.div
           key={focus.kind}
-          initial={{ opacity: 0, y: 6 }}
+          initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: MENU, ease: EASE }}
           className="pointer-events-none absolute inset-0 grid place-content-center text-center"
         >
           <span className="tb-hud-money text-5xl">{Math.round(focus.share * 100)}%</span>

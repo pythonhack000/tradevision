@@ -109,7 +109,7 @@ const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onToolChang
 
             {isOpen && (
               <div className="absolute left-full top-0 ml-1.5 w-48 bg-[#1c1c1c] border border-white/15 rounded-lg shadow-[0_8px_30px_rgba(0,0,0,0.6)] overflow-hidden z-50 py-1.5">
-                <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/40 border-b border-white/10 mb-1">{group.label}</div>
+                <div className="px-3 py-1.5 text-[10px] font-semibold text-white/40 border-b border-white/10 mb-1">{group.label}</div>
                 {group.tools.map(tool => (
                   <button
                     key={tool.id}

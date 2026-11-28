@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
 import { STATIONS, tuneRadio, type StationId } from '../sound/radio'
-import { sfx } from '../sound/sfx'
 
 /** Cycles through radio stations made from the owner's own audio files. */
 export function RadioButton() {
@@ -9,7 +8,6 @@ export function RadioButton() {
   const station = STATIONS[index]
 
   const next = async () => {
-    sfx.play('move')
     const nextIndex = (index + 1) % STATIONS.length
     setIndex(nextIndex)
     const ok = await tuneRadio(STATIONS[nextIndex].id as StationId)

@@ -27,3 +27,15 @@ export function applyAccent(id: AccentId) {
     console.warn('Accent not saved', error)
   }
 }
+
+/** Current accent as hex, for canvas and chart libraries that cannot read CSS variables. */
+export function accentHex(): string {
+  if (typeof document === 'undefined') return ACCENTS[0].hex
+  return getComputedStyle(document.documentElement).getPropertyValue('--tb-accent').trim() || ACCENTS[0].hex
+}
+
+export function accentRgba(alpha: number): string {
+  const hex = accentHex().replace('#', '')
+  const n = parseInt(hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex, 16)
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`
+}

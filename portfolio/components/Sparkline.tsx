@@ -1,4 +1,3 @@
-import { motion } from 'motion/react'
 import type { Snapshot } from '../store'
 
 const W = 600
@@ -16,16 +15,15 @@ export function Sparkline({ points }: { points: Snapshot[] }) {
     .join(' ')
   const isUp = values[values.length - 1] >= values[0]
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-20 w-full" preserveAspectRatio="none">
-      <motion.path
+    <svg viewBox={`0 0 ${W} ${H}`} className="animate-draw-line h-20 w-full" preserveAspectRatio="none" role="img" aria-label="История капитала">
+      <path
         d={d}
         fill="none"
-        stroke={isUp ? 'var(--color-up)' : 'var(--color-down)'}
-        strokeWidth={1.5}
+        stroke={isUp ? 'var(--accent-green)' : 'var(--accent-red)'}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeDasharray="7 1.4 3 1"
         vectorEffect="non-scaling-stroke"
-        initial={{ pathLength: 0 }}
-        animate={{ pathLength: 1 }}
-        transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1] }}
       />
     </svg>
   )

@@ -172,7 +172,7 @@ const SymbolSearch: React.FC<SymbolSearchProps> = ({ isOpen, onClose, onSelect, 
 
         <div ref={listRef} className="flex-1 overflow-y-auto overscroll-contain max-h-[60vh] sm:max-h-[400px]">
           {!query && favoriteSymbols.length > 0 && (
-            <div className="px-4 py-2 text-xs uppercase text-gray-500 font-semibold tracking-wider bg-[var(--bg-panel)] sticky top-0">Favorites</div>
+            <div className="px-4 py-2 text-xs text-gray-500 font-semibold bg-[var(--bg-panel)] sticky top-0">Favorites</div>
           )}
           
           {displayList.length === 0 ? (
@@ -190,7 +190,7 @@ const SymbolSearch: React.FC<SymbolSearchProps> = ({ isOpen, onClose, onSelect, 
               return (
                 <React.Fragment key={symbol.symbol}>
                   {showDivider && (
-                    <div className="px-4 py-2 text-xs uppercase text-gray-500 font-semibold tracking-wider bg-[var(--bg-panel)] sticky top-0">All Symbols</div>
+                    <div className="px-4 py-2 text-xs text-gray-500 font-semibold bg-[var(--bg-panel)] sticky top-0">All Symbols</div>
                   )}
                   <div
                     onClick={() => handleSelect(symbol.symbol)}
@@ -212,7 +212,7 @@ const SymbolSearch: React.FC<SymbolSearchProps> = ({ isOpen, onClose, onSelect, 
                       </div>
                     </div>
                     <div className="text-right flex-shrink-0 ml-2">
-                      <span className="text-[10px] sm:text-xs text-gray-500 uppercase">{symbol.exchange}</span>
+                      <span className="text-[10px] sm:text-xs text-gray-500">{symbol.exchange}</span>
                       <div className="text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 bg-[var(--bg-primary)] rounded text-gray-400 mt-1">{symbol.type}</div>
                     </div>
                   </div>

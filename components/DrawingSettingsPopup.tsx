@@ -224,7 +224,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                                                 className={`w-5 h-5 rounded-sm transition-all ${
                                                     getHexColor(style.lineColor).toLowerCase() === color.toLowerCase()
                                                         ? 'ring-2 ring-white ring-offset-1 ring-offset-[var(--bg-secondary)] scale-110'
-                                                        : 'hover:scale-110'
+                                                        : 'hover:ring-1 hover:ring-white/40'
                                                 } ${color === '#ffffff' ? 'border border-[#4a4a4a]' : ''}`}
                                                 style={{ backgroundColor: color }}
                                             />

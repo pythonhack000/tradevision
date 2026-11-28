@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { BellRing, X, Check } from './Icons';
+import { sfx } from '../portfolio/sound/sfx';
 
 interface ToastProps {
   message: string;
@@ -8,6 +9,11 @@ interface ToastProps {
 }
 
 const Toast: React.FC<ToastProps> = ({ message, type, onClose }) => {
+  useEffect(() => {
+    if (type === 'alert') sfx.play('heatUp');
+    else if (type === 'success') sfx.play('saved');
+  }, [type, message]);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       onClose();
@@ -28,7 +34,7 @@ const Toast: React.FC<ToastProps> = ({ message, type, onClose }) => {
         {type === 'alert' ? <BellRing className="h-5 w-5" /> : <Check className="h-5 w-5" />}
       </div>
       <div className="flex-grow">
-        <h4 className="font-bold text-sm uppercase tracking-wide">{type === 'alert' ? 'Price Alert' : 'Notification'}</h4>
+        <h4 className="font-semibold text-sm ">{type === 'alert' ? 'Ценовой алерт' : 'Уведомление'}</h4>
         <p className="text-sm font-medium opacity-80">{message}</p>
       </div>
       <button onClick={onClose} className="opacity-50 hover:opacity-100">

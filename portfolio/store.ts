@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { createIdbAssetRepository } from './data/idbAssetRepository'
-import { createPriceService, type RatesQuote } from './data/priceService'
-import type { Asset, Ccy, Prices, Quote, Rates } from './data/types'
+import { createPriceService, type MetalsQuote, type RatesQuote } from './data/priceService'
+import type { Asset, Ccy, Prices, Rates } from './data/types'
 
 export type PrimaryCcy = Extract<Ccy, 'USD' | 'TJS'>
 
@@ -27,7 +27,7 @@ const prices = createPriceService()
 
 type VaultState = {
   assets: Asset[]
-  xau: Quote | null
+  metals: MetalsQuote | null
   rates: RatesQuote
   crypto: { prices: Record<string, number>; asOf: number } | null
   primaryCcy: PrimaryCcy
@@ -42,7 +42,7 @@ type VaultState = {
 
 export const usePortfolio = create<VaultState>((set, get) => ({
   assets: [],
-  xau: prices.peekXau(),
+  metals: prices.peekMetals(),
   rates: prices.peekRates() ?? { rates: FALLBACK_RATES, source: 'fallback', asOf: 0 },
   crypto: null,
   primaryCcy: readPrimaryCcy(),
@@ -69,17 +69,17 @@ export const usePortfolio = create<VaultState>((set, get) => ({
   refreshPrices: async () => {
     const symbols = get()
       .assets.flatMap((a) => (a.kind === 'crypto' ? [a.symbol] : []))
-    const [xau, rates, crypto] = await Promise.allSettled([
-      prices.xau(),
+    const [metals, rates, crypto] = await Promise.allSettled([
+      prices.metals(),
       prices.rates(),
       prices.crypto(symbols),
     ])
     set((s) => ({
-      xau: xau.status === 'fulfilled' ? xau.value : s.xau,
+      metals: metals.status === 'fulfilled' ? metals.value : s.metals,
       rates: rates.status === 'fulfilled' ? rates.value : s.rates,
       crypto: crypto.status === 'fulfilled' ? crypto.value : s.crypto,
     }))
-    ;[xau, rates, crypto].forEach((r) => {
+    ;[metals, rates, crypto].forEach((r) => {
       if (r.status === 'rejected') console.warn('Price load failed', r.reason)
     })
   },
@@ -95,8 +95,8 @@ export const usePortfolio = create<VaultState>((set, get) => ({
   },
 }))
 
-export function selectPrices(s: Pick<VaultState, 'xau' | 'crypto'>): Prices {
-  return { xauUsdPerOz: s.xau?.value ?? 0, crypto: s.crypto?.prices }
+export function selectPrices(s: Pick<VaultState, 'metals' | 'crypto'>): Prices {
+  return { metals: s.metals?.prices ?? {}, crypto: s.crypto?.prices }
 }
 
 export function readSnapshots(): Snapshot[] {

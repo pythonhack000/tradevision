@@ -33,7 +33,7 @@ const TopBar: React.FC<TopBarProps> = ({
   const getTimeframeClass = (tf: Timeframe) => {
     const base = "px-2 sm:px-3 py-1 rounded text-[10px] sm:text-xs font-medium transition-colors touch-active";
     if (timeframe === tf) {
-      return base + " bg-[var(--text-primary)] text-[var(--bg-primary)]";
+      return base + " text-[var(--text-primary)] tb-chalk";
     }
     return base + " text-[var(--text-secondary)] hover:bg-[#252525] hover:text-white active:bg-[#252525]";
   };
@@ -57,8 +57,8 @@ const TopBar: React.FC<TopBarProps> = ({
   return (
     <header className="flex-shrink-0 h-[44px] sm:h-[50px] flex items-center px-2 sm:px-4 border-b border-[var(--border-color)] bg-[var(--bg-secondary)] w-full overflow-x-auto scrollbar-hide">
       <div className="flex items-center space-x-2 sm:space-x-4 flex-shrink-0">
-        <span className="text-white font-bold text-sm sm:text-lg tracking-tight hidden sm:inline">TRADEBOARD</span>
-        <span className="text-white font-bold text-sm sm:text-lg tracking-tight sm:hidden">TB</span>
+        <span className="text-white font-semibold text-sm sm:text-lg tracking-tight hidden sm:inline">TRADEBOARD</span>
+        <span className="text-white font-semibold text-sm sm:text-lg tracking-tight sm:hidden">TB</span>
         <button
           onClick={onSymbolSearch}
           className="flex items-center space-x-1 sm:space-x-2 px-2 sm:px-3 py-1 sm:py-1.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-gray-500 cursor-pointer transition-colors w-28 sm:w-44 group touch-active"
@@ -80,6 +80,7 @@ const TopBar: React.FC<TopBarProps> = ({
             key={tf}
             onClick={() => onTimeframeChange(tf)}
             className={getTimeframeClass(tf)}
+            data-sfx="move"
           >
             {tf}
           </button>
@@ -145,7 +146,7 @@ const TopBar: React.FC<TopBarProps> = ({
       <div className="flex items-center space-x-1 sm:space-x-2">
         <span className="hidden md:inline text-[9px] text-[var(--text-secondary)] tracking-wide mr-2">Educational tool — not investment advice</span>
         <button onClick={onScreenshot} className="p-1.5 sm:p-2 rounded hover:bg-[#252525] text-[var(--text-secondary)] hover:text-white hidden sm:block" title="Screenshot (Ctrl+Shift+S)"><Camera className="h-5 w-5" /></button>
-        <button onClick={onSave} className="px-2 sm:px-4 py-1 sm:py-1.5 text-black bg-white rounded-md text-[10px] sm:text-xs font-bold hover:bg-gray-200 transition-colors hidden sm:block">Save</button>
+        <button onClick={onSave} className="px-2 sm:px-4 py-1 sm:py-1.5 text-black bg-white rounded-md text-[10px] sm:text-xs font-semibold hover:bg-gray-200 transition-colors hidden sm:block">Save</button>
       </div>
     </header>
   );
