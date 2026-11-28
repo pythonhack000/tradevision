@@ -198,7 +198,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                             setShowColorPicker(!showColorPicker);
                         }}
                         className="p-2 rounded hover:bg-[#2a2a2a] transition-colors flex items-center gap-1"
-                        title="Line Color"
+                        title="Цвет линии"
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
                             <path d="M10.62.72a2.47 2.47 0 0 1 3.5 0l1.16 1.16c.96.97.96 2.54 0 3.5l-.58.58-8.9 8.9-1 1-.14.14H0v-4.65l.14-.15 1-1 8.9-8.9.58-.58Zm2.8.7a1.48 1.48 0 0 0-2.1 0l-.23.23 3.26 3.26.23-.23c.58-.58.58-1.52 0-2.1l-1.16-1.16Zm.23 4.2-3.26-3.27-8.2 8.2 3.25 3.27 8.2-8.2Zm-8.9 8.9-3.27-3.26-.5.5V15h3.27l.5-.5Z"></path>
@@ -244,7 +244,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                             setShowWidthPicker(!showWidthPicker);
                         }}
                         className="p-2 rounded hover:bg-[#2a2a2a] transition-colors flex items-center gap-1"
-                        title="Line Width"
+                        title="Толщина линии"
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 2" width="18" height="2">
                             <rect width="18" height="2" fill="currentColor" rx="1"></rect>
@@ -285,7 +285,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                             setShowStylePicker(!showStylePicker);
                         }}
                         className="p-2 rounded hover:bg-[#2a2a2a] transition-colors"
-                        title="Line Style"
+                        title="Стиль линии"
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
                             {style.lineStyle === 0 && <path stroke="currentColor" strokeWidth="2" d="M4 14h20" />}
@@ -329,7 +329,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                                 setShowFillMenu(!showFillMenu);
                             }}
                             className="p-2 rounded hover:bg-[#2a2a2a] transition-colors"
-                            title="Fill Settings"
+                            title="Заливка"
                         >
                             <Settings2 className="w-5 h-5" />
                         </button>
@@ -337,7 +337,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                         {showFillMenu && (
                             <div className="absolute top-full right-0 mt-1 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-lg p-3 shadow-xl z-[70] w-48">
                                 <div className="flex items-center justify-between mb-2">
-                                    <span className="text-xs text-[var(--text-secondary)]">Fill</span>
+                                    <span className="text-xs text-[var(--text-secondary)]">Заливка</span>
                                     <label className="relative inline-flex items-center cursor-pointer">
                                         <input type="checkbox" checked={style.fillEnabled !== false}
                                             onChange={() => updateStyle({ fillEnabled: !style.fillEnabled })}
@@ -355,7 +355,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                                                     onChange={(e) => updateStyle({ fillColor: e.target.value })}
                                                     className="absolute opacity-0 w-full h-full cursor-pointer" />
                                             </div>
-                                            <span className="text-xs text-[var(--text-secondary)]">Color</span>
+                                            <span className="text-xs text-[var(--text-secondary)]">Цвет</span>
                                         </div>
                                         
                                         <div className="flex items-center gap-2">
@@ -383,7 +383,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                                 setShowFillMenu(!showFillMenu);
                             }}
                             className="p-2 rounded hover:bg-[#2a2a2a] transition-colors"
-                            title="Position Settings"
+                            title="Настройки позиции"
                         >
                             <Settings2 className="w-5 h-5" />
                         </button>
@@ -394,7 +394,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                                     {drawing.tool === 'longPosition' ? '🟢 Long Position' : '🔴 Short Position'}
                                 </div>
                                 <div>
-                                    <label className="text-[9px] text-[var(--text-secondary)]">Entry Price</label>
+                                    <label className="text-[9px] text-[var(--text-secondary)]">Цена входа</label>
                                     <input type="number" step="any" 
                                         value={drawing.entryPrice ?? ''}
                                         onChange={(e) => {
@@ -404,7 +404,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                                         className="w-full bg-black/30 border border-[var(--border-color)] rounded px-2 py-1 text-[10px] text-white font-mono focus:outline-none focus:border-white/30" />
                                 </div>
                                 <div>
-                                    <label className="text-[9px] text-[#ef5350]">Stop Loss</label>
+                                    <label className="text-[9px] text-[#ef5350]">Стоп-лосс</label>
                                     <input type="number" step="any"
                                         value={drawing.stopLoss ?? ''}
                                         onChange={(e) => {
@@ -414,7 +414,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                                         className="w-full bg-black/30 border border-[var(--border-color)] rounded px-2 py-1 text-[10px] text-white font-mono focus:outline-none focus:border-[#ef5350]/50" />
                                 </div>
                                 <div>
-                                    <label className="text-[9px] text-[#26a69a]">Take Profit</label>
+                                    <label className="text-[9px] text-[#26a69a]">Тейк-профит</label>
                                     <input type="number" step="any"
                                         value={drawing.takeProfit ?? ''}
                                         onChange={(e) => {
@@ -459,7 +459,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                 <button
                     onClick={() => onDelete(drawing.id)}
                     className="p-2 rounded text-[var(--text-secondary)] hover:bg-[#2a2a2a] hover:text-red-400 transition-colors"
-                    title="Delete"
+                    title="Удалить"
                 >
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width="20" height="20" fill="currentColor">
                         <path d="M18 7h5v1h-2.01l-1.33 14.64a1.5 1.5 0 0 1-1.5 1.36H9.84a1.5 1.5 0 0 1-1.49-1.36L7.01 8H5V7h5V6c0-1.1.9-2 2-2h4a2 2 0 0 1 2 2v1Zm-6-2a1 1 0 0 0-1 1v1h6V6a1 1 0 0 0-1-1h-4ZM8.02 8l1.32 14.54a.5.5 0 0 0 .5.46h8.33a.5.5 0 0 0 .5-.46L19.99 8H8.02Z"></path>
@@ -470,7 +470,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                 <button
                     onClick={() => onDuplicate(drawing)}
                     className="p-2 rounded text-[var(--text-secondary)] hover:bg-[#2a2a2a] hover:text-white transition-colors"
-                    title="Duplicate"
+                    title="Дублировать"
                 >
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2">
                         <rect x="9" y="9" width="13" height="13" rx="2" />
@@ -483,7 +483,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                     <button
                         onClick={onClose}
                         className="p-2 rounded text-[var(--text-secondary)] hover:bg-[#2a2a2a] hover:text-white transition-colors"
-                        title="Close"
+                        title="Закрыть"
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
                             <path d="M18 6L6 18M6 6l12 12" />

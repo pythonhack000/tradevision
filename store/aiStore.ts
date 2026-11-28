@@ -115,7 +115,7 @@ export const AVAILABLE_MODELS: AIModelOption[] = [
   { id: 'cerebras-llama-3.3-70b', name: 'Llama 3.3 70B', provider: 'cerebras', model: 'llama-3.3-70b', description: 'Fast inference via Cerebras - 70B parameters', maxTokens: 8192, capabilities: ['chat', 'analysis', 'code', 'streaming'] },
   { id: 'cerebras-llama-3.1-8b', name: 'Llama 3.1 8B', provider: 'cerebras', model: 'llama3.1-8b', description: 'Ultra-fast lightweight model on Cerebras', maxTokens: 8192, capabilities: ['chat', 'analysis', 'code', 'streaming'] },
   // Local
-  { id: 'local-analyzer', name: 'Built-in Analyzer', provider: 'local', model: 'local-analyzer', description: 'No API needed - uses local technical analysis', maxTokens: 1024, capabilities: ['chat', 'analysis'] },
+  { id: 'local-analyzer', name: 'Встроенный анализатор', provider: 'local', model: 'local-analyzer', description: 'Без ключа, считает теханализ локально', maxTokens: 1024, capabilities: ['chat', 'analysis'] },
 ];
 
 // ============================================================================

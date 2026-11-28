@@ -570,58 +570,60 @@ function generateLocalResponse(
   const hasChartData = systemMessage.includes('CURRENT MARKET CONTEXT');
   const hasPortfolio = systemMessage.includes('PORTFOLIO');
   
-  // Pattern-based responses with chart data integration
-  if (userMessage.includes('analyz') || userMessage.includes('analysis') || userMessage.includes('what do you see')) {
+  const has = (...words: string[]) => words.some((w) => userMessage.includes(w));
+  const usd = (n: number) => `$${n.toLocaleString('ru-RU', { maximumFractionDigits: 2 })}`;
+  const pct = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(2)}%`;
+  const trendWord = (change: number) => (change > 2 ? 'растёт' : change < -2 ? 'падает' : 'во флэте');
+  const upgradeHint = 'Это встроенный анализатор, он считает простой теханализ. Для живого разговора и глубокого разбора подключи провайдера ИИ в настройках (шестерёнка): у Cerebras и Gemini есть бесплатный тариф.';
+
+  // Pattern-based responses with chart data integration (Russian and English commands)
+  if (has('analyz', 'analysis', 'what do you see', 'разбер', 'разбор', 'анализ', 'что видишь')) {
     if (context?.currentPrice) {
       const price = context.currentPrice;
       const change = context.priceChange24h || 0;
-      const trend = change > 2 ? 'bullish' : change < -2 ? 'bearish' : 'ranging';
       const support1 = price * 0.97;
       const support2 = price * 0.94;
       const resistance1 = price * 1.03;
       const resistance2 = price * 1.06;
-      response = `Here's my analysis on ${context.symbol} (${context.timeframe}):\n\n`;
-      response += `Current price: $${price.toLocaleString()} (${change > 0 ? '+' : ''}${change.toFixed(2)}% 24h)\n`;
-      response += `Trend: ${trend.toUpperCase()}\n\n`;
-      response += `Key levels:\n`;
-      response += `Resistance 2: $${resistance2.toLocaleString()}\n`;
-      response += `Resistance 1: $${resistance1.toLocaleString()}\n`;
-      response += `Support 1: $${support1.toLocaleString()}\n`;
-      response += `Support 2: $${support2.toLocaleString()}\n\n`;
+      response = `Разбор ${context.symbol} (${context.timeframe}):\n\n`;
+      response += `Цена ${usd(price)}, за сутки ${pct(change)}, рынок ${trendWord(change)}.\n\n`;
+      response += `Ключевые уровни:\n`;
+      response += `Сопротивление 2: ${usd(resistance2)}\n`;
+      response += `Сопротивление 1: ${usd(resistance1)}\n`;
+      response += `Поддержка 1: ${usd(support1)}\n`;
+      response += `Поддержка 2: ${usd(support2)}\n\n`;
       response += `[DRAW:HORIZONTAL:${resistance1.toFixed(2)}]\n`;
       response += `[DRAW:HORIZONTAL:${support1.toFixed(2)}]\n\n`;
-      response += `I'm the built-in analyzer with limited capabilities. For full conversational AI with deep analysis, chart drawing, alerts, and portfolio management — go to Settings and connect an AI provider (OpenAI, Anthropic, Gemini, or Cerebras).`;
+      response += upgradeHint;
     } else {
-      response = 'I need chart data to analyze. Make sure a chart is loaded.';
+      response = 'Нужен загруженный график, тогда разберу.';
     }
-  } else if (userMessage.includes('trend') || userMessage.includes('direction')) {
+  } else if (has('trend', 'direction', 'тренд', 'направлен')) {
     if (context) {
       const change = context.priceChange24h || 0;
-      const trend = change > 2 ? 'bullish' : change < -2 ? 'bearish' : 'ranging';
-      response = `${context.symbol} is currently ${trend}. `;
-      response += `24h change: ${change > 0 ? '+' : ''}${change.toFixed(2)}%. `;
-      response += trend === 'bullish' 
-        ? 'Look for pullbacks to key support levels for long entries.'
-        : trend === 'bearish'
-        ? 'Look for rallies to resistance for short entries.'
-        : 'Wait for a breakout from the current range.';
+      response = `${context.symbol} сейчас ${trendWord(change)}, за сутки ${pct(change)}. `;
+      response += change > 2
+        ? 'Входы в лонг ищи на откатах к поддержке.'
+        : change < -2
+        ? 'Входы в шорт ищи на отскоках к сопротивлению.'
+        : 'Жди выхода из диапазона.';
     } else {
-      response = 'I need price data to analyze the trend.';
+      response = 'Для тренда нужны цены, загрузи график.';
     }
-  } else if (userMessage.includes('support') || userMessage.includes('resistance') || userMessage.includes('level')) {
+  } else if (has('support', 'resistance', 'level', 'уров', 'поддерж', 'сопротив')) {
     if (context?.currentPrice) {
       const price = context.currentPrice;
       const s1 = price * 0.97, s2 = price * 0.94;
       const r1 = price * 1.03, r2 = price * 1.06;
-      response = `Key levels for ${context.symbol}:\n`;
-      response += `R2: $${r2.toLocaleString()}\nR1: $${r1.toLocaleString()}\n`;
-      response += `Current: $${price.toLocaleString()}\n`;
-      response += `S1: $${s1.toLocaleString()}\nS2: $${s2.toLocaleString()}\n\n`;
+      response = `Уровни ${context.symbol}:\n`;
+      response += `R2 ${usd(r2)}\nR1 ${usd(r1)}\n`;
+      response += `Сейчас ${usd(price)}\n`;
+      response += `S1 ${usd(s1)}\nS2 ${usd(s2)}\n\n`;
       response += `[DRAW:HORIZONTAL:${r1.toFixed(2)}]\n[DRAW:HORIZONTAL:${s1.toFixed(2)}]`;
     } else {
-      response = 'Load a chart to see support and resistance levels.';
+      response = 'Загрузи график, и я покажу поддержку и сопротивление.';
     }
-  } else if (userMessage.includes('signal') || userMessage.includes('setup') || userMessage.includes('entry')) {
+  } else if (has('signal', 'setup', 'entry', 'сигнал', 'сетап', 'вход', 'сделк')) {
     if (context?.currentPrice) {
       const price = context.currentPrice;
       const change = context.priceChange24h || 0;
@@ -629,75 +631,64 @@ function generateLocalResponse(
       const entry = isLong ? price * 0.99 : price * 1.01;
       const sl = isLong ? price * 0.96 : price * 1.04;
       const tp = isLong ? price * 1.06 : price * 0.94;
-      response = `${context.symbol} potential ${isLong ? 'LONG' : 'SHORT'} setup:\n\n`;
-      response += `Entry: $${entry.toLocaleString()}\nStop Loss: $${sl.toLocaleString()}\nTake Profit: $${tp.toLocaleString()}\n`;
-      response += `R:R = 1:2\n\n`;
+      response = `${context.symbol}, возможный ${isLong ? 'лонг' : 'шорт'}:\n\n`;
+      response += `Вход ${usd(entry)}\nСтоп-лосс ${usd(sl)}\nТейк-профит ${usd(tp)}\n`;
+      response += `Риск к прибыли 1:2\n\n`;
       response += `[SIGNAL:${isLong ? 'LONG' : 'SHORT'}:${entry.toFixed(2)}:${sl.toFixed(2)}:${tp.toFixed(2)}]\n\n`;
-      response += `Note: This is a basic algorithmic signal. For real AI analysis with backtesting and risk management, connect a provider in Settings.`;
+      response += 'Это простой алгоритмический сигнал, не совет. Решение и стоп твои.';
     } else {
-      response = 'Load a chart to get trading signals.';
+      response = 'Загрузи график, тогда дам сетап.';
     }
-  } else if (userMessage.includes('portfolio') || userMessage.includes('position') || userMessage.includes('holding')) {
-    if (hasPortfolio) {
-      response = `I can see your portfolio data. However, I'm the built-in analyzer with limited conversational ability.\n\n`;
-      response += `To get full portfolio management (add/remove positions, risk analysis, P&L tracking) through natural conversation, connect an AI provider in Settings.\n\n`;
-      response += `Available: OpenAI (GPT-4), Anthropic (Claude), Google (Gemini), Cerebras (Llama 3.3 — free).`;
-    } else {
-      response = 'No portfolio data available.';
-    }
-  } else if (userMessage.includes('alert')) {
+  } else if (has('portfolio', 'position', 'holding', 'портфел', 'позици', 'капитал')) {
+    response = hasPortfolio
+      ? `Данные портфеля вижу, но встроенный анализатор не умеет вести их в разговоре. Капитал и активы смотри во вкладке «Капитал» в сайдбаре.\n\n${upgradeHint}`
+      : 'Данных портфеля нет. Активы заводятся во вкладке «Капитал».';
+  } else if (has('alert', 'алерт', 'оповещ', 'уведом')) {
     if (context?.currentPrice) {
       const price = context.currentPrice;
       const above = price * 1.03;
       const below = price * 0.97;
-      response = `Setting alerts at key levels for ${context.symbol}:\n\n`;
+      response = `Ставлю алерты по ${context.symbol}:\n\n`;
       response += `[ALERT:ABOVE:${above.toFixed(2)}]\n[ALERT:BELOW:${below.toFixed(2)}]\n\n`;
-      response += `Alert set above $${above.toLocaleString()} and below $${below.toLocaleString()}.`;
+      response += `Сработают выше ${usd(above)} и ниже ${usd(below)}.`;
     } else {
-      response = 'Load a chart to set alerts.';
+      response = 'Загрузи график, тогда поставлю алерты.';
     }
-  } else if (userMessage.includes('risk') || userMessage.includes('volatility')) {
+  } else if (has('risk', 'volatility', 'риск', 'волатил')) {
     if (context?.currentPrice) {
       const volatility = Math.abs(context.priceChange24h || 2);
-      const risk = volatility > 5 ? 'HIGH' : volatility > 2 ? 'MEDIUM' : 'LOW';
-      response = `Risk Assessment for ${context.symbol}:\n`;
-      response += `Volatility: ${volatility.toFixed(2)}%\n`;
-      response += `Risk Level: ${risk}\n`;
-      response += `Recommended Position Size: ${risk === 'HIGH' ? '0.5-1%' : risk === 'MEDIUM' ? '1-2%' : '2-3%'} of portfolio`;
+      const risk = volatility > 5 ? 'высокий' : volatility > 2 ? 'средний' : 'низкий';
+      response = `Риск по ${context.symbol}:\n`;
+      response += `Волатильность за сутки ${volatility.toFixed(2)}%\n`;
+      response += `Уровень риска ${risk}\n`;
+      response += `Размер позиции ${risk === 'высокий' ? '0.5–1%' : risk === 'средний' ? '1–2%' : '2–3%'} капитала`;
     } else {
-      response = 'Load a chart to assess risk.';
+      response = 'Загрузи график, тогда оценю риск.';
     }
-  } else if (userMessage.includes('backtest') || userMessage.includes('strategy') || userMessage.includes('strategies')) {
-    response = `Available strategies for backtesting:\n\n`;
-    response += `1. SMA Crossover (sma_crossover)\n2. RSI Mean Reversion (rsi_mean_reversion)\n3. MACD Crossover (macd)\n\n`;
+  } else if (has('backtest', 'strategy', 'strategies', 'бэктест', 'стратег')) {
+    response = `Стратегии для бэктеста:\n\n`;
+    response += `1. Пересечение SMA (sma_crossover)\n2. Возврат к среднему по RSI (rsi_mean_reversion)\n3. Пересечение MACD (macd)\n\n`;
     response += `[BACKTEST:sma_crossover]\n[BACKTEST:rsi_mean_reversion]\n[BACKTEST:macd]\n\n`;
-    response += `Running all three strategies...`;
-  } else if (userMessage.includes('help') || userMessage.includes('what can you')) {
-    response = `I'm the built-in local analyzer. Here's what I can do:\n\n`;
-    response += `• "Analyze this chart" — basic technical analysis\n`;
-    response += `• "Show key levels" — support & resistance\n`;
-    response += `• "Find a trade setup" — entry/SL/TP signal\n`;
-    response += `• "Set alerts" — alert at key levels\n`;
-    response += `• "Risk assessment" — volatility check\n`;
-    response += `• "Backtest strategies" — run all strategies\n\n`;
-    response += `For FULL AI capabilities (smart money analysis, natural conversation, portfolio management, chart drawing), connect a provider:\n`;
-    response += `• Cerebras (free — fast Llama 3.3 70B)\n`;
-    response += `• OpenAI (GPT-4o)\n`;
-    response += `• Anthropic (Claude 3.5)\n`;
-    response += `• Google (Gemini 2.0 Flash — free)\n\n`;
-    response += `Go to Settings (gear icon) > Providers to add your API key.`;
+    response += `Гоняю все три...`;
+  } else if (has('help', 'what can you', 'помощ', 'что умеешь', 'команды')) {
+    response = `Что я умею:\n\n`;
+    response += `• «разбери график» — простой теханализ с уровнями на графике\n`;
+    response += `• «уровни» — поддержка и сопротивление\n`;
+    response += `• «сигнал» — вход, стоп и тейк\n`;
+    response += `• «алерты» — оповещения у ключевых уровней\n`;
+    response += `• «риск» — волатильность и размер позиции\n`;
+    response += `• «бэктест» — прогон стратегий\n\n`;
+    response += upgradeHint;
   } else {
     // Default — try to be helpful instead of just showing commands
     if (context?.currentPrice) {
       const price = context.currentPrice;
       const change = context.priceChange24h || 0;
-      const trend = change > 2 ? 'bullish' : change < -2 ? 'bearish' : 'neutral';
-      response = `${context.symbol} is at $${price.toLocaleString()} (${change > 0 ? '+' : ''}${change.toFixed(2)}% 24h, ${trend}).\n\n`;
-      response += `I'm the built-in analyzer — I can handle basic commands like "analyze", "levels", "signal", "risk", "backtest", "alerts".\n\n`;
-      response += `For natural conversation and full AI trading assistant capabilities, add an API key in Settings. Cerebras and Gemini both have free tiers.`;
+      response = `${context.symbol} стоит ${usd(price)}, за сутки ${pct(change)}, рынок ${trendWord(change)}.\n\n`;
+      response += `Попробуй: «разбери график», «уровни», «сигнал», «риск», «алерты», «бэктест».\n\n`;
+      response += upgradeHint;
     } else {
-      response = `I'm the built-in local analyzer. For full conversational AI, connect a provider in Settings (gear icon).\n\n`;
-      response += `Available free options: Cerebras (Llama 3.3 70B) and Google Gemini 2.0 Flash.\n\nOr try: "analyze", "levels", "signal", "backtest"`;
+      response = `Загрузи график и попробуй: «разбери график», «уровни», «сигнал», «бэктест».\n\n${upgradeHint}`;
     }
   }
   

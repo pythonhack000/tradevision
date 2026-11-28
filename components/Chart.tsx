@@ -58,6 +58,7 @@ interface ChartProps {
 
 /** Stable default: a fresh [] each render re-ran the positions effect, which set state, forever. */
 const NO_POSITIONS: ChartPosition[] = [];
+const CHART_TYPE_LABEL: Record<string, string> = { Candlestick: 'Свечи', Area: 'Область', Line: 'Линия' };
 
 const Chart: React.FC<ChartProps> = ({ 
   data, 
@@ -1594,7 +1595,7 @@ const Chart: React.FC<ChartProps> = ({
         )}
         
         <div className="absolute top-2 sm:top-4 left-2 sm:left-4 z-20 pointer-events-none text-xs font-mono">
-             <h1 className="text-sm sm:text-base font-semibold text-white mb-0.5 sm:mb-1">{symbol} <span className="text-gray-500 hidden sm:inline">•</span> <span className="hidden sm:inline">{chartType}</span> <span className="text-[var(--tb-accent)] tabular-nums">{data.length > 0 && data[data.length-1]?.close != null ? data[data.length-1].close.toFixed(2) : ''}</span></h1>
+             <h1 className="text-sm sm:text-base font-semibold text-white mb-0.5 sm:mb-1">{symbol} <span className="text-gray-500 hidden sm:inline">•</span> <span className="hidden sm:inline">{CHART_TYPE_LABEL[chartType] ?? chartType}</span> <span className="text-[var(--tb-accent)] tabular-nums">{data.length > 0 && data[data.length-1]?.close != null ? data[data.length-1].close.toFixed(2) : ''}</span></h1>
              <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-6 mt-0.5 sm:mt-1">
                 {ohlc && (
                     <div className="flex space-x-2 sm:space-x-3 text-[10px] sm:text-[11px]">
@@ -1606,7 +1607,7 @@ const Chart: React.FC<ChartProps> = ({
                     </div>
                 )}
                 <div className="flex items-center gap-1 sm:gap-2 text-[10px] sm:text-xs bg-[#111] px-1.5 sm:px-2 py-0.5 rounded border border-[#333] w-fit">
-                    <span className="text-gray-500 text-[8px] sm:text-[10px]">Close</span>
+                    <span className="text-gray-500 text-[8px] sm:text-[10px]">Закрыть</span>
                     <span className={`font-mono ${timeLeft === '00:00' ? 'text-orange-400' : 'text-gray-300'}`}>{timeLeft}</span>
                 </div>
             </div>
@@ -1620,14 +1621,14 @@ const Chart: React.FC<ChartProps> = ({
                             onClick={onSell}
                             className="flex items-center gap-1.5 px-2.5 py-1 bg-red-600 hover:bg-red-500 text-white text-[11px] font-medium rounded transition-colors"
                         >
-                            <span>Sell</span>
+                            <span>Продать</span>
                             <span className="font-mono text-[10px] opacity-90">{currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         </button>
                         <button
                             onClick={onBuy}
                             className="flex items-center gap-1.5 px-2.5 py-1 bg-green-600 hover:bg-green-500 text-white text-[11px] font-medium rounded transition-colors"
                         >
-                            <span>Buy</span>
+                            <span>Купить</span>
                             <span className="font-mono text-[10px] opacity-90">{currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         </button>
                     </div>
@@ -1642,7 +1643,7 @@ const Chart: React.FC<ChartProps> = ({
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                         </svg>
-                        <span>Indicators</span>
+                        <span>Индикаторы</span>
                         <span className="text-gray-500 text-[10px]">
                             ({indicators.filter(i => i.active).length + 
                               (chartIndicatorSettings?.volumeProfile?.enabled ? 1 : 0) +
@@ -1661,7 +1662,7 @@ const Chart: React.FC<ChartProps> = ({
                             <div className="fixed inset-0 z-40" onClick={() => setShowActiveIndicatorsMenu(false)} />
                             <div className="absolute top-full left-0 mt-1 w-64 bg-[#0a0a0a] border border-[var(--border-color)] rounded-lg shadow-xl z-50 overflow-hidden">
                                 <div className="p-2 border-b border-[var(--border-color)] flex justify-between items-center">
-                                    <span className="text-xs text-gray-400">Active Indicators</span>
+                                    <span className="text-xs text-gray-400">Активные индикаторы</span>
                                     <button
                                         onClick={() => { setShowActiveIndicatorsMenu(false); setShowIndicatorsModal(true); }}
                                         className="text-[10px] text-[var(--accent-blue)] hover:text-white flex items-center gap-1"
@@ -1669,7 +1670,7 @@ const Chart: React.FC<ChartProps> = ({
                                         <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                                         </svg>
-                                        Add
+                                        Добавить
                                     </button>
                                 </div>
                                 <div className="max-h-[300px] overflow-y-auto">
@@ -1698,7 +1699,7 @@ const Chart: React.FC<ChartProps> = ({
                                         <div className="flex items-center justify-between px-3 py-2 hover:bg-[#1a1a1a] border-b border-[#1a1a1a]">
                                             <div className="flex items-center gap-2">
                                                 <div className="w-3 h-3 rounded bg-blue-500" />
-                                                <span className="text-xs text-white">Volume Profile</span>
+                                                <span className="text-xs text-white">Профиль объёма</span>
                                             </div>
                                             {onChartIndicatorToggle && (
                                                 <button 
@@ -1758,7 +1759,7 @@ const Chart: React.FC<ChartProps> = ({
                                         <div className="flex items-center justify-between px-3 py-2 hover:bg-[#1a1a1a]">
                                             <div className="flex items-center gap-2">
                                                 <div className="w-3 h-3 rounded bg-amber-500" />
-                                                <span className="text-xs text-white">Volume</span>
+                                                <span className="text-xs text-white">Объём</span>
                                             </div>
                                             {onChartIndicatorToggle && (
                                                 <button 
@@ -1866,7 +1867,7 @@ const Chart: React.FC<ChartProps> = ({
                             <svg className="w-5 h-5 text-[var(--accent-blue)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                             </svg>
-                            Indicators
+                            Индикаторы
                         </h2>
                         <button 
                             onClick={() => setShowIndicatorsModal(false)}
@@ -1881,7 +1882,7 @@ const Chart: React.FC<ChartProps> = ({
                     <div className="p-4 overflow-y-auto flex-1 space-y-4">
                         {/* Moving Averages */}
                         <div>
-                            <h3 className="text-xs text-gray-500 font-semibold mb-2">Moving Averages</h3>
+                            <h3 className="text-xs text-gray-500 font-semibold mb-2">Скользящие средние</h3>
                             <div className="space-y-2">
                                 {indicators.map(ind => (
                                     <div 
@@ -1926,7 +1927,7 @@ const Chart: React.FC<ChartProps> = ({
                         
                         {/* Chart Overlays */}
                         <div>
-                            <h3 className="text-xs text-gray-500 font-semibold mb-2">Chart Overlays</h3>
+                            <h3 className="text-xs text-gray-500 font-semibold mb-2">Поверх графика</h3>
                             <div className="space-y-2">
                                 {/* Volume Profile */}
                                 <div className={`flex items-center justify-between p-3 rounded-lg border transition-all ${
@@ -1941,8 +1942,8 @@ const Chart: React.FC<ChartProps> = ({
                                             </svg>
                                         </div>
                                         <div>
-                                            <p className="text-white text-sm font-medium">Volume Profile</p>
-                                            <p className="text-[10px] text-gray-500">Volume at price levels</p>
+                                            <p className="text-white text-sm font-medium">Профиль объёма</p>
+                                            <p className="text-[10px] text-gray-500">Объём по ценовым уровням</p>
                                         </div>
                                     </div>
                                     <label className="relative inline-flex items-center cursor-pointer">
@@ -1970,7 +1971,7 @@ const Chart: React.FC<ChartProps> = ({
                                         </div>
                                         <div>
                                             <p className="text-white text-sm font-medium">VWAP</p>
-                                            <p className="text-[10px] text-gray-500">Volume Weighted Average Price</p>
+                                            <p className="text-[10px] text-gray-500">Средняя цена, взвешенная по объёму</p>
                                         </div>
                                     </div>
                                     <label className="relative inline-flex items-center cursor-pointer">
@@ -1997,8 +1998,8 @@ const Chart: React.FC<ChartProps> = ({
                                             </svg>
                                         </div>
                                         <div>
-                                            <p className="text-white text-sm font-medium">Bollinger Bands</p>
-                                            <p className="text-[10px] text-gray-500">Volatility bands</p>
+                                            <p className="text-white text-sm font-medium">Полосы Боллинджера</p>
+                                            <p className="text-[10px] text-gray-500">Полосы волатильности</p>
                                         </div>
                                     </div>
                                     <label className="relative inline-flex items-center cursor-pointer">
@@ -2016,7 +2017,7 @@ const Chart: React.FC<ChartProps> = ({
                         
                         {/* Lower Indicators */}
                         <div>
-                            <h3 className="text-xs text-gray-500 font-semibold mb-2">Lower Panels</h3>
+                            <h3 className="text-xs text-gray-500 font-semibold mb-2">Нижние панели</h3>
                             <div className="space-y-2">
                                 {/* Volume */}
                                 <div className={`flex items-center justify-between p-3 rounded-lg border transition-all ${
@@ -2031,8 +2032,8 @@ const Chart: React.FC<ChartProps> = ({
                                             </svg>
                                         </div>
                                         <div>
-                                            <p className="text-white text-sm font-medium">Volume</p>
-                                            <p className="text-[10px] text-gray-500">Trading volume bars</p>
+                                            <p className="text-white text-sm font-medium">Объём</p>
+                                            <p className="text-[10px] text-gray-500">Столбцы объёма торгов</p>
                                         </div>
                                     </div>
                                     <label className="relative inline-flex items-center cursor-pointer">
@@ -2054,7 +2055,7 @@ const Chart: React.FC<ChartProps> = ({
                             onClick={() => setShowIndicatorsModal(false)}
                             className="w-full py-2 bg-[var(--accent-blue)] text-white font-medium rounded-lg hover:opacity-90 transition-colors"
                         >
-                            Done
+                            Готово
                         </button>
                     </div>
                 </div>

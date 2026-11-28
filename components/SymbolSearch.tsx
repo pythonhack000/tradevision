@@ -154,7 +154,7 @@ const SymbolSearch: React.FC<SymbolSearchProps> = ({ isOpen, onClose, onSelect, 
               value={query}
               onChange={e => { setQuery(e.target.value); setSelectedIndex(0); }}
               onKeyDown={handleKeyDown}
-              placeholder="Search symbols..."
+              placeholder="Поиск инструмента"
               className="w-full pl-10 sm:pl-12 pr-10 py-3 bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-[var(--accent-blue)] transition-colors text-base sm:text-lg"
             />
             {query && (
@@ -165,20 +165,20 @@ const SymbolSearch: React.FC<SymbolSearchProps> = ({ isOpen, onClose, onSelect, 
           </div>
           <div className="hidden sm:flex gap-2 mt-3 text-xs text-gray-500">
             <span className="px-2 py-1 bg-[var(--bg-primary)] rounded">↑↓ Navigate</span>
-            <span className="px-2 py-1 bg-[var(--bg-primary)] rounded">Enter Select</span>
-            <span className="px-2 py-1 bg-[var(--bg-primary)] rounded">Esc Close</span>
+            <span className="px-2 py-1 bg-[var(--bg-primary)] rounded">Enter выбрать</span>
+            <span className="px-2 py-1 bg-[var(--bg-primary)] rounded">Esc закрыть</span>
           </div>
         </div>
 
         <div ref={listRef} className="flex-1 overflow-y-auto overscroll-contain max-h-[60vh] sm:max-h-[400px]">
           {!query && favoriteSymbols.length > 0 && (
-            <div className="px-4 py-2 text-xs text-gray-500 font-semibold bg-[var(--bg-panel)] sticky top-0">Favorites</div>
+            <div className="px-4 py-2 text-xs text-gray-500 font-semibold bg-[var(--bg-panel)] sticky top-0">Избранное</div>
           )}
           
           {displayList.length === 0 ? (
             <div className="p-8 text-center text-gray-500">
               <Search className="h-10 w-10 mx-auto mb-2 opacity-30" />
-              <p>No symbols found</p>
+              <p>Ничего не нашлось</p>
             </div>
           ) : (
             displayList.map((symbol, index) => {
@@ -190,7 +190,7 @@ const SymbolSearch: React.FC<SymbolSearchProps> = ({ isOpen, onClose, onSelect, 
               return (
                 <React.Fragment key={symbol.symbol}>
                   {showDivider && (
-                    <div className="px-4 py-2 text-xs text-gray-500 font-semibold bg-[var(--bg-panel)] sticky top-0">All Symbols</div>
+                    <div className="px-4 py-2 text-xs text-gray-500 font-semibold bg-[var(--bg-panel)] sticky top-0">Все инструменты</div>
                   )}
                   <div
                     onClick={() => handleSelect(symbol.symbol)}
@@ -206,7 +206,7 @@ const SymbolSearch: React.FC<SymbolSearchProps> = ({ isOpen, onClose, onSelect, 
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="text-white font-semibold text-sm sm:text-base">{symbol.symbol}</span>
-                          {isActive && <span className="text-[10px] px-1.5 py-0.5 bg-[var(--accent-blue)] rounded text-white flex-shrink-0">Active</span>}
+                          {isActive && <span className="text-[10px] px-1.5 py-0.5 bg-[var(--accent-blue)] rounded text-white flex-shrink-0">Активные</span>}
                         </div>
                         <span className="text-xs sm:text-sm text-gray-500 truncate block">{symbol.name}</span>
                       </div>
@@ -223,7 +223,7 @@ const SymbolSearch: React.FC<SymbolSearchProps> = ({ isOpen, onClose, onSelect, 
         </div>
         
         <div className="sm:hidden p-3 border-t border-[var(--border-color)] bg-[var(--bg-panel)] safe-area-bottom">
-          <button onClick={onClose} className="w-full py-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-[var(--text-secondary)] font-medium touch-active">Cancel</button>
+          <button onClick={onClose} className="w-full py-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-[var(--text-secondary)] font-medium touch-active">Отмена</button>
         </div>
       </div>
     </div>

@@ -125,13 +125,13 @@ const DrawingIcons = {
 
 // Default favorite tools
 const DEFAULT_FAVORITES: FavoriteDrawingTool[] = [
-  { id: '1', tool: 'trendline', icon: DrawingIcons.trendline, name: 'Trend Line' },
-  { id: '2', tool: 'horizontal', icon: DrawingIcons.horizontal, name: 'Horizontal Line' },
-  { id: '3', tool: 'rectangle', icon: DrawingIcons.rectangle, name: 'Rectangle' },
-  { id: '4', tool: 'vertical', icon: DrawingIcons.vertical, name: 'Vertical Line' },
-  { id: '5', tool: 'fibonacci', icon: DrawingIcons.fibonacci, name: 'Fibonacci' },
-  { id: '6', tool: 'text', icon: DrawingIcons.text, name: 'Text' },
-  { id: '7', tool: 'brush', icon: DrawingIcons.brush, name: 'Brush (B)' },
+  { id: '1', tool: 'trendline', icon: DrawingIcons.trendline, name: 'Трендовая линия' },
+  { id: '2', tool: 'horizontal', icon: DrawingIcons.horizontal, name: 'Горизонтальный уровень' },
+  { id: '3', tool: 'rectangle', icon: DrawingIcons.rectangle, name: 'Прямоугольник' },
+  { id: '4', tool: 'vertical', icon: DrawingIcons.vertical, name: 'Вертикаль' },
+  { id: '5', tool: 'fibonacci', icon: DrawingIcons.fibonacci, name: 'Фибоначчи' },
+  { id: '6', tool: 'text', icon: DrawingIcons.text, name: 'Текст' },
+  { id: '7', tool: 'brush', icon: DrawingIcons.brush, name: 'Кисть (B)' },
 ];
 
 const STORAGE_KEY = 'tv_floating_toolbar_position';
@@ -295,7 +295,7 @@ const FloatingDrawingToolbar: React.FC<FloatingDrawingToolbarProps> = ({
           <button
             onClick={onClose}
             className="p-2 rounded text-[var(--text-secondary)] hover:bg-[#2a2a2a] hover:text-white transition-colors"
-            title="Close"
+            title="Закрыть"
           >
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M18 6L6 18M6 6l12 12" />
@@ -438,7 +438,7 @@ export const ActiveDrawingToolbar: React.FC<ActiveDrawingToolbarProps> = ({
           <button
             onClick={() => setShowColorPicker(!showColorPicker)}
             className="p-2 rounded hover:bg-[#2a2a2a] transition-colors flex items-center gap-1"
-            title="Line Color"
+            title="Цвет линии"
           >
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
               <path d="M10.62.72a2.47 2.47 0 0 1 3.5 0l1.16 1.16c.96.97.96 2.54 0 3.5l-.58.58-8.9 8.9-1 1-.14.14H0v-4.65l.14-.15 1-1 8.9-8.9.58-.58Zm2.8.7a1.48 1.48 0 0 0-2.1 0l-.23.23 3.26 3.26.23-.23c.58-.58.58-1.52 0-2.1l-1.16-1.16Zm.23 4.2-3.26-3.27-8.2 8.2 3.25 3.27 8.2-8.2Zm-8.9 8.9-3.27-3.26-.5.5V15h3.27l.5-.5Z"></path>
@@ -505,7 +505,7 @@ export const ActiveDrawingToolbar: React.FC<ActiveDrawingToolbarProps> = ({
           <button
             onClick={onDuplicate}
             className="p-2 rounded text-[var(--text-secondary)] hover:bg-[#2a2a2a] hover:text-white transition-colors"
-            title="Duplicate"
+            title="Дублировать"
           >
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">
               <rect x="9" y="9" width="13" height="13" rx="2" />
@@ -532,7 +532,7 @@ export const ActiveDrawingToolbar: React.FC<ActiveDrawingToolbarProps> = ({
           <button
             onClick={onDelete}
             className="p-2 rounded text-[var(--text-secondary)] hover:bg-[#2a2a2a] hover:text-red-400 transition-colors"
-            title="Delete"
+            title="Удалить"
           >
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width="18" height="18" fill="currentColor">
               <path d="M18 7h5v1h-2.01l-1.33 14.64a1.5 1.5 0 0 1-1.5 1.36H9.84a1.5 1.5 0 0 1-1.49-1.36L7.01 8H5V7h5V6c0-1.1.9-2 2-2h4a2 2 0 0 1 2 2v1Zm-6-2a1 1 0 0 0-1 1v1h6V6a1 1 0 0 0-1-1h-4ZM8.02 8l1.32 14.54a.5.5 0 0 0 .5.46h8.33a.5.5 0 0 0 .5-.46L19.99 8H8.02Z"></path>

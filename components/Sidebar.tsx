@@ -24,7 +24,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange: changeMode
       <button 
         className={getButtonClass('standard')} 
         onClick={() => onModeChange('standard')}
-        title="Chart Mode"
+        title="График"
       >
         <TrendingUp className="h-5 w-5" />
       </button>
@@ -33,7 +33,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange: changeMode
         className={getButtonClass('ai')} 
         onClick={() => onModeChange('ai')}
         data-sfx="open"
-        title="AI Assistant"
+        title="ИИ-помощник"
       >
         <Sparkles className="h-5 w-5" />
       </button>
@@ -52,7 +52,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange: changeMode
         onClick={onSettingsClick}
         data-sfx="open"
         className="w-full p-2 sm:p-3 flex justify-center items-center text-gray-400 hover:text-white hover:bg-[#252525] active:bg-[#2d2d2d] transition-colors touch-active mb-2"
-        title="Settings"
+        title="Настройки"
       >
         <Settings2 className="h-4 w-4 sm:h-5 sm:w-5" />
       </button>

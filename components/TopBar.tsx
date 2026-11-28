@@ -94,7 +94,7 @@ const TopBar: React.FC<TopBarProps> = ({
           <button 
             onClick={() => setShowTypeMenu(!showTypeMenu)}
             className={getChartTypeButtonClass()} 
-            title="Chart Type"
+            title="Тип графика"
           >
             {chartType === 'Candlestick' && <CandlestickChart className="h-5 w-5" />}
             {chartType === 'Area' && <TrendingUp className="h-5 w-5" />}
@@ -107,7 +107,7 @@ const TopBar: React.FC<TopBarProps> = ({
               <div className="fixed inset-0 z-[100]" onClick={() => setShowTypeMenu(false)} />
               <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[280px] bg-[#0a0a0a] border border-[var(--border-color)] rounded-xl shadow-2xl z-[101] overflow-hidden">
                 <div className="p-3 border-b border-[var(--border-color)] flex justify-between items-center">
-                  <h3 className="text-white text-sm font-semibold">Chart Type</h3>
+                  <h3 className="text-white text-sm font-semibold">Тип графика</h3>
                   <button onClick={() => setShowTypeMenu(false)} className="text-gray-500 hover:text-white transition-colors">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -120,21 +120,21 @@ const TopBar: React.FC<TopBarProps> = ({
                     className={getChartTypeOptionClass('Candlestick')}
                   >
                     <CandlestickChart className="h-5 w-5" />
-                    <div><p className="font-medium">Candlestick</p><p className="text-xs text-gray-500">Classic OHLC candles</p></div>
+                    <div><p className="font-medium">Свечи</p><p className="text-xs text-gray-500">Классические свечи</p></div>
                   </button>
                   <button 
                     onClick={() => { onChartTypeChange('Line'); setShowTypeMenu(false); }}
                     className={getChartTypeOptionClass('Line')}
                   >
                     <TrendingUp className="h-5 w-5" />
-                    <div><p className="font-medium">Line</p><p className="text-xs text-gray-500">Simple line chart</p></div>
+                    <div><p className="font-medium">Линия</p><p className="text-xs text-gray-500">Простая линия</p></div>
                   </button>
                   <button 
                     onClick={() => { onChartTypeChange('Area'); setShowTypeMenu(false); }}
                     className={getChartTypeOptionClass('Area')}
                   >
                     <TrendingUp className="h-5 w-5" />
-                    <div><p className="font-medium">Area</p><p className="text-xs text-gray-500">Filled area chart</p></div>
+                    <div><p className="font-medium">Область</p><p className="text-xs text-gray-500">Линия с заливкой</p></div>
                   </button>
                 </div>
               </div>
@@ -148,8 +148,8 @@ const TopBar: React.FC<TopBarProps> = ({
       <div className="flex items-center space-x-1 sm:space-x-2">
         <RadioPlayer />
         <span className="hidden xl:inline text-[10px] text-[var(--text-secondary)] mx-2">Обучение, не совет</span>
-        <button onClick={onScreenshot} className="p-1.5 sm:p-2 rounded hover:bg-[#252525] text-[var(--text-secondary)] hover:text-white hidden sm:block" title="Screenshot (Ctrl+Shift+S)"><Camera className="h-5 w-5" /></button>
-        <button onClick={onSave} className="px-2 sm:px-4 py-1 sm:py-1.5 text-black bg-white rounded-md text-[10px] sm:text-xs font-semibold hover:bg-gray-200 transition-colors hidden sm:block">Save</button>
+        <button onClick={onScreenshot} className="p-1.5 sm:p-2 rounded hover:bg-[#252525] text-[var(--text-secondary)] hover:text-white hidden sm:block" title="Скриншот (Ctrl+Shift+S)"><Camera className="h-5 w-5" /></button>
+        <button onClick={onSave} className="px-2 sm:px-4 py-1 sm:py-1.5 text-black bg-white rounded-md text-[10px] sm:text-xs font-semibold hover:bg-gray-200 transition-colors hidden sm:block">Сохранить</button>
       </div>
     </header>
   );

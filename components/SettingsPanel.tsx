@@ -112,7 +112,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
         </div>
         
         <div className="flex items-center justify-between p-4 border-b border-[var(--border-color)]">
-          <h2 className="text-lg font-semibold text-white">Settings</h2>
+          <h2 className="text-lg font-semibold text-white">Настройки</h2>
           <button onClick={onClose} className="p-2 rounded-lg hover:bg-[var(--bg-panel)] transition-colors touch-active">
             <X className="w-5 h-5 text-[var(--text-secondary)]" />
           </button>
@@ -120,9 +120,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
 
         <div className="p-4 space-y-6 overflow-y-auto overscroll-contain flex-1 safe-area-bottom">
           <section>
-            <h3 className="text-sm font-semibold text-white mb-3">Appearance</h3>
+            <h3 className="text-sm font-semibold text-white mb-3">Внешний вид</h3>
             <div className="space-y-2">
-              <label className="text-xs text-[var(--text-secondary)] block mb-2">Theme</label>
+              <label className="text-xs text-[var(--text-secondary)] block mb-2">Тема</label>
               <div className="flex gap-2">
                 {[
                   { value: 'light', icon: Sun, label: 'Light' },
@@ -147,7 +147,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
           </section>
 
           <section>
-            <h3 className="text-sm font-semibold text-white mb-3">Notifications</h3>
+            <h3 className="text-sm font-semibold text-white mb-3">Уведомления</h3>
             <div className="space-y-3">
               <ToggleSetting icon={Bell} label="Price Alerts" description="Get notified when price targets are hit"
                 checked={notifications} onChange={(v) => { setNotifications(v); saveSettings('tv_notifications', v); }} />
@@ -159,7 +159,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
           <SoundSettings />
 
           <section>
-            <h3 className="text-sm font-semibold text-white mb-3">Data & Sync</h3>
+            <h3 className="text-sm font-semibold text-white mb-3">Данные и обновление</h3>
             <div className="space-y-3">
               <ToggleSetting icon={RefreshCw} label="Auto Refresh" description="Automatically update chart data"
                 checked={autoRefresh} onChange={(v) => { setAutoRefresh(v); saveSettings('tv_auto_refresh', v); }} />
@@ -167,7 +167,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
           </section>
 
           <section className="hidden sm:block">
-            <h3 className="text-sm font-semibold text-white mb-3">Keyboard Shortcuts</h3>
+            <h3 className="text-sm font-semibold text-white mb-3">Горячие клавиши</h3>
             <div className="bg-[var(--bg-panel)] rounded-lg p-3 space-y-2 text-sm">
               <ShortcutRow keys={['?']} description="Show shortcuts" />
               <ShortcutRow keys={['⌘', 'K']} description="Search" />
@@ -178,14 +178,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
           </section>
 
           <section>
-            <h3 className="text-sm font-semibold text-white mb-3">Data Management</h3>
+            <h3 className="text-sm font-semibold text-white mb-3">Данные</h3>
             <div className="space-y-2">
               <button onClick={handleExportData}
                 className="w-full flex items-center gap-3 px-4 py-4 sm:py-3 bg-[var(--bg-panel)] border border-[var(--border-color)] rounded-xl sm:rounded-lg text-white hover:bg-[var(--bg-primary)] transition-colors touch-active">
                 <Download className="w-5 h-5 text-[var(--accent-blue)]" />
                 <div className="text-left">
-                  <p className="text-sm font-medium">Export Data</p>
-                  <p className="text-xs text-[var(--text-secondary)]">Download your watchlist and settings</p>
+                  <p className="text-sm font-medium">Выгрузить данные</p>
+                  <p className="text-xs text-[var(--text-secondary)]">Скачать список и настройки</p>
                 </div>
               </button>
               
@@ -203,7 +203,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
           </section>
 
           <div className="pt-4 border-t border-[var(--border-color)] text-center">
-            <p className="text-xs text-[var(--text-secondary)]">TradeVision AI v0.0.2</p>
+            <p className="text-xs text-[var(--text-secondary)]">TRADEBOARD AI</p>
           </div>
         </div>
       </div>
