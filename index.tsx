@@ -4,6 +4,11 @@ import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
 import { FullPageSkeleton } from './components/LoadingSkeleton';
 import { logEnvValidation } from './utils/env';
+import { installSfxUnlock } from './portfolio/sound/sfx';
+import { applyAccent, readAccent } from './portfolio/accent';
+
+installSfxUnlock();
+applyAccent(readAccent());
 
 // Validate and log environment configuration
 logEnvValidation();

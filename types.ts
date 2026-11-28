@@ -18,7 +18,7 @@ export interface ChartMarker {
 
 export type Timeframe = '1m' | '5m' | '15m' | '1H' | '4H' | '1D';
 
-export type ChartMode = 'standard' | 'ai';
+export type ChartMode = 'standard' | 'ai' | 'portfolio';
 
 export type DrawingTool = 'cursor' | 'crosshair' | 'trendline' | 'horizontal' | 'vertical' | 'rectangle' | 'text' | 'alert' | 'fibonacci' | 'arrow' | 'longPosition' | 'shortPosition'
     | 'ray' | 'extendedLine' | 'ellipse' | 'triangle' | 'fibFan' | 'fibExtension' | 'brush' | 'measure';

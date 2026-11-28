@@ -100,10 +100,12 @@ import {
   ArrowLeftRight,
   Radar,
   Waypoints,
-  Triangle
+  Triangle,
+  Wallet
 } from 'lucide-react';
 
 export {
+  Wallet,
   TrendingUp,
   Bell,
   Sparkles,

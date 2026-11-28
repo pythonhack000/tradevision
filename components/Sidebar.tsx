@@ -1,6 +1,7 @@
 
 import React from 'react';
-import { TrendingUp, Sparkles, Settings2 } from './Icons';
+import { TrendingUp, Sparkles, Settings2, Wallet } from './Icons';
+import { sfx } from '../portfolio/sound/sfx';
 import { ChartMode } from '../types';
 
 interface SidebarProps {
@@ -9,7 +10,11 @@ interface SidebarProps {
   onSettingsClick?: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange, onSettingsClick }) => {
+const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange: changeMode, onSettingsClick }) => {
+  const onModeChange = (mode: ChartMode) => {
+    sfx.play('select');
+    changeMode(mode);
+  };
   const getButtonClass = (mode: ChartMode) => {
     const isActive = currentMode === mode;
     return `w-full p-2 sm:p-3 flex justify-center items-center transition-all duration-200 border-l-2 touch-active ${isActive 
@@ -34,6 +39,14 @@ const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange, onSettings
         title="AI Assistant"
       >
         <Sparkles className="h-5 w-5" />
+      </button>
+
+      <button
+        className={getButtonClass('portfolio')}
+        onClick={() => onModeChange('portfolio')}
+        title="Мой капитал"
+      >
+        <Wallet className="h-5 w-5" />
       </button>
 
       <div className="flex-grow"></div>

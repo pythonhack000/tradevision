@@ -25,3 +25,14 @@ npm-debug.log*
 
 # Test
 coverage/
+
+# Personal audio/fonts: never commit or publish (third-party copyrighted)
+public/sounds/*.mp3
+public/sounds/*.wav
+public/fonts/*.ttf
+public/fonts/*.otf
+public/fonts/*.woff*
+node_modules.nosync
+node_modules.icloud-old
+node_modules.icloud-old
+node_modules

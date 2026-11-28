@@ -7,6 +7,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { X, Moon, Sun, Monitor, Bell, Download, Trash2, RefreshCw } from './Icons';
 import { useThemeStore } from '../store/appStore';
 import { clearAllData, exportData } from '../utils/db';
+import { SoundSettings } from '../portfolio/components/SoundSettings';
+import { sfx } from '../portfolio/sound/sfx';
 
 interface SettingsPanelProps {
   isOpen: boolean;
@@ -150,9 +152,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
               <ToggleSetting icon={Bell} label="Price Alerts" description="Get notified when price targets are hit"
                 checked={notifications} onChange={(v) => { setNotifications(v); saveSettings('tv_notifications', v); }} />
               <ToggleSetting icon={Bell} label="Sound Effects" description="Play sound for notifications"
-                checked={soundEnabled} onChange={(v) => { setSoundEnabled(v); saveSettings('tv_sound', v); }} />
+                checked={soundEnabled} onChange={(v) => { setSoundEnabled(v); saveSettings('tv_sound', v); sfx.setMuted(!v); }} />
             </div>
           </section>
+
+          <SoundSettings />
 
           <section>
             <h3 className="text-sm font-semibold text-white mb-3">Data & Sync</h3>
