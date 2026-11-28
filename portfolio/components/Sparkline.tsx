@@ -20,9 +20,8 @@ export function Sparkline({ points }: { points: Snapshot[] }) {
         d={d}
         fill="none"
         stroke={isUp ? 'var(--accent-green)' : 'var(--accent-red)'}
-        strokeWidth={2}
+        strokeWidth={1.5}
         strokeLinecap="round"
-        strokeDasharray="7 1.4 3 1"
         vectorEffect="non-scaling-stroke"
       />
     </svg>

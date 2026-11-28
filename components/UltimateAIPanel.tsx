@@ -908,9 +908,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
             {isProcessing && messages[messages.length - 1]?.role === 'user' && (
               <div className="flex justify-start animate-fade-in">
                 <div className="flex items-center gap-2 bg-white/[0.04] border border-white/[0.06] rounded-2xl rounded-tl-md px-4 py-3" aria-label="ИИ думает">
-                  <svg className="tb-scribble" width="44" height="14" viewBox="0 0 44 14" aria-hidden="true">
-                    <path d="M2 9C7 3 11 12 16 7S24 3 29 8 37 11 42 5" fill="none" stroke="var(--tb-accent)" strokeWidth="2" strokeLinecap="round" />
-                  </svg>
+                  <span className="tb-thinking" aria-hidden="true" />
                 </div>
               </div>
             )}
