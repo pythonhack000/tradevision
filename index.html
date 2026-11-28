@@ -221,6 +221,22 @@
         }
         @keyframes tb-bar-grow-v { to { transform: scaleY(1); } }
 
+        /* Bottom tab bar: the same bar, on top of the active tab. */
+        .tb-bar-top { position: relative; }
+        .tb-bar-top::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50%;
+            width: 20px;
+            height: 2px;
+            margin-left: -10px;
+            border-radius: 0 0 2px 2px;
+            background: var(--tb-accent);
+            transform: scaleX(0);
+            animation: tb-bar-grow var(--tb-menu) var(--tb-ease) forwards;
+        }
+
         /* No outlines: boxed controls are set apart by a soft surface, not a stroke.
            Dividers between zones (border-r, border-b, ...) stay as quiet hairlines. */
         html [class~="border"]:not(.tb-keep-border) { border-color: transparent; }
@@ -257,7 +273,7 @@
         @keyframes tb-thinking { from { transform: translateX(-14px); } to { transform: translateX(44px); } }
 
         @media (prefers-reduced-motion: reduce) {
-            .tb-chalk::after, .tb-chalk-v::before { animation: none; transform: none; }
+            .tb-chalk::after, .tb-chalk-v::before, .tb-bar-top::before { animation: none; transform: none; }
             .tb-thinking::after { animation: none; }
             html button:active:not(:disabled) { transform: none; }
         }
@@ -320,12 +336,9 @@
         }
         
         /* Mobile-friendly focus states */
-        @media (max-width: 640px) {
-            input:focus, button:focus, select:focus, textarea:focus {
-                outline: 2px solid var(--accent-blue);
-                outline-offset: 2px;
-            }
-        }
+        /* Focus ring for keyboard users only; a tap never draws a box. */
+        :focus:not(:focus-visible) { outline: none; }
+        :focus-visible { outline: 2px solid var(--tb-accent); outline-offset: 2px; border-radius: 6px; }
         
         /* Prevent text selection on buttons */
         button {

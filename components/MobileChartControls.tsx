@@ -10,7 +10,7 @@ import {
   MousePointer2, Crosshair, Square, Type, Trash2,
   Undo, Redo, Palette, X, Check, Minus as HorizontalLine,
   SeparatorVertical, GitMerge, Eye, EyeOff, Lock, LockOpen,
-  Layers, ChevronUp, ChevronDown, Settings2, Target
+  Layers, ChevronUp, ChevronDown, Settings2, Target, PenTool
 } from './Icons';
 
 // Types
@@ -87,7 +87,7 @@ export const MobileChartControls: React.FC<MobileChartControlsProps> = ({
             onClick={onToggleIndicators}
             className={`p-3.5 transition-all touch-active ${
               showIndicators 
-                ? 'text-[var(--accent-primary)] bg-[var(--accent-primary)]/15' 
+                ? 'text-white tb-chalk-v' 
                 : 'text-[var(--text-secondary)] hover:text-white hover:bg-white/10'
             }`}
             aria-label="Toggle Indicators"
@@ -99,7 +99,7 @@ export const MobileChartControls: React.FC<MobileChartControlsProps> = ({
             onClick={onToggleDrawing}
             className={`p-3.5 transition-all touch-active ${
               isDrawingMode 
-                ? 'text-[var(--accent-primary)] bg-[var(--accent-primary)]/15' 
+                ? 'text-white tb-chalk-v' 
                 : 'text-[var(--text-secondary)] hover:text-white hover:bg-white/10'
             }`}
             aria-label="Drawing Tools"
@@ -165,8 +165,8 @@ export const MobileTimeframeSelector: React.FC<MobileTimeframeSelectorProps> = (
           onClick={() => onChange(tf)}
           className={`flex-shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all touch-active ${
             selected === tf 
-              ? 'bg-[var(--accent-primary)] text-white shadow-lg shadow-[var(--accent-primary)]/25' 
-              : 'bg-[var(--bg-panel)] text-[var(--text-secondary)] hover:text-white border border-[var(--border-color)]'
+              ? 'text-white tb-chalk' 
+              : 'text-[var(--text-secondary)] hover:text-white'
           }`}
         >
           {tf}
@@ -250,14 +250,15 @@ interface MobileDrawingToolbarProps {
 }
 
 const drawingTools: DrawingToolItem[] = [
-  { id: 'cursor', icon: <MousePointer2 className="w-5 h-5" />, label: 'Select', shortLabel: 'Select' },
-  { id: 'crosshair', icon: <Crosshair className="w-5 h-5" />, label: 'Crosshair', shortLabel: 'Cross' },
-  { id: 'trendline', icon: <TrendingUp className="w-5 h-5" />, label: 'Trend Line', shortLabel: 'Trend' },
-  { id: 'horizontal', icon: <HorizontalLine className="w-5 h-5" />, label: 'Horizontal', shortLabel: 'H-Line' },
-  { id: 'vertical', icon: <SeparatorVertical className="w-5 h-5" />, label: 'Vertical', shortLabel: 'V-Line' },
-  { id: 'rectangle', icon: <Square className="w-5 h-5" />, label: 'Rectangle', shortLabel: 'Rect' },
-  { id: 'fibonacci', icon: <GitMerge className="w-5 h-5" />, label: 'Fibonacci', shortLabel: 'Fib' },
-  { id: 'text', icon: <Type className="w-5 h-5" />, label: 'Text', shortLabel: 'Text' },
+  { id: 'cursor', icon: <MousePointer2 className="w-5 h-5" />, label: 'Курсор', shortLabel: 'Курсор' },
+  { id: 'crosshair', icon: <Crosshair className="w-5 h-5" />, label: 'Прицел', shortLabel: 'Прицел' },
+  { id: 'trendline', icon: <TrendingUp className="w-5 h-5" />, label: 'Трендовая линия', shortLabel: 'Тренд' },
+  { id: 'horizontal', icon: <HorizontalLine className="w-5 h-5" />, label: 'Горизонталь', shortLabel: 'Уровень' },
+  { id: 'vertical', icon: <SeparatorVertical className="w-5 h-5" />, label: 'Вертикаль', shortLabel: 'Время' },
+  { id: 'rectangle', icon: <Square className="w-5 h-5" />, label: 'Прямоугольник', shortLabel: 'Зона' },
+  { id: 'fibonacci', icon: <GitMerge className="w-5 h-5" />, label: 'Фибоначчи', shortLabel: 'Фибо' },
+  { id: 'text', icon: <Type className="w-5 h-5" />, label: 'Текст', shortLabel: 'Текст' },
+  { id: 'brush', icon: <PenTool className="w-5 h-5" />, label: 'Кисть', shortLabel: 'Кисть' },
 ];
 
 export const MobileDrawingToolbar: React.FC<MobileDrawingToolbarProps> = ({
@@ -278,10 +279,10 @@ export const MobileDrawingToolbar: React.FC<MobileDrawingToolbarProps> = ({
           <button
             key={tool.id}
             onClick={() => onSelectTool(tool.id)}
-            className={`flex flex-col items-center gap-1 px-3 py-2 rounded-xl min-w-[56px] transition-all touch-active ${
+            className={`flex flex-col items-center gap-1 px-3 py-2 rounded-xl min-w-[56px] transition-colors touch-active ${
               selectedTool === tool.id
-                ? 'bg-[var(--accent-primary)] text-white shadow-lg'
-                : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-white border border-[var(--border-color)]'
+                ? 'relative text-white tb-bar-top'
+                : 'text-[var(--text-secondary)] hover:text-white'
             }`}
           >
             {tool.icon}
@@ -330,7 +331,7 @@ export const MobileDrawingToolbar: React.FC<MobileDrawingToolbarProps> = ({
           )}
           <button
             onClick={onDone}
-            className="px-4 py-2.5 rounded-xl bg-[var(--accent-primary)] text-white font-semibold shadow-lg shadow-[var(--accent-primary)]/25 transition-all touch-active flex items-center gap-1.5"
+            className="px-4 py-2.5 rounded-xl bg-white text-black font-semibold transition-colors touch-active flex items-center gap-1.5"
           >
             <Check className="w-4 h-4" />
             <span className="text-sm">Done</span>
@@ -386,7 +387,7 @@ export const MobileDrawingToolsPanel: React.FC<MobileDrawingToolsPanelProps> = (
           onClick={() => setActiveTab('tools')}
           className={`flex-1 py-3 text-sm font-semibold transition-all ${
             activeTab === 'tools'
-              ? 'text-[var(--accent-primary)] border-b-2 border-[var(--accent-primary)]'
+              ? 'text-white border-b-2 border-[var(--tb-accent)]'
               : 'text-[var(--text-secondary)]'
           }`}
         >
@@ -396,7 +397,7 @@ export const MobileDrawingToolsPanel: React.FC<MobileDrawingToolsPanelProps> = (
           onClick={() => setActiveTab('style')}
           className={`flex-1 py-3 text-sm font-semibold transition-all ${
             activeTab === 'style'
-              ? 'text-[var(--accent-primary)] border-b-2 border-[var(--accent-primary)]'
+              ? 'text-white border-b-2 border-[var(--tb-accent)]'
               : 'text-[var(--text-secondary)]'
           }`}
         >
@@ -418,8 +419,8 @@ export const MobileDrawingToolsPanel: React.FC<MobileDrawingToolsPanelProps> = (
                   }}
                   className={`flex flex-col items-center gap-2 p-4 rounded-2xl transition-all touch-active ${
                     selectedTool === tool.id 
-                      ? 'bg-[var(--accent-primary)] text-white shadow-lg shadow-[var(--accent-primary)]/30 scale-105' 
-                      : 'bg-[var(--bg-panel)] text-[var(--text-secondary)] border border-[var(--border-color)] hover:border-[var(--accent-primary)]/50'
+                      ? 'bg-white/[0.08] text-white' 
+                      : 'bg-white/[0.04] text-[var(--text-secondary)] hover:text-white'
                   }`}
                 >
                   {tool.icon}
@@ -460,7 +461,7 @@ export const MobileDrawingToolsPanel: React.FC<MobileDrawingToolsPanelProps> = (
                     onClick={() => onColorChange?.(color)}
                     className={`w-12 h-12 rounded-2xl transition-all touch-active ${
                       selectedColor === color
-                        ? 'ring-2 ring-offset-2 ring-offset-[var(--bg-secondary)] ring-[var(--accent-primary)] scale-110'
+                        ? 'ring-2 ring-offset-2 ring-offset-[var(--bg-secondary)] ring-white'
                         : 'hover:ring-1 hover:ring-white/40'
                     }`}
                     style={{ backgroundColor: color }}
@@ -479,7 +480,7 @@ export const MobileDrawingToolsPanel: React.FC<MobileDrawingToolsPanelProps> = (
                     onClick={() => onLineWidthChange?.(width)}
                     className={`flex-1 py-4 rounded-2xl transition-all touch-active flex flex-col items-center gap-2 ${
                       lineWidth === width
-                        ? 'bg-[var(--accent-primary)] text-white'
+                        ? 'bg-white/[0.1] text-white'
                         : 'bg-[var(--bg-panel)] text-[var(--text-secondary)] border border-[var(--border-color)]'
                     }`}
                   >
@@ -497,7 +498,7 @@ export const MobileDrawingToolsPanel: React.FC<MobileDrawingToolsPanelProps> = (
             <div>
               <h3 className="text-xs font-semibold text-[var(--text-secondary)] mb-3">Line Style</h3>
               <div className="flex gap-3">
-                <button className="flex-1 py-4 rounded-2xl bg-[var(--accent-primary)] text-white transition-all touch-active">
+                <button className="flex-1 py-4 rounded-2xl bg-white text-black transition-colors touch-active">
                   <div className="w-full h-0.5 bg-current mx-4" />
                 </button>
                 <button className="flex-1 py-4 rounded-2xl bg-[var(--bg-panel)] text-[var(--text-secondary)] border border-[var(--border-color)] transition-all touch-active">
@@ -552,7 +553,7 @@ export const TabletDrawingSidebar: React.FC<TabletDrawingSidebarProps> = ({
               onClick={() => onSelectTool(tool.id)}
               className={`flex flex-col items-center gap-1.5 p-3 rounded-xl transition-all touch-active ${
                 selectedTool === tool.id
-                  ? 'bg-[var(--accent-primary)] text-white'
+                  ? 'bg-white/[0.1] text-white'
                   : 'bg-[var(--bg-panel)] text-[var(--text-secondary)] hover:text-white border border-[var(--border-color)]'
               }`}
             >
