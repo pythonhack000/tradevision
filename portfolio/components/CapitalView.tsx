@@ -19,6 +19,7 @@ import { CapitalGauge } from './CapitalGauge'
 import { portfolioDayChange } from '../domain/dayChange'
 import { usePrivacy } from '../privacy'
 import { AddAssetSheet } from './AddAssetSheet'
+import { TradingSection } from './TradingSection'
 
 const LOSS_ALERT_PCT = 0.03
 const LOSS_KEY = 'tb.portfolio.lossDay'
@@ -157,6 +158,8 @@ export function CapitalView() {
 
         {assetsCount > 0 && <CapitalGauge />}
         {assetsCount > 0 && <HoldingsList onAddWallet={() => openAdding('wallet')} />}
+
+        <TradingSection />
 
         {history.length > 1 && (
           <section className="mt-12" aria-label="История капитала">

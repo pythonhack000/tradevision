@@ -1,5 +1,5 @@
 import type { DrawingObject } from '../types'
-import { alertsSummary, capitalSummary, drawingsSummary, journalSummary } from './context'
+import { alertsSummary, capitalSummary, drawingsSummary, journalSummary, tradingSummary } from './context'
 import { MAX_RISK_PCT, MIN_REWARD_RISK } from './entryGate'
 import { formatPrice } from './format'
 
@@ -75,6 +75,7 @@ export function buildPersonalContext(): string {
   return [
     section('КАПИТАЛ', capitalSummary() ?? '(активов нет)'),
     section('ПОСЛЕДНИЕ ЗАПИСИ ЖУРНАЛА', journalSummary()),
+    section('ТОРГОВЫЕ СЧЕТА И ПОСЛЕДНИЕ СДЕЛКИ', tradingSummary() ?? '(нет)'),
   ].join('\n\n')
 }
 

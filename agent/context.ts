@@ -6,8 +6,33 @@ import { useAlerts } from './alerts'
 import { useJournal } from './journal'
 import { formatPrice } from './format'
 import { isAiDrawing } from './drawings'
+import { useTrading } from '../portfolio/trading/tradingStore'
+import { accountStats } from '../portfolio/trading/tradingStats'
 
 const MAX_ASSETS_IN_PROMPT = 25
+const MAX_TRADES_IN_PROMPT = 10
+
+const share = (n: number | null) => (n === null ? '—' : `${Math.round(n * 100)}%`)
+
+/** The trading accounts and their recent trades, so Lilith judges real results, not just plans. */
+export function tradingSummary(): string | null {
+  const { accounts, movements } = useTrading.getState()
+  if (accounts.length === 0) return null
+  const lines: string[] = []
+  for (const a of accounts) {
+    const st = accountStats(a, movements)
+    lines.push(`- ${a.name} (${a.market === 'forex' ? 'форекс' : 'крипта'}): баланс $${formatPrice(Math.round(st.balance))}, P&L торговлей $${formatPrice(Math.round(st.pnl))}, сделок ${st.trades}, винрейт ${share(st.winRate)}, макс. просадка ${share(st.maxDrawdown)}`)
+    const trades = movements
+      .filter((m) => m.accountId === a.id)
+      .flatMap((m) => (m.kind === 'trade' ? [m] : []))
+      .sort((x, y) => y.at - x.at)
+      .slice(0, MAX_TRADES_IN_PROMPT)
+    for (const t of trades) {
+      lines.push(`  ${new Date(t.at).toLocaleDateString('ru-RU')} ${t.symbol} ${t.side === 'long' ? 'лонг' : 'шорт'} ${t.pnl >= 0 ? '+' : ''}${t.pnl.toFixed(2)}$${t.note ? ` (${t.note})` : ''}`)
+    }
+  }
+  return lines.join('\n')
+}
 const MAX_NOTES_IN_PROMPT = 6
 const MAX_DRAWINGS_IN_PROMPT = 12
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { buildAgentPrompt, buildPersonalContext } from './prompt'
 import { useJournal } from './journal'
+import { useTrading } from '../portfolio/trading/tradingStore'
 
 const page = { symbol: 'BTCUSDT', timeframe: '4H', price: 95_000, drawings: [], indicatorsOn: [] }
 
@@ -21,6 +22,20 @@ describe('agent prompt split', () => {
     const personal = buildPersonalContext()
     expect(personal).toContain('Лонг от 94к, стоп 92к')
     expect(personal).toContain('КАПИТАЛ')
+  })
+})
+
+describe('trading accounts in the personal context', () => {
+  it('gives Lilith the balance, win rate and recent trades', () => {
+    useTrading.setState({ accounts: [], movements: [] })
+    const id = useTrading.getState().addAccount('Мой форекс', 'forex', 1000)
+    useTrading.getState().addTrade(id, { symbol: 'eurusd', side: 'long', pnl: 120, note: 'по плану' })
+    useTrading.getState().addTrade(id, { symbol: 'GBPUSD', side: 'short', pnl: -40 })
+    const personal = buildPersonalContext()
+    expect(personal).toMatch(/Мой форекс \(форекс\): баланс \$1\s080/)
+    expect(personal).toContain('винрейт 50%')
+    expect(personal).toContain('EURUSD лонг +120.00$ (по плану)')
+    useTrading.setState({ accounts: [], movements: [] })
   })
 })
 
