@@ -20,9 +20,9 @@ const build = () => [{ role: 'user' as const, content: 'hi' }]
 
 describe('runChain', () => {
   it('skips providers without a key and those cooling', async () => {
-    const d = deps({ keys: ['CEREBRAS_API_KEY', 'GITHUB_MODELS_TOKEN'], isCooling: (id) => id === 'cerebras' })
+    const d = deps({ keys: ['CEREBRAS_API_KEY', 'GEMINI_API_KEY'], isCooling: (id) => id === 'cerebras' })
     const res = await runChain(build, d)
-    expect(res.ok && res.provider).toBe('github')
+    expect(res.ok && res.provider).toBe('gemini')
     expect(res.attempts.slice(0, 2).map((a) => a.outcome)).toEqual(['skipped', 'skipped'])
   })
 
