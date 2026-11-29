@@ -36,7 +36,7 @@ npm install
 
 ### 3. AI (server)
 The built-in AI runs on the `tv-ai` Supabase Edge Function: a chain of free official LLM tiers
-(Groq → Cerebras → Gemini → NVIDIA NIM → OpenRouter → Mistral → Pollinations, which needs no key).
+(Groq → Cerebras → Gemini → NVIDIA NIM → OpenRouter → Mistral → OVHcloud → Kilo Gateway → Pollinations; the last three need no key).
 When a provider hits its limit, the next one answers; when none can, the built-in local analyzer does. It remembers each visitor
 (journal, facts, conclusions, trading style) and draws on a shared trading knowledge base (`knowledge/*.md`).
 

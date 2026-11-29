@@ -68,7 +68,7 @@ describe('runChain', () => {
 
   it('falls back to the keyless provider when no keys are set, and fails when it fails too', async () => {
     const answered = await runChain(build, deps({ keys: [] }))
-    expect(answered.ok && answered.provider).toBe('pollinations')
+    expect(answered.ok && answered.provider).toBe('ovh')
     const failed = await runChain(build, deps({ keys: [], fetch: vi.fn(async () => new Response('', { status: 500 })) }))
     expect(failed.ok).toBe(false)
   })
@@ -129,10 +129,21 @@ describe('keyless providers', () => {
   it('calls a keyless provider without a key and without an Authorization header', async () => {
     const fetch = vi.fn(async () => ok('free'))
     const res = await runChain(build, deps({ fetch, keys: [] }))
-    expect(res.ok && res.provider).toBe('pollinations')
+    expect(res.ok && res.provider).toBe('ovh')
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-    expect(url).toBe('https://text.pollinations.ai/openai/chat/completions')
+    expect(url).toBe('https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions')
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined()
-    expect(JSON.parse(init.body as string).private).toBe(true)
+  })
+
+  it('tries the keyless providers in order and asks Pollinations to keep the prompt private', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response('', { status: 503 }))
+      .mockResolvedValueOnce(new Response('', { status: 503 }))
+      .mockResolvedValueOnce(ok('last'))
+    const res = await runChain(build, deps({ fetch, keys: [] }))
+    expect(res.ok && res.provider).toBe('pollinations')
+    expect(res.attempts.filter((a) => a.outcome !== 'skipped').map((a) => a.provider)).toEqual(['ovh', 'kilo', 'pollinations'])
+    const body = JSON.parse((fetch.mock.calls[2] as unknown as [string, RequestInit])[1].body as string)
+    expect(body.private).toBe(true)
   })
 })
