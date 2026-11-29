@@ -1,0 +1,106 @@
+import { describe, expect, it, vi } from 'vitest'
+import { retryAfterSeconds, runChain, type ChainDeps } from './chain.ts'
+import { PROVIDERS } from './providers.ts'
+
+const ok = (text: string) =>
+  new Response(JSON.stringify({ choices: [{ message: { content: text } }] }), { status: 200 })
+
+function deps(overrides: Partial<ChainDeps> & { keys?: string[] } = {}): ChainDeps {
+  const keys = overrides.keys ?? PROVIDERS.map((p) => p.envKey)
+  return {
+    fetch: overrides.fetch ?? vi.fn(async () => ok('hello')),
+    getEnv: (name) => (keys.includes(name) ? `key-${name}` : undefined),
+    isCooling: overrides.isCooling ?? (() => false),
+    cool: overrides.cool ?? vi.fn(async () => {}),
+    timeoutMs: overrides.timeoutMs ?? 1000,
+  }
+}
+
+const build = () => [{ role: 'user' as const, content: 'hi' }]
+
+describe('runChain', () => {
+  it('skips providers without a key and those cooling', async () => {
+    const d = deps({ keys: ['CEREBRAS_API_KEY', 'GITHUB_MODELS_TOKEN'], isCooling: (id) => id === 'cerebras' })
+    const res = await runChain(build, d)
+    expect(res.ok && res.provider).toBe('github')
+    expect(res.attempts.slice(0, 2).map((a) => a.outcome)).toEqual(['skipped', 'skipped'])
+  })
+
+  it('429 cools the provider for retry-after seconds and moves on', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response('', { status: 429, headers: { 'retry-after': '30' } }))
+      .mockResolvedValueOnce(ok('second'))
+    const cool = vi.fn(async () => {})
+    const res = await runChain(build, deps({ fetch, cool }))
+    expect(cool).toHaveBeenCalledWith('groq', 30)
+    expect(res.ok && res.text).toBe('second')
+    expect(res.ok && res.provider).toBe('cerebras')
+  })
+
+  it('5xx and timeout move to the next provider without cooling', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response('', { status: 503 }))
+      .mockImplementationOnce((_url: string, init: RequestInit) => new Promise((_, reject) => {
+        init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      }))
+      .mockResolvedValueOnce(ok('third'))
+    const cool = vi.fn(async () => {})
+    const res = await runChain(build, deps({ fetch, cool, timeoutMs: 20 }))
+    expect(cool).not.toHaveBeenCalled()
+    expect(res.attempts.map((a) => a.outcome).slice(0, 3)).toEqual(['error', 'timeout', 'ok'])
+  })
+
+  it('200 with empty choices counts as empty and moves on', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ choices: [] }), { status: 200 }))
+      .mockResolvedValueOnce(ok('real'))
+    const res = await runChain(build, deps({ fetch }))
+    expect(res.attempts[0].outcome).toBe('empty')
+    expect(res.ok && res.text).toBe('real')
+  })
+
+  it('returns ok:false when every provider fails', async () => {
+    const fetch = vi.fn(async () => new Response('', { status: 500 }))
+    const res = await runChain(build, deps({ fetch }))
+    expect(res.ok).toBe(false)
+    expect(res.attempts).toHaveLength(PROVIDERS.length)
+  })
+
+  it('returns ok:false with no keys at all', async () => {
+    const res = await runChain(build, deps({ keys: [] }))
+    expect(res.ok).toBe(false)
+  })
+
+  it("sends Authorization Bearer and the provider's model to {baseUrl}/chat/completions", async () => {
+    const fetch = vi.fn(async () => ok('x'))
+    await runChain(build, deps({ fetch }))
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('https://api.groq.com/openai/v1/chat/completions')
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer key-GROQ_API_KEY')
+    expect(JSON.parse(init.body as string).model).toBe('openai/gpt-oss-120b')
+  })
+
+  it('uses the model override secret when set', async () => {
+    const fetch = vi.fn(async () => ok('x'))
+    const d = deps({ fetch })
+    const res = await runChain(build, { ...d, getEnv: (n) => (n === 'GROQ_MODEL' ? 'llama-x' : d.getEnv(n)) })
+    expect(res.ok && res.model).toBe('llama-x')
+  })
+
+  it('passes each provider to the message builder', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response('', { status: 500 }))
+      .mockResolvedValueOnce(ok('x'))
+    const seen: string[] = []
+    await runChain((p) => { seen.push(p.id); return build() }, deps({ fetch }))
+    expect(seen).toEqual(['groq', 'cerebras'])
+  })
+})
+
+describe('retryAfterSeconds', () => {
+  it('parses integers and falls back to 60', () => {
+    expect(retryAfterSeconds('5')).toBe(5)
+    expect(retryAfterSeconds('abc')).toBe(60)
+    expect(retryAfterSeconds(null)).toBe(60)
+  })
+})
