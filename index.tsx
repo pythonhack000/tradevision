@@ -1,3 +1,4 @@
+import { registerSW } from 'virtual:pwa-register';
 import React, { Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
@@ -13,18 +14,8 @@ applyAccent(readAccent());
 // Validate and log environment configuration
 logEnvValidation();
 
-// Register service worker for PWA support
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js')
-      .then((registration) => {
-        console.info('SW registered:', registration.scope);
-      })
-      .catch((error) => {
-        console.warn('SW registration failed:', error);
-      });
-  });
-}
+// PWA: a new deploy activates its service worker and reloads the page onto the fresh build.
+if (import.meta.env.PROD) registerSW({ immediate: true });
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
