@@ -39,7 +39,7 @@ async function callProvider(spec: ProviderSpec, key: string, model: string, mess
   try {
     const res = await deps.fetch(`${spec.baseUrl}/chat/completions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: `Bearer ${key}` } : {}) },
       body: JSON.stringify({ model, messages, temperature: TEMPERATURE, max_tokens: MAX_TOKENS, ...spec.extraBody }),
       signal: controller.signal,
     })
@@ -73,8 +73,8 @@ async function callProvider(spec: ProviderSpec, key: string, model: string, mess
 export async function runChain(build: BuildMessages, deps: ChainDeps): Promise<ChainResult> {
   const attempts: Attempt[] = []
   for (const spec of PROVIDERS) {
-    const key = deps.getEnv(spec.envKey)
-    if (!key || deps.isCooling(spec.id)) {
+    const key = deps.getEnv(spec.envKey) ?? (spec.isKeyless ? '' : undefined)
+    if (key === undefined || deps.isCooling(spec.id)) {
       attempts.push({ provider: spec.id, outcome: 'skipped' })
       continue
     }

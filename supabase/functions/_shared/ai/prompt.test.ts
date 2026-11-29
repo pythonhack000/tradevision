@@ -80,3 +80,9 @@ describe('includePersonalFor', () => {
     expect(includePersonalFor(trusted, 'trusted_only')).toBe(true)
   })
 })
+
+describe('public providers', () => {
+  it('never get personal memory, even in option a', () => {
+    expect(includePersonalFor({ trainsOnData: true, isPublic: true }, undefined)).toBe(false)
+  })
+})

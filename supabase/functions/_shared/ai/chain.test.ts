@@ -66,9 +66,11 @@ describe('runChain', () => {
     expect(res.attempts).toHaveLength(PROVIDERS.length)
   })
 
-  it('returns ok:false with no keys at all', async () => {
-    const res = await runChain(build, deps({ keys: [] }))
-    expect(res.ok).toBe(false)
+  it('falls back to the keyless provider when no keys are set, and fails when it fails too', async () => {
+    const answered = await runChain(build, deps({ keys: [] }))
+    expect(answered.ok && answered.provider).toBe('pollinations')
+    const failed = await runChain(build, deps({ keys: [], fetch: vi.fn(async () => new Response('', { status: 500 })) }))
+    expect(failed.ok).toBe(false)
   })
 
   it("sends Authorization Bearer and the provider's model to {baseUrl}/chat/completions", async () => {
@@ -120,5 +122,17 @@ describe('provider extras', () => {
     await runChain(build, deps({ fetch, keys: ['OPENROUTER_API_KEY'] }))
     const body = JSON.parse((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)
     expect(body.reasoning_effort).toBeUndefined()
+  })
+})
+
+describe('keyless providers', () => {
+  it('calls a keyless provider without a key and without an Authorization header', async () => {
+    const fetch = vi.fn(async () => ok('free'))
+    const res = await runChain(build, deps({ fetch, keys: [] }))
+    expect(res.ok && res.provider).toBe('pollinations')
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('https://text.pollinations.ai/openai/chat/completions')
+    expect((init.headers as Record<string, string>).Authorization).toBeUndefined()
+    expect(JSON.parse(init.body as string).private).toBe(true)
   })
 })

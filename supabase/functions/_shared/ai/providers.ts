@@ -5,7 +5,7 @@
 // trainsOnData: true when the free tier's terms allow using prompts for training, or when we could
 // not confirm they don't. Those providers never receive personal records (privacy option "b").
 
-export type ProviderId = 'groq' | 'cerebras' | 'gemini' | 'openrouter' | 'mistral' | 'nvidia'
+export type ProviderId = 'groq' | 'cerebras' | 'gemini' | 'openrouter' | 'mistral' | 'nvidia' | 'pollinations'
 
 export type ProviderSpec = {
   id: ProviderId
@@ -16,6 +16,10 @@ export type ProviderSpec = {
   trainsOnData: boolean
   /** Provider-specific request fields, e.g. a lower thinking budget so the answer is not empty. */
   extraBody?: Record<string, unknown>
+  /** Works without an API key: always available as the last cloud resort. */
+  isKeyless?: boolean
+  /** Prompts may be shown publicly: never send personal memory, whatever the sharing mode. */
+  isPublic?: boolean
 }
 
 /** Chain order: providers that don't train on prompts come first. */
@@ -26,4 +30,6 @@ export const PROVIDERS: readonly ProviderSpec[] = [
   { id: 'nvidia', baseUrl: 'https://integrate.api.nvidia.com/v1', model: 'moonshotai/kimi-k2.6', envKey: 'NVIDIA_API_KEY', modelEnv: 'NVIDIA_MODEL', trainsOnData: true },
   { id: 'openrouter', baseUrl: 'https://openrouter.ai/api/v1', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', envKey: 'OPENROUTER_API_KEY', modelEnv: 'OPENROUTER_MODEL', trainsOnData: true },
   { id: 'mistral', baseUrl: 'https://api.mistral.ai/v1', model: 'mistral-small-latest', envKey: 'MISTRAL_API_KEY', modelEnv: 'MISTRAL_MODEL', trainsOnData: true },
+  // Official keyless API (checked 2026-11-29). Its feed has shown prompts publicly, hence isPublic + private flag.
+  { id: 'pollinations', baseUrl: 'https://text.pollinations.ai/openai', model: 'openai', envKey: 'POLLINATIONS_API_KEY', modelEnv: 'POLLINATIONS_MODEL', trainsOnData: true, isKeyless: true, isPublic: true, extraBody: { private: true } },
 ]

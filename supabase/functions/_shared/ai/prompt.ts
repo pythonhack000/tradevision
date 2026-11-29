@@ -50,7 +50,8 @@ function personalBlock(input: PromptInput): string | null {
  * Option "a" (default): personal memory goes to every provider. Set the AI_PERSONAL_SHARING secret to
  * "trusted_only" (option "b") to keep it from providers whose free tier may train on prompts.
  */
-export function includePersonalFor(provider: { trainsOnData: boolean }, mode: string | undefined): boolean {
+export function includePersonalFor(provider: { trainsOnData: boolean; isPublic?: boolean }, mode: string | undefined): boolean {
+  if (provider.isPublic) return false
   return mode !== 'trusted_only' || !provider.trainsOnData
 }
 

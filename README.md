@@ -36,14 +36,15 @@ npm install
 
 ### 3. AI (server)
 The built-in AI runs on the `tv-ai` Supabase Edge Function: a chain of free official LLM tiers
-(Groq → Cerebras → Gemini → NVIDIA NIM → OpenRouter → Mistral). When a provider hits its
-limit, the next one answers; when none can, the built-in local analyzer does. It remembers each visitor
+(Groq → Cerebras → Gemini → NVIDIA NIM → OpenRouter → Mistral → Pollinations, which needs no key).
+When a provider hits its limit, the next one answers; when none can, the built-in local analyzer does. It remembers each visitor
 (journal, facts, conclusions, trading style) and draws on a shared trading knowledge base (`knowledge/*.md`).
 
 Set any of these in Supabase → Edge Functions → Secrets (a missing key just skips that provider):
 `GROQ_API_KEY`, `CEREBRAS_API_KEY`, `GEMINI_API_KEY`, `NVIDIA_API_KEY`,
 `OPENROUTER_API_KEY`, `MISTRAL_API_KEY`. Override a model with `<PROVIDER>_MODEL`, e.g. `GROQ_MODEL`.
-Providers whose free tier may train on prompts never receive personal memory.
+Personal memory goes to every provider by default; set `AI_PERSONAL_SHARING=trusted_only` to keep it from
+providers whose free tier may train on prompts. Pollinations never receives it (its feed can be public).
 
 Knowledge base: edit `knowledge/*.md`, run `npm run knowledge`, then POST
 `supabase/functions/_shared/ai/knowledge.json` to `tv-seed` with the `x-admin-secret` header
