@@ -101,10 +101,12 @@ import {
   Radar,
   Waypoints,
   Triangle,
-  Wallet
+  Wallet,
+  Newspaper
 } from 'lucide-react';
 
 export {
+  Newspaper,
   Wallet,
   TrendingUp,
   Bell,

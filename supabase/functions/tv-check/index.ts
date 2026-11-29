@@ -2,8 +2,10 @@
 // closes positions at the stop or the take, and messages Telegram.
 import { config, json, safeEqual, sql } from '../_shared/db.ts'
 import { ensureWebhook, escapeHtml, isBotConfigured, sendMessage } from '../_shared/telegram.ts'
-import { lilithComment, lilithPositionComment } from '../_shared/ai/alertLilith.ts'
+import { lilithComment, lilithNewsWarning, lilithPositionComment } from '../_shared/ai/alertLilith.ts'
 import { fetchPrices } from '../_shared/market/prices.ts'
+import { getCalendar } from '../_shared/news/sources.ts'
+import { affectedBy, eventKey, eventsToWarn, warningHeadline, warningLine, type WarnPosition } from '../_shared/news/warnings.ts'
 import { closedDetails, closedHeadline, positionHit, positionPnl, type ClosedFacts } from '../_shared/positions/positions.ts'
 
 /** Each comment costs an embedding and a model call; the rest of a burst goes out plain. */
@@ -107,6 +109,50 @@ async function checkPositions(ctx: Context): Promise<number> {
   return closed
 }
 
+type WarnRow = WarnPosition & { keyHash: string; chatId: number }
+
+/** A heads-up 15 minutes before high-impact news that moves an open trade, once per event per user. */
+async function checkNewsWarnings(ctx: Context): Promise<number> {
+  if (!ctx.canMessage) return 0
+  const rows = await sql`
+    select p.key_hash, p.symbol, p.side, p.entry, p.stop, d.chat_id
+    from tv.positions p join tv.devices d using (key_hash) where p.status = 'open' and d.chat_id is not null`
+  if (rows.length === 0) return 0
+  const now = Date.now()
+  const events = eventsToWarn(await getCalendar(), now)
+  if (events.length === 0) return 0
+
+  const byDevice = new Map<string, WarnRow[]>()
+  for (const r of rows) {
+    const row: WarnRow = {
+      keyHash: r.key_hash, chatId: Number(r.chat_id), symbol: r.symbol, side: r.side,
+      entry: Number(r.entry), stop: Number(r.stop), price: ctx.prices.get(r.symbol) ?? null,
+    }
+    byDevice.set(row.keyHash, [...(byDevice.get(row.keyHash) ?? []), row])
+  }
+  let sent = 0
+  for (const [keyHash, positions] of byDevice) {
+    for (const event of events) {
+      const hit = affectedBy(event, positions)
+      if (hit.length === 0) continue
+      const marked = await sql`insert into tv.news_warnings (key_hash, event_key) values (${keyHash}, ${eventKey(event)})
+                               on conflict do nothing returning event_key`
+      if (marked.length === 0) continue
+      const headline = warningHeadline(event, now)
+      const lines = hit.map(warningLine)
+      const forecast = [event.forecast ? `прогноз ${event.forecast}` : '', event.previous ? `прошлое ${event.previous}` : ''].filter(Boolean).join(', ')
+      const facts = [headline + (forecast ? ` (${forecast})` : ''), 'Его открытые сделки:', ...lines].join('\n')
+      const comment = ctx.budget.comments-- > 0 ? await lilithNewsWarning(keyHash, facts) : null
+      const text = [`<b>${escapeHtml(headline)}</b>`, ...(forecast ? [escapeHtml(forecast)] : []), '', ...lines.map((l) => `• ${escapeHtml(l)}`),
+        ...(comment ? ['', `<i>Лилит:</i> ${escapeHtml(comment)}`] : [])].join('\n')
+      await sendMessage(hit[0].chatId, text, chartButton(ctx.siteUrl, hit[0].symbol))
+        .then(() => { sent++ })
+        .catch((error) => console.error('Telegram send failed', error))
+    }
+  }
+  return sent
+}
+
 Deno.serve(async (req) => {
   const secret = await config('cron_secret')
   if (!secret || !safeEqual(req.headers.get('x-cron-secret') ?? '', secret)) return json({ error: 'forbidden' }, 403)
@@ -128,12 +174,13 @@ Deno.serve(async (req) => {
 
     const fired = canMessage ? await checkAlerts(ctx) : 0
     const closed = await checkPositions(ctx)
+    const warned = await checkNewsWarnings(ctx).catch((error) => { console.error('news warnings failed', error); return 0 })
 
     for (const [symbol, price] of prices) {
       await sql`insert into tv.prices (symbol, price) values (${symbol}, ${price})
                 on conflict (symbol) do update set price = excluded.price, updated_at = now()`
     }
-    return json({ symbols: symbols.length, fired, closed })
+    return json({ symbols: symbols.length, fired, closed, warned })
   } catch (error) {
     console.error('tv-check failed', error)
     return json({ error: 'server_error' }, 500)

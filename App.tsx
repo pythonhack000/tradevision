@@ -25,7 +25,8 @@ import { exportChartWithMetadata } from './utils/chartExport';
 import FloatingDrawingToolbar, { DEFAULT_FAVORITES, FavoriteDrawingTool } from './components/FloatingDrawingToolbar';
 import { useHaptics } from './hooks/useHaptics';
 import { CapitalView } from './portfolio/components/CapitalView';
-import { Wallet } from './components/Icons';
+import { Wallet, Newspaper } from './components/Icons';
+import { NewsView } from './components/news/NewsView';
 import { sfx, type SfxEvent } from './portfolio/sound/sfx';
 import { radio } from './portfolio/sound/radio';
 import type { AgentHost } from './agent/executor';
@@ -596,6 +597,11 @@ const App: React.FC = () => {
                             <CapitalView />
                         </div>
                     )}
+                    {mode === 'news' && (
+                        <div className="absolute inset-0 z-[45]">
+                            <NewsView currentSymbol={symbol} onAskLilith={(prompt) => { setMode('ai'); setQueuedPrompt(prompt); }} />
+                        </div>
+                    )}
                     <div ref={chartContainerRef} className="flex-1 relative min-w-0 min-h-0 bg-[var(--bg-primary)]">
                          {/* Data Source Indicator */}
                          {dataSource === 'mock' && !isLoading && (
@@ -733,6 +739,17 @@ const App: React.FC = () => {
                     >
                         <Wallet className="w-6 h-6" />
                         <span className="text-[10px] font-medium">Капитал</span>
+                    </button>
+                    <button
+                        onClick={() => setMode(mode === 'news' ? 'standard' : 'news')}
+                        className={`relative flex-1 h-full flex flex-col items-center justify-center gap-1 transition-colors touch-active ${
+                            mode === 'news'
+                                ? 'text-white tb-bar-top'
+                                : 'text-[var(--text-secondary)]'
+                        }`}
+                    >
+                        <Newspaper className="w-6 h-6" />
+                        <span className="text-[10px] font-medium">Новости</span>
                     </button>
                 </div>
             </nav>

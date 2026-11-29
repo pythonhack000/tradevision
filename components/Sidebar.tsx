@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { TrendingUp, Sparkles, Settings2, Wallet } from './Icons';
+import { TrendingUp, Sparkles, Settings2, Wallet, Newspaper } from './Icons';
 import { ChartMode } from '../types';
 
 interface SidebarProps {
@@ -44,6 +44,14 @@ const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange: changeMode
         title="Мой капитал"
       >
         <Wallet className="h-5 w-5" />
+      </button>
+
+      <button
+        className={getButtonClass('news')}
+        onClick={() => onModeChange('news')}
+        title="Новости"
+      >
+        <Newspaper className="h-5 w-5" />
       </button>
 
       <div className="flex-grow"></div>

@@ -4,18 +4,19 @@
 /** Dushanbe has no daylight saving: UTC+5 all year. */
 export const DUSHANBE_OFFSET_MS = 5 * 3600 * 1000
 
-export type CalendarEvent = { at: number; currency: string; title: string; impact: 'High' | 'Medium' | 'Low' }
+export type CalendarEvent = { at: number; currency: string; title: string; impact: 'High' | 'Medium' | 'Low'; forecast?: string; previous?: string }
 
 /** ForexFactory's weekly JSON; malformed rows are dropped. */
 export function parseCalendar(raw: unknown): CalendarEvent[] {
   if (!Array.isArray(raw)) return []
   return raw.flatMap((e) => {
     if (!e || typeof e !== 'object') return []
-    const { title, country, date, impact } = e as Record<string, unknown>
+    const { title, country, date, impact, forecast, previous } = e as Record<string, unknown>
     const at = typeof date === 'string' ? Date.parse(date) : Number.NaN
     if (typeof title !== 'string' || typeof country !== 'string' || !Number.isFinite(at)) return []
     if (impact !== 'High' && impact !== 'Medium' && impact !== 'Low') return []
-    return [{ at, currency: country, title, impact }]
+    const extra = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
+    return [{ at, currency: country, title, impact, forecast: extra(forecast), previous: extra(previous) }]
   })
 }
 
