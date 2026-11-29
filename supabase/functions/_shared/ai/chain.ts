@@ -1,4 +1,4 @@
-// Tries each free provider in order until one answers. Pure: all I/O comes in through ChainDeps.
+// Races the free providers in chain order; the first real answer wins. Pure: all I/O comes in through ChainDeps.
 import { PROVIDERS, type ProviderId, type ProviderSpec } from './providers.ts'
 
 export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
@@ -12,6 +12,8 @@ export type ChainDeps = {
   isCooling: (id: ProviderId) => boolean
   cool: (id: ProviderId, seconds: number) => Promise<void>
   timeoutMs: number
+  /** How long one provider gets before the next one starts in parallel. */
+  hedgeMs?: number
 }
 
 /** Lets the privacy filter build different messages per provider. */
@@ -22,20 +24,27 @@ export type ChainResult =
   | { ok: false; attempts: Attempt[] }
 
 const DEFAULT_COOLDOWN_S = 60
+/** Some providers answer 429 with a month-long Retry-After for a quota; recheck hourly instead. */
+const MAX_COOLDOWN_S = 3600
+/** A healthy free provider answers within a few seconds; a stuck one should not hold the reply. */
+const DEFAULT_HEDGE_MS = 2000
 const TEMPERATURE = 0.4
 /** Thinking models spend part of this before answering. */
 const MAX_TOKENS = 4000
 
 export function retryAfterSeconds(header: string | null): number {
   const seconds = header ? Number.parseInt(header, 10) : Number.NaN
-  return Number.isFinite(seconds) && seconds > 0 ? seconds : DEFAULT_COOLDOWN_S
+  return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, MAX_COOLDOWN_S) : DEFAULT_COOLDOWN_S
 }
 
 type CallResult = { outcome: Exclude<AttemptOutcome, 'skipped'>; text?: string }
 
-async function callProvider(spec: ProviderSpec, key: string, model: string, messages: ChatMessage[], deps: ChainDeps): Promise<CallResult> {
+async function callProvider(spec: ProviderSpec, key: string, model: string, messages: ChatMessage[], deps: ChainDeps, cancel: AbortSignal): Promise<CallResult> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), deps.timeoutMs)
+  let isTimedOut = false
+  const timer = setTimeout(() => { isTimedOut = true; controller.abort() }, deps.timeoutMs)
+  const onCancel = () => controller.abort()
+  cancel.addEventListener('abort', onCancel)
   try {
     const res = await deps.fetch(`${spec.baseUrl}/chat/completions`, {
       method: 'POST',
@@ -59,31 +68,71 @@ async function callProvider(spec: ProviderSpec, key: string, model: string, mess
     console.warn(`ai provider ${spec.id} returned an empty answer`)
     return { outcome: 'empty' }
   } catch (error) {
-    if (controller.signal.aborted) {
+    if (isTimedOut) {
       console.warn(`ai provider ${spec.id} timed out after ${deps.timeoutMs}ms`)
       return { outcome: 'timeout' }
     }
+    if (cancel.aborted) return { outcome: 'error' }
     console.warn(`ai provider ${spec.id} failed`, error)
     return { outcome: 'error' }
   } finally {
     clearTimeout(timer)
+    cancel.removeEventListener('abort', onCancel)
   }
 }
 
+type Ready = { spec: ProviderSpec; key: string; model: string }
+
+/**
+ * Providers start in chain order, each one `hedgeMs` after the previous or right after it fails,
+ * and the first real answer wins. The losers are aborted.
+ */
 export async function runChain(build: BuildMessages, deps: ChainDeps): Promise<ChainResult> {
-  const attempts: Attempt[] = []
+  const outcomes = new Map<ProviderId, AttemptOutcome>()
+  const ready: Ready[] = []
   for (const spec of PROVIDERS) {
     const key = deps.getEnv(spec.envKey) ?? (spec.isKeyless ? '' : undefined)
-    if (key === undefined || deps.isCooling(spec.id)) {
-      attempts.push({ provider: spec.id, outcome: 'skipped' })
-      continue
-    }
-    const model = deps.getEnv(spec.modelEnv) || spec.model
-    const result = await callProvider(spec, key, model, build(spec), deps)
-    attempts.push({ provider: spec.id, outcome: result.outcome })
-    if (result.outcome === 'ok' && result.text) {
-      return { ok: true, text: result.text, provider: spec.id, model, attempts }
-    }
+    if (key === undefined || deps.isCooling(spec.id)) outcomes.set(spec.id, 'skipped')
+    else ready.push({ spec, key, model: deps.getEnv(spec.modelEnv) || spec.model })
   }
-  return { ok: false, attempts }
+  const attempts = (): Attempt[] =>
+    PROVIDERS.filter((p) => outcomes.has(p.id)).map((p) => ({ provider: p.id, outcome: outcomes.get(p.id)! }))
+
+  const cancel = new AbortController()
+  const hedgeMs = deps.hedgeMs ?? DEFAULT_HEDGE_MS
+  return await new Promise<ChainResult>((resolve) => {
+    let next = 0
+    let running = 0
+    let isDone = false
+    let hedgeTimer: ReturnType<typeof setTimeout> | undefined
+
+    const finish = (result: ChainResult) => {
+      if (isDone) return
+      isDone = true
+      clearTimeout(hedgeTimer)
+      cancel.abort()
+      resolve(result)
+    }
+
+    const launch = () => {
+      if (isDone) return
+      if (next >= ready.length) {
+        if (running === 0) finish({ ok: false, attempts: attempts() })
+        return
+      }
+      const { spec, key, model } = ready[next++]
+      running++
+      clearTimeout(hedgeTimer)
+      hedgeTimer = setTimeout(launch, hedgeMs)
+      void callProvider(spec, key, model, build(spec), deps, cancel.signal).then((result) => {
+        running--
+        if (isDone) return
+        outcomes.set(spec.id, result.outcome)
+        if (result.outcome === 'ok' && result.text) finish({ ok: true, text: result.text, provider: spec.id, model, attempts: attempts() })
+        else launch()
+      })
+    }
+
+    launch()
+  })
 }

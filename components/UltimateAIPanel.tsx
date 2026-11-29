@@ -20,7 +20,6 @@ import { parseLesson, useLesson } from '../agent/lesson';
 import { clearBoardForLesson } from '../agent/components/LessonOverlay';
 import { buildAgentPrompt, buildPersonalContext } from '../agent/prompt';
 import { MemoryPanel } from './ai/MemoryPanel';
-import { examPrompt } from '../agent/exam';
 import { ReceiptList } from '../agent/components/ReceiptList';
 import { JournalView } from '../agent/components/JournalView';
 import { AlertsView } from '../agent/components/AlertsView';
@@ -60,7 +59,9 @@ const COMMAND_DELAY_MS = 300;
 const HISTORY_MESSAGES = 8;
 /** Receipt key of the automatic board wipe before a reply's first drawing. */
 const AUTO_CLEAR_KEY = 'auto-clear';
-const LESSON_PROMPT = 'Урок: объясни этот график как новичку, по шагам прямо на графике.';
+/** The whole reply types out in about this long, however long it is. */
+const TYPING_TOTAL_MS = 1200;
+const TYPING_TICK_MS = 16;
 const COMPOSER_MAX_PX = 120;
 
 
@@ -79,15 +80,6 @@ const IconClose = () => (
 );
 const IconBack = () => (
   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
-);
-const IconChart = () => (
-  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M3 4v16" /></svg>
-);
-const IconTarget = () => (
-  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" strokeWidth={1.5} /><circle cx="12" cy="12" r="6" strokeWidth={1.5} /><circle cx="12" cy="12" r="2" strokeWidth={1.5} /></svg>
-);
-const IconLayers = () => (
-  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" /></svg>
 );
 const IconTrash = () => (
   <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
@@ -121,7 +113,7 @@ const AITraderIcon: React.FC<{ size?: number; className?: string }> = ({ size = 
 // TYPING ANIMATION
 // ============================================================================
 
-const AnimatedTyping: React.FC<{ text: string; speed?: number; onComplete?: () => void; onCommand?: (cmd: ParsedCommand) => void }> = ({ text, speed = 10, onComplete, onCommand }) => {
+const AnimatedTyping: React.FC<{ text: string; onComplete?: () => void; onCommand?: (cmd: ParsedCommand) => void }> = ({ text, onComplete, onCommand }) => {
   const [displayed, setDisplayed] = useState('');
   const indexRef = useRef(0);
   const seen = useRef(new Set<string>());
@@ -129,8 +121,9 @@ const AnimatedTyping: React.FC<{ text: string; speed?: number; onComplete?: () =
   useEffect(() => { setDisplayed(''); indexRef.current = 0; seen.current = new Set(); }, [text]);
   useEffect(() => {
     if (indexRef.current >= text.length) { onComplete?.(); return; }
+    const charsPerTick = Math.max(1, Math.ceil(text.length / (TYPING_TOTAL_MS / TYPING_TICK_MS)));
     const timer = setInterval(() => {
-      indexRef.current++;
+      indexRef.current = Math.min(text.length, indexRef.current + charsPerTick);
       const current = text.slice(0, indexRef.current);
       setDisplayed(current);
       if (onCommand) {
@@ -141,9 +134,9 @@ const AnimatedTyping: React.FC<{ text: string; speed?: number; onComplete?: () =
         }
       }
       if (indexRef.current >= text.length) { clearInterval(timer); onComplete?.(); }
-    }, speed);
+    }, TYPING_TICK_MS);
     return () => clearInterval(timer);
-  }, [text, speed, onComplete, onCommand]);
+  }, [text, onComplete, onCommand]);
 
   return (
     <div>
@@ -717,16 +710,10 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
   }, [activeChatId]);
 
   const activeModel = getActiveModel();
+  const usesOwnKey = activeProviderId !== 'local' && Boolean(useAIStore.getState().providers.find(p => p.provider === activeProviderId)?.apiKey);
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
 
-  const starters = useMemo(() => [
-    { icon: <IconChart />, label: 'Урок: объясни этот график как новичку', prompt: LESSON_PROMPT },
-    { icon: <IconChart />, label: 'Полный разбор с уровнями', prompt: 'Разбери график: тренд, ключевые уровни и зоны. Нарисуй главное.' },
-    { icon: <IconTarget />, label: 'Сетап со стопом и алертом', prompt: 'Есть тут нормальный сетап? Если да, нарисуй позицию со стопом и тейком и поставь алерт на вход. Если нет, скажи честно.' },
-    { icon: <IconLayers />, label: 'Проверить мой капитал', prompt: 'Посмотри мой капитал: где перекос, что рискованно, что бы ты поменял?' },
-    { icon: <IconChart />, label: 'Записать план в журнал', prompt: 'Составь короткий план по текущему графику (уровни, где вход, где стоп, что его отменяет) и запиши его в журнал.' },
-  ], []);
 
   // Music steps back while the agent talks, like a radio host over a track.
   const isSpeaking = isProcessing || typingId !== null;
@@ -883,9 +870,9 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
     >
       <header className="flex-shrink-0 flex items-center justify-between gap-3 px-4 pt-3">
         <div className="min-w-0">
-          <div className="text-[14px] font-semibold text-white">ИИ-трейдер</div>
+          <div className="text-[14px] font-semibold text-white">Лилит</div>
           <button type="button" onClick={() => setView('settings')} className="block max-w-full truncate text-[12px] text-white/40 hover:text-white/75">
-            {activeModel?.name ?? 'Встроенный анализатор'}{activeProviderId === 'local' ? ', подключить модель умнее' : ''}
+            {usesOwnKey ? activeModel?.name : 'учит, проверяет входы, разбирает сделки'}
           </button>
         </div>
         <div className="flex items-center gap-1">
@@ -928,16 +915,8 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
             {messages.length === 0 && (
               <div className="pt-2">
                 <p className="text-[14px] text-white/85 leading-relaxed">
-                  Спроси что угодно про {currentSymbol} или скажи, что сделать. Я рисую на графике, ставлю алерты, веду журнал и вижу твой капитал. Любое моё действие можно отменить.
+                  Пиши как есть, режимы выбирать не надо. «Научи», «устрой экзамен», «хочу войти в лонг», «разбери мою сделку», «поставь алерт»: сама пойму и сама нарисую на графике. Любое моё действие можно отменить.
                 </p>
-                <div className="mt-4 divide-y divide-white/[0.06] border-y border-white/[0.06]">
-                  {starters.map((st) => (
-                    <button key={st.label} type="button" data-sfx="none" onClick={() => handleSend(st.prompt)}
-                      className="w-full py-3 text-left text-[13px] text-white/70 hover:text-white">
-                      {st.label}
-                    </button>
-                  ))}
-                </div>
               </div>
             )}
 
@@ -959,7 +938,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
                   {animatedMessageIds.current.has(msg.id) ? (
                     <RichText text={stripCommands(msg.content)} />
                   ) : (
-                    <AnimatedTyping text={msg.content} speed={8}
+                    <AnimatedTyping text={msg.content}
                       onCommand={autoDrawOnChart && msg.receipts ? (parsed) => void runAgentCommand(msg.id, parsed) : undefined}
                       onComplete={() => { animatedMessageIds.current.add(msg.id); setTypingId((id) => (id === msg.id ? null : id)); }} />
                   )}
@@ -1002,13 +981,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
                 <IconSend />
               </button>
             </div>
-            <div className="mt-2 flex items-center justify-between px-1 text-[12px] text-white/35">
-              <div className="flex gap-4">
-                <button type="button" data-sfx="none" disabled={isProcessing} onClick={() => handleSend(LESSON_PROMPT)} className="text-[var(--tb-accent)] hover:brightness-125 disabled:opacity-40">Урок</button>
-                <button type="button" data-sfx="none" disabled={isProcessing} onClick={() => handleSend(examPrompt(currentSymbol, currentTimeframe, currentPrice))} className="hover:text-white/80 disabled:opacity-40">Экзамен</button>
-                <button type="button" data-sfx="none" disabled={isProcessing} onClick={() => handleSend('Быстрый разбор: тренд и два-три ключевых уровня на графике.')} className="hover:text-white/80 disabled:opacity-40">Разобрать</button>
-                <button type="button" data-sfx="none" disabled={isProcessing} onClick={() => handleSend('Разбери структуру Smart Money: ордер-блоки, FVG, ликвидность. Нарисуй ключевые зоны.')} className="hover:text-white/80 disabled:opacity-40">Зоны</button>
-              </div>
+            <div className="mt-2 flex items-center justify-end px-1 text-[12px] text-white/35">
               {messages.length > 0 && <button type="button" onClick={clearChat} className="hover:text-white/80">Новый разговор</button>}
             </div>
           </form>

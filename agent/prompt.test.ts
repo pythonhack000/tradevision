@@ -23,3 +23,16 @@ describe('agent prompt split', () => {
     expect(personal).toContain('КАПИТАЛ')
   })
 })
+
+describe('one chat, no modes', () => {
+  it('tells the model to work out lessons, exams, entry checks and trade reviews from plain text', () => {
+    const prompt = buildAgentPrompt(page)
+    expect(prompt).toContain('Режимов нет')
+    expect(prompt).toContain('ЭКЗАМЕН')
+    expect(prompt).toContain('ПРОВЕРКА ВХОДА')
+    expect(prompt).toContain('РАЗБОР СДЕЛКИ')
+    expect(prompt).toContain('больше 2%')
+    expect(prompt).toContain('1.5')
+    expect(prompt).toContain('«Пускаю»')
+  })
+})

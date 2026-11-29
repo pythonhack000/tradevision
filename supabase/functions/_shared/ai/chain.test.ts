@@ -22,7 +22,7 @@ describe('runChain', () => {
   it('skips providers without a key and those cooling', async () => {
     const d = deps({ keys: ['CEREBRAS_API_KEY', 'GEMINI_API_KEY'], isCooling: (id) => id === 'cerebras' })
     const res = await runChain(build, d)
-    expect(res.ok && res.provider).toBe('gemini')
+    expect(res.ok && res.provider).toBe('gemini_lite')
     expect(res.attempts.slice(0, 2).map((a) => a.outcome)).toEqual(['skipped', 'skipped'])
   })
 
@@ -68,7 +68,7 @@ describe('runChain', () => {
 
   it('falls back to the keyless provider when no keys are set, and fails when it fails too', async () => {
     const answered = await runChain(build, deps({ keys: [] }))
-    expect(answered.ok && answered.provider).toBe('ovh')
+    expect(answered.ok && answered.provider).toBe('kilo')
     const failed = await runChain(build, deps({ keys: [], fetch: vi.fn(async () => new Response('', { status: 500 })) }))
     expect(failed.ok).toBe(false)
   })
@@ -105,6 +105,10 @@ describe('retryAfterSeconds', () => {
     expect(retryAfterSeconds('abc')).toBe(60)
     expect(retryAfterSeconds(null)).toBe(60)
   })
+
+  it('caps a month-long quota Retry-After at one hour', () => {
+    expect(retryAfterSeconds('2816596')).toBe(3600)
+  })
 })
 
 describe('provider extras', () => {
@@ -129,9 +133,9 @@ describe('keyless providers', () => {
   it('calls a keyless provider without a key and without an Authorization header', async () => {
     const fetch = vi.fn(async () => ok('free'))
     const res = await runChain(build, deps({ fetch, keys: [] }))
-    expect(res.ok && res.provider).toBe('ovh')
+    expect(res.ok && res.provider).toBe('kilo')
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-    expect(url).toBe('https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions')
+    expect(url).toBe('https://api.kilo.ai/api/gateway/chat/completions')
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined()
   })
 
@@ -140,10 +144,35 @@ describe('keyless providers', () => {
       .mockResolvedValueOnce(new Response('', { status: 503 }))
       .mockResolvedValueOnce(new Response('', { status: 503 }))
       .mockResolvedValueOnce(ok('last'))
-    const res = await runChain(build, deps({ fetch, keys: [] }))
+    const res = await runChain(build, deps({ fetch, keys: [], isCooling: (id) => id === 'ovh' }))
     expect(res.ok && res.provider).toBe('pollinations')
-    expect(res.attempts.filter((a) => a.outcome !== 'skipped').map((a) => a.provider)).toEqual(['ovh', 'kilo', 'pollinations'])
+    expect(res.attempts.filter((a) => a.outcome !== 'skipped').map((a) => a.provider)).toEqual(['kilo', 'kilo_particle', 'pollinations'])
     const body = JSON.parse((fetch.mock.calls[2] as unknown as [string, RequestInit])[1].body as string)
     expect(body.private).toBe(true)
+  })
+})
+
+describe('hedged racing', () => {
+  const hang = (_url: string, init: RequestInit) => new Promise<Response>((_, reject) => {
+    init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+  })
+
+  it('starts the next provider when the first is slow and takes whichever answers first', async () => {
+    let firstSignal: AbortSignal | undefined
+    const fetch = vi.fn()
+      .mockImplementationOnce((url: string, init: RequestInit) => { firstSignal = init.signal ?? undefined; return hang(url, init) })
+      .mockResolvedValueOnce(ok('fast'))
+    const res = await runChain(build, { ...deps({ fetch, timeoutMs: 5000 }), hedgeMs: 10 })
+    expect(res.ok && res.provider).toBe('cerebras')
+    expect(res.ok && res.text).toBe('fast')
+    expect(firstSignal?.aborted).toBe(true)
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not start a second provider while the first answers within the hedge delay', async () => {
+    const fetch = vi.fn(async () => ok('quick'))
+    const res = await runChain(build, { ...deps({ fetch }), hedgeMs: 1000 })
+    expect(res.ok && res.provider).toBe('groq')
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 })
