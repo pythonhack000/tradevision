@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cutCandles, judgeProjection, nextCandleTime, snapToCandle } from './replay'
+import { cutCandles, judgeProjection, nextCandleTime, snapToCandle, useReplay } from './replay'
 
 const bar = 60
 const candle = (i: number, low: number, high: number) => ({ time: i * bar, open: low, high, low, close: high, volume: 1 })
@@ -51,5 +51,21 @@ describe('judgeProjection', () => {
   it('judges a short projection by lows', () => {
     const down = [{ time: 3 * bar, price: 108 }, { time: 4 * bar, price: 96 }]
     expect(judgeProjection(down, series, bar)).toEqual({ status: 'hit', target: 96, bars: 1 })
+  })
+})
+
+describe('replay store', () => {
+  it('lets the student aim only before the first hidden candle is shown', () => {
+    const r = useReplay.getState()
+    r.pick(120)
+    useReplay.getState().startAiming()
+    expect(useReplay.getState().mode).toBe('aiming')
+    useReplay.getState().aim(130)
+    expect(useReplay.getState()).toMatchObject({ mode: 'on', studentTarget: 130 })
+    useReplay.getState().setCut(180)
+    useReplay.getState().startAiming()
+    expect(useReplay.getState().mode).toBe('on')
+    useReplay.getState().stop()
+    expect(useReplay.getState()).toMatchObject({ mode: 'off', studentTarget: null, startCut: null })
   })
 })

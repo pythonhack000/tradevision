@@ -9,8 +9,12 @@ export type ReplaySpeed = (typeof REPLAY_SPEEDS)[number]
 export const REPLAY_STEP_MS = 1000
 
 type ReplayStore = {
-  mode: 'off' | 'picking' | 'on'
+  /** 'aiming': the replay is on and the next chart click sets the student's target. */
+  mode: 'off' | 'picking' | 'on' | 'aiming'
   cutTime: number | null
+  /** Where the round started; the student may only aim before any hidden candle is shown. */
+  startCut: number | null
+  studentTarget: number | null
   /** When the replay began, so only projections drawn during it are judged. */
   startedAt: number
   isPlaying: boolean
@@ -21,20 +25,26 @@ type ReplayStore = {
   setPlaying: (isPlaying: boolean) => void
   setSpeed: (speed: ReplaySpeed) => void
   setCut: (time: number) => void
+  startAiming: () => void
+  aim: (price: number) => void
 }
 
 export const useReplay = create<ReplayStore>((set) => ({
   mode: 'off',
   cutTime: null,
+  startCut: null,
+  studentTarget: null,
   startedAt: 0,
   isPlaying: false,
   speed: 1,
   startPicking: () => set({ mode: 'picking', isPlaying: false }),
-  pick: (time) => set({ mode: 'on', cutTime: time, startedAt: Date.now(), isPlaying: false }),
-  stop: () => set({ mode: 'off', cutTime: null, isPlaying: false }),
+  pick: (time) => set({ mode: 'on', cutTime: time, startCut: time, studentTarget: null, startedAt: Date.now(), isPlaying: false }),
+  stop: () => set({ mode: 'off', cutTime: null, startCut: null, studentTarget: null, isPlaying: false }),
   setPlaying: (isPlaying) => set({ isPlaying }),
   setSpeed: (speed) => set({ speed }),
   setCut: (time) => set({ cutTime: time }),
+  startAiming: () => set((s) => (s.mode === 'on' && s.cutTime === s.startCut ? { mode: 'aiming', isPlaying: false } : {})),
+  aim: (price) => set((s) => (s.mode === 'aiming' ? { mode: 'on', studentTarget: price } : {})),
 }))
 
 /** The candles known at the cut: everything up to and including it. */

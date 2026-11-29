@@ -6,6 +6,7 @@ import type { MemoryRow } from './prompt.ts'
 import type { Remembered } from './remember.ts'
 import type { ProviderId } from './providers.ts'
 import type { UsageRow } from './limits.ts'
+import type { ReplayResult, ScoreRow } from './replay.ts'
 
 const SIMILAR_PERSONAL = 8
 const RECENT_PERSONAL = 5
@@ -119,4 +120,23 @@ export async function syncJournal(keyHash: string, notes: JournalNoteIn[]) {
               on conflict (coalesce(key_hash, '*'), scope, source_id) where source_id is not null do nothing`
   }
   return { added: batch.length, removed: removed.length, pending: fresh.length - batch.length }
+}
+
+/** Saves a finished replay round once; the same round reported twice is ignored. */
+export async function recordReplay(keyHash: string, r: ReplayResult): Promise<void> {
+  await sql`insert into tv.replay_results (key_hash, who, symbol, timeframe, cut_time, status)
+            values (${keyHash}, ${r.who}, ${r.symbol}, ${r.timeframe}, ${r.cutTime}, ${r.status})
+            on conflict (key_hash, who, symbol, timeframe, cut_time) do nothing`
+}
+
+/** Hit counts per who and timeframe: this device's own, and Lilith's across everyone. */
+export async function replayStats(keyHash: string): Promise<{ mine: ScoreRow[]; lilithAll: ScoreRow[] }> {
+  const [mine, lilithAll] = await Promise.all([
+    sql`select who, timeframe, count(*) filter (where status = 'hit')::int as hits, count(*)::int as total
+        from tv.replay_results where key_hash = ${keyHash} group by who, timeframe`,
+    sql`select 'lilith' as who, timeframe, count(*) filter (where status = 'hit')::int as hits, count(*)::int as total
+        from tv.replay_results where who = 'lilith' group by timeframe`,
+  ])
+  const rows = (list: typeof mine) => list.map((r) => ({ who: r.who, timeframe: r.timeframe, hits: Number(r.hits), total: Number(r.total) }) as ScoreRow)
+  return { mine: rows(mine), lilithAll: rows(lilithAll) }
 }

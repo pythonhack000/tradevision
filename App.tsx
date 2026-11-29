@@ -18,6 +18,7 @@ import { mergeOlder } from './services/history';
 import { cutCandles, snapToCandle, useReplay } from './agent/replay';
 import { useAIStore } from './store/aiStore';
 import { isAiDrawing } from './agent/drawings';
+import { STUDENT_HORIZON_BARS } from './agent/scoreboard';
 import { ReplayBar } from './agent/components/ReplayBar';
 import { clearIndicatorCaches } from './utils/indicators';
 import { exportChartWithMetadata } from './utils/chartExport';
@@ -47,6 +48,8 @@ const ALERT_DUCK_MS = 2500;
 /** Matches Tailwind's `sm` breakpoint: below it the AI panel is full screen. */
 const MOBILE_MAX_PX = 640;
 const WALLET_REFRESH_MS = 2 * 60 * 1000;
+/** The student's replay target line; removed when the replay ends. */
+const STUDENT_DRAWING_PREFIX = 'student_';
 /** Drawings hit localStorage this long after the last change, not on every drag frame. */
 const DRAWINGS_SAVE_DELAY_MS = 300;
 const LINE_INDICATORS: readonly AgentIndicator[] = ['SMA', 'EMA', 'RSI'];
@@ -321,14 +324,15 @@ const App: React.FC = () => {
 
     // Bar replay shows the past only, up to the picked candle; the live feed keeps running underneath.
     const replay = useReplay();
+    const isReplayActive = replay.mode === 'on' || replay.mode === 'aiming';
     const displayData = useMemo(
-        () => (replay.mode === 'on' ? cutCandles(liveData, replay.cutTime) : liveData),
-        [liveData, replay.mode, replay.cutTime],
+        () => (isReplayActive ? cutCandles(liveData, replay.cutTime) : liveData),
+        [liveData, isReplayActive, replay.cutTime],
     );
     useEffect(() => useReplay.getState().stop(), [symbol, timeframe]);
     // Entering or leaving the past starts a fresh conversation: otherwise Lilith repeats prices from
     // the other side of the cut as if they were current.
-    const isReplayOn = replay.mode === 'on';
+    const isReplayOn = isReplayActive;
     const replayCut = useRef(isReplayOn);
     useEffect(() => {
         if (replayCut.current === isReplayOn) return;
@@ -338,7 +342,7 @@ const App: React.FC = () => {
             // Lilith's shapes from inside the replay belong to the past: clear them off the live chart.
             const since = useReplay.getState().startedAt;
             const current = drawingsMap.current[symbol] ?? [];
-            const kept = current.filter((d) => !(isAiDrawing(d) && (d.createdAt ?? 0) >= since));
+            const kept = current.filter((d) => !(isAiDrawing(d) && (d.createdAt ?? 0) >= since) && !d.id.startsWith(STUDENT_DRAWING_PREFIX));
             if (kept.length !== current.length) commitDrawingsRef.current(symbol, kept);
         }
     }, [isReplayOn, symbol]);
@@ -482,6 +486,20 @@ const App: React.FC = () => {
         if (sym === symbolRef.current) setDrawings(next);
     };
 
+    /** The student's call in a replay: a dashed line from the cut to their target, labelled. */
+    const drawStudentTarget = (price: number) => {
+        const from = displayData[displayData.length - 1];
+        if (!from) return;
+        const bar = getSecondsInTimeframe(timeframe);
+        const drawing: DrawingObject = {
+            id: `${STUDENT_DRAWING_PREFIX}${Date.now()}`, tool: 'trendline', label: 'мой прогноз',
+            start: { time: from.time, price: from.close }, end: { time: from.time + STUDENT_HORIZON_BARS * bar, price },
+            style: { lineColor: '#ffffff', lineWidth: 2, lineStyle: 1, fillColor: '#ffffff', fillOpacity: 0, fillEnabled: false, showLabel: true, fontSize: 12 },
+        };
+        const others = (drawingsMap.current[symbol] ?? []).filter((d) => !d.id.startsWith(STUDENT_DRAWING_PREFIX));
+        commitDrawings(symbol, [...others, drawing]);
+    };
+
     const commitDrawingsRef = useRef(commitDrawings);
     commitDrawingsRef.current = commitDrawings;
 
@@ -583,7 +601,7 @@ const App: React.FC = () => {
                             </div>
                          )}
                          <LessonOverlay hostRef={agentHostRef} />
-                         <ReplayBar candles={liveData} drawings={drawings} barSeconds={getSecondsInTimeframe(timeframe)}
+                         <ReplayBar candles={liveData} drawings={drawings} symbol={symbol} timeframe={timeframe} barSeconds={getSecondsInTimeframe(timeframe)}
                             onAskLilith={() => { setMode('ai'); setQueuedPrompt('Разбери график и покажи, куда пойдёт цена.'); }} />
                          {isLoading && (
                             <div className="absolute inset-0 z-50 bg-[var(--bg-primary)]">
@@ -602,8 +620,12 @@ const App: React.FC = () => {
                             drawings={drawings}
                             alerts={symbolAlerts}
                             onCreateAlert={(price) => addAlert({ symbol, targetPrice: price, condition: price >= livePrice ? 'above' : 'below', source: 'user', basePrice: livePrice })}
-                            isPickingTime={replay.mode === 'picking'}
-                            onPickTime={(time) => { const at = snapToCandle(liveData, time); if (at !== null) replay.pick(at); }}
+                            isPickingTime={replay.mode === 'picking' || replay.mode === 'aiming'}
+                            onPickTime={(time, price) => {
+                                if (replay.mode === 'aiming') { replay.aim(price); drawStudentTarget(price); return; }
+                                const at = snapToCandle(liveData, time);
+                                if (at !== null) replay.pick(at);
+                            }}
                             chartType={chartType}
                             timeLeft={timeLeft}
                             indicators={indicators}

@@ -38,9 +38,9 @@ interface ChartProps {
   drawings: DrawingObject[];
   /** Called when the view nears the oldest loaded candle, to page in older history. */
   onNeedOlder?: () => void;
-  /** Bar replay: the next click on the chart picks the candle to start from. */
+  /** Bar replay: the next click on the chart picks a candle (to start from) or a price (a target). */
   isPickingTime?: boolean;
-  onPickTime?: (time: number) => void;
+  onPickTime?: (time: number, price: number) => void;
   purchaseMarkers?: PurchaseInfo[];
   chartType: ChartType;
   timeLeft: string; 
@@ -883,7 +883,7 @@ const Chart: React.FC<ChartProps> = ({
 
       if (isPickingTime && onPickTime) {
           const at = toExactLogic(x, y);
-          if (at) onPickTime(at.time);
+          if (at) onPickTime(at.time, at.price);
           e.stopPropagation();
           return;
       }

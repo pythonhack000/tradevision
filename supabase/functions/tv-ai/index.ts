@@ -4,7 +4,8 @@ import { cors, DEVICE_KEY, sha256 } from '../_shared/http.ts'
 import { runChain } from '../_shared/ai/chain.ts'
 import { embed } from '../_shared/ai/embed.ts'
 import { LIMITS, limitVerdict, type LimitVerdict } from '../_shared/ai/limits.ts'
-import { coolProvider, coolingProviders, countUsage, deleteMemory, listMemory, recall, saveRemembered, syncJournal, touchDevice } from '../_shared/ai/memoryStore.ts'
+import { coolProvider, coolingProviders, countUsage, deleteMemory, listMemory, recall, recordReplay, replayStats, saveRemembered, syncJournal, touchDevice } from '../_shared/ai/memoryStore.ts'
+import { parseReplayResult } from '../_shared/ai/replay.ts'
 import { assemblePrompt, includePersonalFor } from '../_shared/ai/prompt.ts'
 import { extractRemember } from '../_shared/ai/remember.ts'
 import { parseChatRequest, parseJournalNotes } from '../_shared/ai/request.ts'
@@ -77,6 +78,15 @@ async function handle(keyHash: string, body: Record<string, unknown>) {
       await touchDevice(keyHash)
       return { status: 200, body: await syncJournal(keyHash, notes) }
     }
+    case 'replay.record': {
+      const result = parseReplayResult(body.result, Date.now() / 1000)
+      if (!result) return { status: 400, body: { error: 'bad_request' } }
+      await touchDevice(keyHash)
+      await recordReplay(keyHash, result)
+      return { status: 200, body: { ok: true } }
+    }
+    case 'replay.stats':
+      return { status: 200, body: await replayStats(keyHash) }
     default:
       return { status: 400, body: { error: 'unknown_action' } }
   }

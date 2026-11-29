@@ -1,27 +1,32 @@
-import React, { useEffect, useMemo } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { CandleData, DrawingObject } from '../../types'
 import { formatPrice } from '../format'
 import { judgeProjection, nextCandleTime, REPLAY_SPEEDS, REPLAY_STEP_MS, useReplay, type Verdict } from '../replay'
+import { fetchStats, isExamCut, recordRound, scoreLine, STUDENT_HORIZON_BARS, type Stats, type Who } from '../scoreboard'
 
 type Props = {
   /** Every loaded candle, including the hidden future. */
   candles: readonly CandleData[]
   drawings: readonly DrawingObject[]
+  symbol: string
+  timeframe: string
   barSeconds: number
   onAskLilith: () => void
 }
 
-function verdictText(v: Verdict | null): string {
-  if (!v) return 'Спроси Лилит, куда пойдёт цена, потом жми ▶ и смотри, права ли она.'
-  if (v.status === 'pending') return `Лилит ждёт цель ${formatPrice(v.target)}: осталось ~${v.barsLeft} свеч.`
-  if (v.status === 'hit') return `Лилит попала: цель ${formatPrice(v.target)} взята за ${v.bars} свеч.`
-  if (v.reason === 'stopped') return `Мимо: цена ушла против прогноза до ${formatPrice(v.stopLevel)}, цель ${formatPrice(v.target)} не взята.`
-  return `Мимо: за отведённое время до цели ${formatPrice(v.target)} не дошло, лучшее было ${formatPrice(v.reached)}.`
+function verdictText(who: string, v: Verdict): string {
+  if (v.status === 'pending') return `${who}: ждём цель ${formatPrice(v.target)}, осталось ~${v.barsLeft} свеч.`
+  if (v.status === 'hit') return `${who}: в цель ${formatPrice(v.target)} за ${v.bars} свеч.`
+  if (v.reason === 'stopped') return `${who}: мимо, цена ушла против до ${formatPrice(v.stopLevel)}.`
+  return `${who}: мимо, до ${formatPrice(v.target)} не дошло за отведённое время.`
 }
 
-/** Controls while replaying the past: play the hidden candles one by one and judge Lilith. */
-export function ReplayBar({ candles, drawings, barSeconds, onAskLilith }: Props) {
-  const { mode, cutTime, startedAt, isPlaying, speed, stop, setPlaying, setSpeed, setCut } = useReplay()
+/** Controls while replaying the past: the student and Lilith each call the move, then time plays. */
+export function ReplayBar({ candles, drawings, symbol, timeframe, barSeconds, onAskLilith }: Props) {
+  const { mode, cutTime, startCut, studentTarget, startedAt, isPlaying, speed, stop, setPlaying, setSpeed, setCut, startAiming } = useReplay()
+  const [stats, setStats] = useState<Stats | null>(null)
+  const recorded = useRef(new Set<string>())
+  const isActive = mode === 'on' || mode === 'aiming'
 
   const step = () => {
     if (cutTime === null) return
@@ -36,16 +41,44 @@ export function ReplayBar({ candles, drawings, barSeconds, onAskLilith }: Props)
     return () => clearTimeout(timer)
   })
 
-  const verdict = useMemo(() => {
-    const path = [...drawings].reverse().find((d) => d.tool === 'aiPath' && (d.createdAt ?? 0) >= startedAt)
-    if (!path?.points || cutTime === null) return null
-    return judgeProjection(path.points, candles.filter((c) => c.time <= cutTime), barSeconds)
-  }, [drawings, startedAt, candles, cutTime, barSeconds])
+  useEffect(() => {
+    if (isActive) void fetchStats().then(setStats)
+  }, [isActive])
 
-  if (mode === 'picking') {
+  const known = useMemo(() => (cutTime === null ? [] : candles.filter((c) => c.time <= cutTime)), [candles, cutTime])
+
+  const lilith = useMemo(() => {
+    const path = [...drawings].reverse().find((d) => d.tool === 'aiPath' && (d.createdAt ?? 0) >= startedAt)
+    return path?.points ? judgeProjection(path.points, known, barSeconds) : null
+  }, [drawings, startedAt, known, barSeconds])
+
+  const student = useMemo(() => {
+    if (studentTarget === null || startCut === null) return null
+    const from = candles.find((c) => c.time === startCut)
+    if (!from) return null
+    const points = [{ time: startCut, price: from.close }, { time: startCut + STUDENT_HORIZON_BARS * barSeconds, price: studentTarget }]
+    return judgeProjection(points, known, barSeconds)
+  }, [studentTarget, startCut, candles, known, barSeconds])
+
+  const isScored = startCut !== null && isExamCut(startCut)
+
+  // A finished call is saved once and the score refreshed.
+  useEffect(() => {
+    if (!isScored || startCut === null) return
+    const finished: [Who, Verdict | null][] = [['lilith', lilith], ['student', student]]
+    for (const [who, v] of finished) {
+      if (!v || v.status === 'pending') continue
+      const key = `${who}|${symbol}|${timeframe}|${startCut}`
+      if (recorded.current.has(key)) continue
+      recorded.current.add(key)
+      void recordRound({ who, symbol, timeframe, cutTime: startCut, status: v.status }).then((ok) => ok && fetchStats().then(setStats))
+    }
+  }, [lilith, student, isScored, startCut, symbol, timeframe])
+
+  if (mode === 'picking' || mode === 'aiming') {
     return (
       <div className="absolute left-1/2 top-3 z-40 -translate-x-1/2 rounded-lg bg-[#141414] px-4 py-2 text-[13px] text-white/80 shadow-[0_12px_32px_rgba(0,0,0,0.6)]">
-        Кликни свечу, с которой начать реплей.{' '}
+        {mode === 'picking' ? 'Кликни свечу, с которой начать реплей.' : 'Кликни на графике цену, куда, по-твоему, пойдёт рынок.'}{' '}
         <button type="button" onClick={stop} className="ml-2 text-white/50 hover:text-white">Отмена</button>
       </div>
     )
@@ -53,8 +86,18 @@ export function ReplayBar({ candles, drawings, barSeconds, onAskLilith }: Props)
   if (mode !== 'on') return null
 
   const isDone = cutTime !== null && nextCandleTime(candles, cutTime) === null
+  const hasStarted = cutTime !== startCut
+  const lines = [
+    student ? verdictText('Ты', student) : null,
+    lilith ? verdictText('Лилит', lilith) : null,
+  ].filter(Boolean) as string[]
+  const hint = !student && !lilith
+    ? 'Поставь свой прогноз, спроси Лилит, потом жми ▶: посмотрим, кто прав.'
+    : null
+  const score = scoreLine(stats, timeframe)
+
   return (
-    <div className="absolute top-3 left-1/2 z-40 w-[min(560px,calc(100%-32px))] -translate-x-1/2 rounded-xl bg-[#141414] p-3 shadow-[0_12px_32px_rgba(0,0,0,0.6)]">
+    <div className="absolute top-3 left-1/2 z-40 w-[min(600px,calc(100%-32px))] -translate-x-1/2 rounded-xl bg-[#141414] p-3 shadow-[0_12px_32px_rgba(0,0,0,0.6)]">
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
         <button type="button" onClick={() => setPlaying(!isPlaying)} disabled={isDone}
           className="h-8 rounded-lg bg-[var(--tb-accent)] px-3 font-medium text-black disabled:opacity-40">
@@ -71,14 +114,23 @@ export function ReplayBar({ candles, drawings, barSeconds, onAskLilith }: Props)
             </button>
           ))}
         </div>
+        <button type="button" onClick={startAiming} disabled={hasStarted}
+          title={hasStarted ? 'Прогноз ставится до первой свечи' : undefined}
+          className="h-8 rounded-lg bg-white/[0.06] px-3 text-white/80 hover:text-white disabled:opacity-40">
+          {studentTarget === null ? 'Мой прогноз' : 'Изменить прогноз'}
+        </button>
         <button type="button" onClick={onAskLilith} className="h-8 rounded-lg bg-white/[0.06] px-3 text-white/80 hover:text-white">
           Спросить Лилит
         </button>
         <button type="button" onClick={stop} className="ml-auto h-8 px-2 text-white/50 hover:text-white">Выйти</button>
       </div>
-      <p className={`mt-2 text-[12px] ${verdict?.status === 'hit' ? 'text-[var(--tb-accent)]' : 'text-white/60'}`}>
-        {isDone && !verdict ? 'Дальше будущее ещё не наступило.' : verdictText(verdict)}
-      </p>
+      <div className="mt-2 space-y-0.5 text-[12px] text-white/70">
+        {hint && <p>{hint}</p>}
+        {lines.map((line) => <p key={line}>{line}</p>)}
+        {isDone && !lines.length && <p>Дальше будущее ещё не наступило.</p>}
+        {!isScored && <p className="text-white/45">Раунд до июля 2025: Лилит может помнить, что было дальше, в счёт не идёт.</p>}
+        {score && <p className="pt-1 text-[var(--tb-accent)]">{score}</p>}
+      </div>
     </div>
   )
 }
