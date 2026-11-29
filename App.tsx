@@ -16,6 +16,8 @@ import { ChartMode, Timeframe, DrawingTool, CandleData, DrawingObject, ChartType
 import { fetchHistoricalData, fetchOlderHistory, subscribeToLiveTicker, getSecondsInTimeframe, DataSource } from './services/dataService';
 import { mergeOlder } from './services/history';
 import { cutCandles, snapToCandle, useReplay } from './agent/replay';
+import { useAIStore } from './store/aiStore';
+import { isAiDrawing } from './agent/drawings';
 import { ReplayBar } from './agent/components/ReplayBar';
 import { clearIndicatorCaches } from './utils/indicators';
 import { exportChartWithMetadata } from './utils/chartExport';
@@ -324,6 +326,22 @@ const App: React.FC = () => {
         [liveData, replay.mode, replay.cutTime],
     );
     useEffect(() => useReplay.getState().stop(), [symbol, timeframe]);
+    // Entering or leaving the past starts a fresh conversation: otherwise Lilith repeats prices from
+    // the other side of the cut as if they were current.
+    const isReplayOn = replay.mode === 'on';
+    const replayCut = useRef(isReplayOn);
+    useEffect(() => {
+        if (replayCut.current === isReplayOn) return;
+        replayCut.current = isReplayOn;
+        useAIStore.getState().createChat(symbol);
+        if (!isReplayOn) {
+            // Lilith's shapes from inside the replay belong to the past: clear them off the live chart.
+            const since = useReplay.getState().startedAt;
+            const current = drawingsMap.current[symbol] ?? [];
+            const kept = current.filter((d) => !(isAiDrawing(d) && (d.createdAt ?? 0) >= since));
+            if (kept.length !== current.length) commitDrawingsRef.current(symbol, kept);
+        }
+    }, [isReplayOn, symbol]);
 
     // Scrolling to the left edge pages in older candles, like TradingView. One request at a time;
     // an empty page means the exchange has no older history for this symbol.
@@ -463,6 +481,9 @@ const App: React.FC = () => {
         saveDrawingsToStorage();
         if (sym === symbolRef.current) setDrawings(next);
     };
+
+    const commitDrawingsRef = useRef(commitDrawings);
+    commitDrawingsRef.current = commitDrawings;
 
     const latest = useRef({ indicators, chartIndicatorSettings });
     latest.current = { indicators, chartIndicatorSettings };
