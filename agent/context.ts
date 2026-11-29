@@ -8,6 +8,7 @@ import { formatPrice } from './format'
 import { isAiDrawing } from './drawings'
 import { useTrading } from '../portfolio/trading/tradingStore'
 import { accountStats } from '../portfolio/trading/tradingStats'
+import { obedience } from '../portfolio/trading/positions'
 
 const MAX_ASSETS_IN_PROMPT = 25
 const MAX_TRADES_IN_PROMPT = 10
@@ -16,7 +17,7 @@ const share = (n: number | null) => (n === null ? '—' : `${Math.round(n * 100)
 
 /** The trading accounts and their recent trades, so Lilith judges real results, not just plans. */
 export function tradingSummary(): string | null {
-  const { accounts, movements } = useTrading.getState()
+  const { accounts, movements, positions } = useTrading.getState()
   if (accounts.length === 0) return null
   const lines: string[] = []
   for (const a of accounts) {
@@ -27,6 +28,13 @@ export function tradingSummary(): string | null {
       .flatMap((m) => (m.kind === 'trade' ? [m] : []))
       .sort((x, y) => y.at - x.at)
       .slice(0, MAX_TRADES_IN_PROMPT)
+    const followed = obedience(movements.flatMap((m) => (m.accountId === a.id && m.kind === 'trade' ? [m] : [])))
+    if (followed.withLilith.trades || followed.againstLilith.trades) {
+      lines.push(`  По твоему вердикту: с тобой ${followed.withLilith.trades} сделок, итог ${followed.withLilith.pnl.toFixed(2)}$; против тебя ${followed.againstLilith.trades}, итог ${followed.againstLilith.pnl.toFixed(2)}$`)
+    }
+    for (const p of positions.filter((x) => x.accountId === a.id)) {
+      lines.push(`  ОТКРЫТА: ${p.symbol} ${p.side === 'long' ? 'лонг' : 'шорт'} вход ${p.entry}, стоп ${p.stop}, тейк ${p.take || 'нет'}${p.gate === 'no_go' ? ', вошёл против твоего вердикта' : ''}`)
+    }
     for (const t of trades) {
       lines.push(`  ${new Date(t.at).toLocaleDateString('ru-RU')} ${t.symbol} ${t.side === 'long' ? 'лонг' : 'шорт'} ${t.pnl >= 0 ? '+' : ''}${t.pnl.toFixed(2)}$${t.note ? ` (${t.note})` : ''}`)
     }

@@ -32,6 +32,7 @@ import type { AgentHost } from './agent/executor';
 import type { AgentIndicator } from './agent/commands';
 import { useAlerts, type AgentAlert } from './agent/alerts';
 import { useAlertWatcher } from './agent/useAlertWatcher';
+import { usePositionWatcher } from './portfolio/trading/usePositionWatcher';
 import { startCloudSync } from './agent/cloudAlerts';
 import { startJournalSync } from './agent/memorySync';
 import { formatPrice } from './agent/format';
@@ -479,6 +480,7 @@ const App: React.FC = () => {
         notifyInBackground('TRADEBOARD: сработал алерт', message);
     }, [haptics]);
     useAlertWatcher(symbol, livePrice, handleAlertsFired, isBriefingReady);
+    usePositionWatcher();
 
     const commitDrawings = (sym: string, next: DrawingObject[]) => {
         drawingsMap.current = { ...drawingsMap.current, [sym]: next };

@@ -2,12 +2,17 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import type { Market, Movement, TradingAccount } from './tradingStats'
+import { pnlAt, type ExitReason, type Position } from './positions'
 
 type TradeInput = { symbol: string; side: 'long' | 'short'; pnl: number; note?: string }
 
 type TradingStore = {
   accounts: TradingAccount[]
   movements: Movement[]
+  positions: Position[]
+  openPosition: (p: Omit<Position, 'id' | 'openedAt'>) => void
+  /** Books the result as a trade on the account and drops the position. */
+  closePosition: (id: string, exitPrice: number, reason: ExitReason, at?: number) => void
   addAccount: (name: string, market: Market, startBalance: number) => string
   removeAccount: (id: string) => void
   addTrade: (accountId: string, trade: TradeInput) => void
@@ -22,12 +27,25 @@ export const useTrading = create<TradingStore>()(
     (set) => ({
       accounts: [],
       movements: [],
+      positions: [],
+      openPosition: (p) => set((s) => ({ positions: [...s.positions, { ...p, id: newId(), openedAt: Date.now() }] })),
+      closePosition: (id, exitPrice, reason, at = Date.now()) => set((s) => {
+        const p = s.positions.find((x) => x.id === id)
+        if (!p) return {}
+        const reasonText = reason === 'take' ? 'тейк' : reason === 'stop' ? 'стоп' : 'закрыта вручную'
+        const trade: Movement = {
+          id: newId(), accountId: p.accountId, kind: 'trade', symbol: p.symbol, side: p.side, at,
+          pnl: Math.round(pnlAt(p, exitPrice) * 100) / 100, gate: p.gate, exitReason: reason,
+          note: `${reasonText}, вход ${p.entry} → выход ${exitPrice}${p.gate === 'no_go' ? ', против вердикта Лилит' : ''}`,
+        }
+        return { positions: s.positions.filter((x) => x.id !== id), movements: [...s.movements, trade] }
+      }),
       addAccount: (name, market, startBalance) => {
         const id = newId()
         set((s) => ({ accounts: [...s.accounts, { id, name: name.trim() || (market === 'forex' ? 'Форекс' : 'Крипта'), market, startBalance, createdAt: Date.now() }] }))
         return id
       },
-      removeAccount: (id) => set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id), movements: s.movements.filter((m) => m.accountId !== id) })),
+      removeAccount: (id) => set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id), movements: s.movements.filter((m) => m.accountId !== id), positions: s.positions.filter((p) => p.accountId !== id) })),
       addTrade: (accountId, t) => set((s) => ({
         movements: [...s.movements, { id: newId(), accountId, kind: 'trade', pnl: t.pnl, symbol: t.symbol.trim().toUpperCase() || '—', side: t.side, note: t.note?.trim() || undefined, at: Date.now() }],
       })),

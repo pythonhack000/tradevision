@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { formatMoney } from '../domain/money'
 import { useTrading } from '../trading/tradingStore'
 import { accountStats, amountProblem, type AccountStats, type Market, type Movement, type TradingAccount } from '../trading/tradingStats'
+import { obedience } from '../trading/positions'
 
 const MARKET_LABEL: Record<Market, string> = { forex: 'Форекс', crypto: 'Крипта' }
 const RECENT_MOVES = 8
@@ -31,8 +32,12 @@ function Sparkline({ curve }: { curve: AccountStats['curve'] }) {
 type Form = { kind: 'trade' } | { kind: 'deposit' } | { kind: 'withdraw' } | null
 
 function AccountBlock({ account, movements }: { account: TradingAccount; movements: readonly Movement[] }) {
-  const { addTrade, addTransfer, removeMovement, removeAccount } = useTrading()
+  const { addTrade, addTransfer, removeMovement, removeAccount, positions, closePosition } = useTrading()
   const stats = accountStats(account, movements)
+  const open = positions.filter((p) => p.accountId === account.id)
+  const followed = obedience(movements.flatMap((m) => (m.accountId === account.id && m.kind === 'trade' ? [m] : [])))
+  const [closingId, setClosingId] = useState<string | null>(null)
+  const [exitPrice, setExitPrice] = useState('')
   const [form, setForm] = useState<Form>(null)
   const [amount, setAmount] = useState('')
   const [symbol, setSymbol] = useState(account.market === 'forex' ? 'EURUSD' : 'BTCUSDT')
@@ -75,6 +80,42 @@ function AccountBlock({ account, movements }: { account: TradingAccount; movemen
         <div data-money><dt className="inline text-[var(--text-secondary)]">Средняя прибыль / убыток </dt>
           <dd className="inline text-white">{stats.avgWin === null ? '—' : formatMoney(stats.avgWin, 'USD')} / {stats.avgLoss === null ? '—' : formatMoney(Math.abs(stats.avgLoss), 'USD')}</dd></div>
       </dl>
+
+      {(followed.withLilith.trades > 0 || followed.againstLilith.trades > 0) && (
+        <p data-money className="mt-2 text-[13px] tabular-nums text-[var(--text-secondary)]">
+          С Лилит: {followed.withLilith.trades} сделок, <span className={followed.withLilith.pnl >= 0 ? 'text-[var(--tb-money)]' : 'text-[var(--accent-red)]'}>{signed(followed.withLilith.pnl)}</span>
+          {' · '}Против неё: {followed.againstLilith.trades}, <span className={followed.againstLilith.pnl >= 0 ? 'text-[var(--tb-money)]' : 'text-[var(--accent-red)]'}>{signed(followed.againstLilith.pnl)}</span>
+        </p>
+      )}
+
+      {open.length > 0 && (
+        <ul className="mt-4 space-y-2 text-[13px]" aria-label="Открытые сделки">
+          {open.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-white/[0.04] px-3 py-2">
+              <span className="text-white">{p.symbol} {p.side === 'long' ? 'лонг' : 'шорт'}</span>
+              <span className="tabular-nums text-[var(--text-secondary)]">вход {p.entry} · стоп {p.stop}{p.take ? ` · тейк ${p.take}` : ' · без тейка'}</span>
+              {p.gate === 'no_go' && <span className="text-[var(--accent-red)]">против Лилит</span>}
+              {closingId === p.id ? (
+                <form className="ml-auto flex items-center gap-2" onSubmit={(e) => {
+                  e.preventDefault()
+                  const price = parseAmount(exitPrice)
+                  if (!(price > 0)) return
+                  closePosition(p.id, price, 'manual')
+                  setClosingId(null); setExitPrice('')
+                }}>
+                  <input autoFocus inputMode="decimal" value={exitPrice} onChange={(e) => setExitPrice(e.target.value)} placeholder="цена выхода"
+                    className="w-28 rounded-lg bg-white/[0.06] px-2 py-1 text-white outline-none" />
+                  <button type="submit" className="text-white">Закрыть</button>
+                  <button type="button" onClick={() => setClosingId(null)} className="text-[var(--text-secondary)] hover:text-white">Отмена</button>
+                </form>
+              ) : (
+                <button type="button" onClick={() => setClosingId(p.id)} className="ml-auto text-[var(--text-secondary)] hover:text-white">Закрыть вручную</button>
+              )}
+            </li>
+          ))}
+          <li className="px-1 text-[11px] text-[var(--text-secondary)]">Закроются сами по стопу или тейку, пока сайт открыт; если сайт был закрыт, проверю по свечам, когда откроешь.</li>
+        </ul>
+      )}
 
       <div className="mt-4 flex flex-wrap gap-2 text-[13px]">
         <button type="button" onClick={() => setForm({ kind: 'trade' })} className="rounded-lg bg-[var(--tb-accent)] px-3 py-1.5 font-medium text-black">+ Сделка</button>

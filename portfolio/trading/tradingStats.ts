@@ -5,7 +5,11 @@ export type Market = 'forex' | 'crypto'
 export type TradingAccount = { id: string; name: string; market: Market; startBalance: number; createdAt: number }
 export type Movement =
   | { id: string; accountId: string; kind: 'deposit' | 'withdraw'; amount: number; at: number }
-  | { id: string; accountId: string; kind: 'trade'; pnl: number; symbol: string; side: 'long' | 'short'; note?: string; at: number }
+  | {
+      id: string; accountId: string; kind: 'trade'; pnl: number; symbol: string; side: 'long' | 'short'; note?: string; at: number
+      /** Set for trades recorded through «Хочу войти»: Lilith's verdict and how the position closed. */
+      gate?: 'go' | 'no_go'; exitReason?: 'take' | 'stop' | 'manual'
+    }
 
 export type AccountStats = {
   balance: number

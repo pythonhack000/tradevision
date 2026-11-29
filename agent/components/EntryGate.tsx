@@ -3,6 +3,7 @@ import { GATE_LINES, gateVerdict, type GateAnswers } from '../entryGate'
 import { formatPrice } from '../format'
 import { useJournal } from '../journal'
 import { read, write } from '../deviceKey'
+import { useTrading } from '../../portfolio/trading/tradingStore'
 
 type Props = { symbol: string; timeframe: string; price: number; onAsk: (prompt: string) => void; onClose: () => void }
 
@@ -41,6 +42,9 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
 /** "Лилит не даёт войти": the checklist that stands between an idea and the buy button. */
 export function EntryGate({ symbol, timeframe, price, onAsk, onClose }: Props) {
   const addNote = useJournal((s) => s.add)
+  const accounts = useTrading((s) => s.accounts)
+  const openPosition = useTrading((s) => s.openPosition)
+  const [accountId, setAccountId] = useState(() => accounts[0]?.id ?? '')
   const [side, setSide] = useState<'long' | 'short'>('long')
   const [entry, setEntry] = useState(price > 0 ? String(price) : '')
   const [stop, setStop] = useState('')
@@ -63,12 +67,24 @@ export function EntryGate({ symbol, timeframe, price, onAsk, onClose }: Props) {
     write(DEPOSIT_STORAGE, value || null)
   }
 
-  const recordEntry = () => {
+  const isGo = verdict.verdict === 'go'
+  /** The account the trade goes to, if the student has one; a stop is required to open a position. */
+  const account = accounts.find((a) => a.id === accountId) ?? accounts[0]
+  const canOpen = Boolean(account) && answers.stop > 0 && answers.entry > 0 && answers.positionUsd > 0 && !verdict.blocks.includes('bad_stop') && !verdict.blocks.includes('bad_numbers')
+
+  const recordEntry = (withPosition: boolean) => {
     const rr = verdict.rewardRisk ? `, R:R 1:${verdict.rewardRisk.toFixed(1)}` : ''
+    const outcome = isGo ? 'Прошёл проверку Лилит.' : 'Вошёл против вердикта Лилит.'
     addNote({
-      text: `Вход ${side === 'long' ? 'лонг' : 'шорт'} ${formatPrice(answers.entry)}, стоп ${formatPrice(answers.stop)}${answers.take ? `, тейк ${formatPrice(answers.take)}` : ''}, риск ${verdict.riskUsd.toFixed(2)}$ (${verdict.riskPct.toFixed(1)}%)${rr}. Прошёл проверку Лилит.`,
+      text: `Вход ${side === 'long' ? 'лонг' : 'шорт'} ${formatPrice(answers.entry)}, стоп ${formatPrice(answers.stop)}${answers.take ? `, тейк ${formatPrice(answers.take)}` : ''}, риск ${verdict.riskUsd.toFixed(2)}$ (${verdict.riskPct.toFixed(1)}%)${rr}. ${outcome}`,
       symbol, timeframe, price: answers.entry, source: 'user',
     })
+    if (withPosition && account) {
+      openPosition({
+        accountId: account.id, symbol, side, entry: answers.entry, stop: answers.stop, take: answers.take,
+        units: answers.positionUsd / answers.entry, gate: isGo ? 'go' : 'no_go',
+      })
+    }
     onClose()
   }
 
@@ -109,12 +125,35 @@ export function EntryGate({ symbol, timeframe, price, onAsk, onClose }: Props) {
               <span className="text-white/35">Лилит: </span>{GATE_LINES[key]}
             </p>
           ))}
-          {verdict.verdict === 'go' ? (
-            <button type="button" onClick={recordEntry} className="w-full rounded-md bg-white py-2 text-[12px] font-medium text-black">
-              Пускаю. Записать вход в журнал
+          {!isGo && <p className="text-[12px] font-medium text-white/90">Не пущу.</p>}
+          {accounts.length > 1 && (
+            <label className="flex items-center justify-between gap-2 text-[12px] text-white/50">
+              Счёт
+              <select value={account?.id ?? ''} onChange={(e) => setAccountId(e.target.value)} data-sfx="none"
+                className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-white/85">
+                {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+            </label>
+          )}
+          {isGo && canOpen && (
+            <button type="button" onClick={() => recordEntry(true)} className="w-full rounded-md bg-white py-2 text-[12px] font-medium text-black">
+              Пускаю. Открыть сделку в счёте {account?.name}
             </button>
-          ) : (
-            <p className="text-[12px] font-medium text-white/90">Не пущу.</p>
+          )}
+          {isGo && (
+            <button type="button" onClick={() => recordEntry(false)}
+              className={`w-full rounded-md py-2 text-[12px] ${canOpen ? 'border border-white/[0.08] text-white/65 hover:text-white' : 'bg-white font-medium text-black'}`}>
+              {canOpen ? 'Только записать в журнал' : 'Пускаю. Записать вход в журнал'}
+            </button>
+          )}
+          {!isGo && canOpen && (
+            <button type="button" onClick={() => recordEntry(true)}
+              className="w-full rounded-md border border-[var(--accent-red)]/40 py-2 text-[12px] text-[var(--accent-red)] hover:bg-[var(--accent-red)]/10">
+              Всё равно войти. Запишу, что ты против Лилит
+            </button>
+          )}
+          {!accounts.length && (
+            <p className="text-[11px] leading-snug text-white/40">Создай торговый счёт в «Мой капитал», и вход откроется там сделкой, которая сама закроется по стопу или тейку.</p>
           )}
           <button type="button" onClick={() => onAsk(gatePrompt(symbol, answers))}
             className="w-full rounded-md border border-white/[0.08] py-2 text-[12px] text-white/65 hover:border-white/25 hover:text-white">
