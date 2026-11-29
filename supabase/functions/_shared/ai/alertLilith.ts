@@ -1,6 +1,7 @@
 // Asks the provider chain for Lilith's short Telegram comments. Never throws: no comment beats no message.
 import { alertCommentMessages, cleanComment, type AlertMemory, type FiredAlertFacts } from './alertComment.ts'
 import { positionCommentMessages } from './positionComment.ts'
+import { briefCommentMessages } from './briefComment.ts'
 import type { ChatMessage } from './chain.ts'
 import { runChain } from './chain.ts'
 import { embed } from './embed.ts'
@@ -34,6 +35,10 @@ async function comment(keyHash: string, query: string, build: Build): Promise<st
 
 export function lilithComment(keyHash: string, alert: FiredAlertFacts): Promise<string | null> {
   return comment(keyHash, `${alert.symbol} ${alert.note ?? ''}`.trim(), (memory, personal) => alertCommentMessages(alert, memory, personal))
+}
+
+export function lilithBriefComment(keyHash: string, facts: string): Promise<string | null> {
+  return comment(keyHash, `утро новости стоп ${facts.slice(0, 300)}`, (memory, personal) => briefCommentMessages(facts, memory, personal))
 }
 
 export function lilithPositionComment(keyHash: string, facts: ClosedFacts): Promise<string | null> {
