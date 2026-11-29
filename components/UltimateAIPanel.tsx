@@ -19,6 +19,7 @@ import { updateMessage } from '../agent/messages';
 import { parseLesson, useLesson } from '../agent/lesson';
 import { clearBoardForLesson } from '../agent/components/LessonOverlay';
 import { buildAgentPrompt, buildPersonalContext } from '../agent/prompt';
+import { MemoryPanel } from './ai/MemoryPanel';
 import { ReceiptList } from '../agent/components/ReceiptList';
 import { JournalView } from '../agent/components/JournalView';
 import { AlertsView } from '../agent/components/AlertsView';
@@ -167,7 +168,7 @@ const ProviderBadge: React.FC<{ provider: AIProvider }> = ({ provider }) => {
 
 const SettingsPanel: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const store = useAIStore();
-  const [activeSection, setActiveSection] = useState<'providers' | 'library' | 'preferences'>('providers');
+  const [activeSection, setActiveSection] = useState<'providers' | 'memory' | 'library' | 'preferences'>('providers');
   const [testing, setTesting] = useState<AIProvider | null>(null);
   const [showKey, setShowKey] = useState<AIProvider | null>(null);
   const [expandedLib, setExpandedLib] = useState<string | null>(null);
@@ -324,6 +325,7 @@ const SettingsPanel: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
   const sections = [
     { id: 'providers' as const, label: 'Providers' },
+    { id: 'memory' as const, label: 'Память' },
     { id: 'library' as const, label: 'Knowledge' },
     { id: 'preferences' as const, label: 'Settings' },
   ];
@@ -401,6 +403,8 @@ const SettingsPanel: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         )}
 
         {/* KNOWLEDGE BASE — Enhanced with search, edit, import/export */}
+        {activeSection === 'memory' && <MemoryPanel />}
+
         {activeSection === 'library' && (
           <>
             {/* Hidden file input */}
@@ -957,6 +961,9 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
                     <AnimatedTyping text={msg.content} speed={8}
                       onCommand={autoDrawOnChart && msg.receipts ? (parsed) => void runAgentCommand(msg.id, parsed) : undefined}
                       onComplete={() => { animatedMessageIds.current.add(msg.id); setTypingId((id) => (id === msg.id ? null : id)); }} />
+                  )}
+                  {msg.provider === 'cloud' && msg.model && !isTyping && (
+                    <p className="mt-1.5 text-[9px] text-white/30" title="Модель, которая ответила">Лилит · {msg.model}</p>
                   )}
                   {msg.receipts && (
                     <ReceiptList receipts={receipts} pending={pending}
