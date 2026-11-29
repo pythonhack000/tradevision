@@ -23,6 +23,8 @@ export type AgentHost = {
   /** Returns the previous state so the change can be undone. */
   setIndicator: (indicator: AgentIndicator, enabled: boolean) => boolean
   indicatorsOn: () => string[]
+  /** Bar replay is on: the chart shows the past, so nothing may touch real alerts, capital or the symbol. */
+  isReplay?: boolean
 }
 
 /** Serializable undo instruction, so receipts survive a reload inside the saved chat. */
@@ -179,7 +181,13 @@ async function execute(command: AgentCommand, host: AgentHost): Promise<Result> 
 }
 
 /** Runs one agent command against the page and returns a receipt for the chat. Never throws. */
+/** Commands that act on the real present; inside a replay they would fire on live prices or end it. */
+const LIVE_ONLY: readonly AgentCommand['type'][] = ['ALERT', 'ALERT_REMOVE', 'ASSET_CRYPTO', 'ASSET_ADD', 'ASSET_REMOVE', 'SYMBOL', 'TIMEFRAME']
+
 export async function runCommand(key: string, command: AgentCommand, host: AgentHost): Promise<Receipt> {
+  if (host.isReplay && LIVE_ONLY.includes(command.type)) {
+    return { key, ok: false, label: 'В реплее не выполняю: это действие для живого рынка' }
+  }
   try {
     const { sound, ...result } = await execute(command, host)
     if (result.ok) sfx.play(sound ?? 'action')

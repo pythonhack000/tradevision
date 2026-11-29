@@ -533,7 +533,7 @@ const App: React.FC = () => {
 
     const agentHostRef = useRef<AgentHost>(null!);
     agentHostRef.current = {
-        symbol, timeframe, price: currentPrice, candles: displayData,
+        symbol, timeframe, price: currentPrice, candles: displayData, isReplay: isReplayActive,
         drawingsOf: (sym) => drawingsMap.current[sym] ?? [],
         addDrawing: (sym, d) => commitDrawings(sym, [...(drawingsMap.current[sym] ?? []), d]),
         removeDrawings: (sym, ids) => commitDrawings(sym, (drawingsMap.current[sym] ?? []).filter((d) => !ids.includes(d.id))),
@@ -553,7 +553,7 @@ const App: React.FC = () => {
         <div className="h-[100dvh] w-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-secondary)] overflow-hidden font-inter">
             {toast && <Toast message={toast.message} type={toast.type} sound={toast.sound} title={toast.title} onClose={() => setToast(null)} />}
             <AnimatePresence>
-                {briefing && <BriefingCard key="briefing" briefing={briefing} onDiscuss={discussBriefing} onClose={dismissBriefing} />}
+                {briefing && replay.mode === 'off' && <BriefingCard key="briefing" briefing={briefing} onDiscuss={discussBriefing} onClose={dismissBriefing} />}
             </AnimatePresence>
             <ConnectionStatusIndicator position="bottom-left" showOnlyWhenOffline={true} />
             <TopBar

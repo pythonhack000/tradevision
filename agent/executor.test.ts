@@ -36,6 +36,21 @@ describe('runCommand', () => {
     useJournal.setState({ notes: [] })
   })
 
+  it('in a replay draws as usual but refuses alerts, capital and symbol changes', async () => {
+    const { host, drawings, state } = fakeHost()
+    const replayHost = Object.assign(host, { isReplay: true })
+    const alert = first('[ALERT:BELOW:90:пробой]')
+    const refused = await runCommand(alert.key, alert.command, replayHost)
+    expect(refused.ok).toBe(false)
+    expect(useAlerts.getState().alerts).toHaveLength(0)
+    const sym = first('[SYMBOL:ETHUSD]')
+    expect((await runCommand(sym.key, sym.command, replayHost)).ok).toBe(false)
+    expect(state.symbol).toBe('BTCUSD')
+    const level = first('[DRAW:HORIZONTAL:105]')
+    expect((await runCommand(level.key, level.command, replayHost)).ok).toBe(true)
+    expect(drawings.BTCUSD).toHaveLength(1)
+  })
+
   it('draws a level and undo removes exactly that drawing', async () => {
     const { host, drawings } = fakeHost()
     const p = first('[DRAW:HORIZONTAL:105]')
