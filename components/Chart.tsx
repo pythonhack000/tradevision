@@ -205,6 +205,9 @@ const Chart: React.FC<ChartProps> = ({
 
   const onNeedOlderRef = useRef(onNeedOlder);
   onNeedOlderRef.current = onNeedOlder;
+  const dataLengthRef = useRef(data.length);
+  dataLengthRef.current = data.length;
+  const symbolChangedAtRef = useRef(0);
   /** First candle time of the last data set, to keep the view still when older candles are prepended. */
   const firstTimeRef = useRef<number | undefined>(undefined);
 
@@ -331,6 +334,8 @@ const Chart: React.FC<ChartProps> = ({
   const FRESH_PROJECTION_MS = 5000;
   /** Older history starts loading once the view is this close to the first loaded candle. */
   const OLDER_EDGE_BARS = 60;
+  /** After a symbol change, older history waits this long so the opening view settles on the latest bars. */
+  const SYMBOL_SETTLE_MS = 1500;
   const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 
   // Hand-drawn "chalk" stroke: three jittered, increasingly-opaque passes
@@ -518,20 +523,18 @@ const Chart: React.FC<ChartProps> = ({
                 // When symbol changes, reset view
                 if (symbolChanged && chartRef.current) {
                     prevSymbolRef.current = symbol;
+                    symbolChangedAtRef.current = Date.now();
                     // A new symbol lives in its own price range: drop any manual price zoom from the last one.
                     chartRef.current.priceScale('right').applyOptions({ autoScale: true });
                     
                     // Fit content after short delay to ensure data is rendered
                     setTimeout(() => {
                         if (chartRef.current) {
-                            // Fit time scale
-                            chartRef.current.timeScale().fitContent();
-                            
-                            // Show last 100 bars for better view
-                            const barsToShow = Math.min(100, d.length);
-                            const from = d.length - barsToShow;
-                            const to = d.length + 10;
-                            chartRef.current.timeScale().setVisibleLogicalRange({ from, to });
+                            // Show the last 100 bars, counted on the data as it is now: an older page may
+                            // already have landed in front during the delay.
+                            const length = dataLengthRef.current;
+                            const barsToShow = Math.min(100, length);
+                            chartRef.current.timeScale().setVisibleLogicalRange({ from: length - barsToShow, to: length + 10 });
                         }
                     }, 100);
                 }
@@ -1149,6 +1152,8 @@ const Chart: React.FC<ChartProps> = ({
       const ts = chartRef.current?.timeScale();
       if (!ts) return;
       const onRange = (range: { from: number; to: number } | null) => {
+          // Right after a symbol change the view jumps around while it settles; that is not the user scrolling back.
+          if (Date.now() - symbolChangedAtRef.current < SYMBOL_SETTLE_MS) return;
           if (range && range.from < OLDER_EDGE_BARS) onNeedOlderRef.current?.();
       };
       ts.subscribeVisibleLogicalRangeChange(onRange);
