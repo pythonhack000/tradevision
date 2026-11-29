@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { labelAlpha, partialPolyline, polylineLength, projectionCone, stackLabels } from './aiShapes'
+import { labelAlpha, partialPolyline, polylineLength, stackLabels } from './aiShapes'
 
 const path = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }]
 
@@ -35,14 +35,5 @@ describe('stackLabels', () => {
 
   it('leaves labels that do not touch where they are', () => {
     expect(stackLabels([50, 200], 22)).toEqual([50, 200])
-  })
-})
-
-describe('projectionCone', () => {
-  it('starts as a point at the first waypoint and widens towards the target', () => {
-    const cone = projectionCone([{ x: 0, y: 100 }, { x: 50, y: 60 }, { x: 100, y: 20 }], 30)
-    expect(cone[0]).toEqual({ x: 0, y: 100 })
-    const xs = cone.filter((p) => p.x === 100).map((p) => p.y).sort((a, b) => a - b)
-    expect(xs).toEqual([-10, 50])
   })
 })

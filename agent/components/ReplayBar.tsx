@@ -15,7 +15,8 @@ function verdictText(v: Verdict | null): string {
   if (!v) return 'Спроси Лилит, куда пойдёт цена, потом жми ▶ и смотри, права ли она.'
   if (v.status === 'pending') return `Лилит ждёт цель ${formatPrice(v.target)}: осталось ~${v.barsLeft} свеч.`
   if (v.status === 'hit') return `Лилит попала: цель ${formatPrice(v.target)} взята за ${v.bars} свеч.`
-  return `Мимо: до цели ${formatPrice(v.target)} цена не дошла, максимум был ${formatPrice(v.reached)}.`
+  if (v.reason === 'stopped') return `Мимо: цена ушла против прогноза до ${formatPrice(v.stopLevel)}, цель ${formatPrice(v.target)} не взята.`
+  return `Мимо: за отведённое время до цели ${formatPrice(v.target)} не дошло, лучшее было ${formatPrice(v.reached)}.`
 }
 
 /** Controls while replaying the past: play the hidden candles one by one and judge Lilith. */

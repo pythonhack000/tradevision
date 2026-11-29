@@ -133,18 +133,6 @@ export function stackLabels(ys: readonly number[], gap: number): number[] {
   return placed
 }
 
-/**
- * The fan of likely prices around a scenario path: a point at "now" that widens to `spread` px
- * above and below the final target. Upper edge forward, lower edge back, ready to fill.
- */
-export function projectionCone(pts: readonly Pt[], spread: number): Pt[] {
-  if (pts.length < 2) return [...pts]
-  const t = (i: number) => i / (pts.length - 1)
-  const upper = pts.map((p, i) => ({ x: p.x, y: p.y - spread * t(i) }))
-  const lower = pts.map((p, i) => ({ x: p.x, y: p.y + spread * t(i) })).reverse()
-  return [...upper, ...lower]
-}
-
 /** Handwritten label, no box: chalk-coloured script with a board-coloured halo. Anchored left or right at x, centred on y. */
 export function drawTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, alpha = 1, align: 'left' | 'right' = 'left') {
   if (!text || alpha <= 0) return
@@ -164,38 +152,28 @@ export function drawTag(ctx: CanvasRenderingContext2D, text: string, x: number, 
   ctx.restore()
 }
 
-/** Scenario path: a soft cone of likely prices, a bold line, a dot on every target and the arrow. */
+/** Scenario path: a bold line drawn leg by leg, a dot on every target and the arrowhead. No fill, no glow. */
 export function drawProjection(ctx: CanvasRenderingContext2D, pts: readonly Pt[], progress: number, color: string, width: number) {
   if (pts.length < 2) return
   const visible = partialPolyline(pts, progress)
-  const spread = Math.min(40, Math.max(10, Math.abs(pts[pts.length - 1].y - pts[0].y) * 0.25))
   ctx.save()
-  // No glow anywhere on the projection: a shadow on the translucent cone reads as a box around it.
   ctx.shadowBlur = 0
   ctx.shadowColor = 'transparent'
-  ctx.globalAlpha = Math.min(1, progress)
-  const cone = projectionCone(pts, spread)
+  // One crisp stroke: layered chalk passes on a thick line blurred into a halo.
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.setLineDash([])
+  ctx.lineWidth = width
+  ctx.strokeStyle = color
   ctx.beginPath()
-  cone.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)))
-  ctx.closePath()
-  ctx.fillStyle = withAlpha(color, 0.1)
-  ctx.fill()
-  ctx.restore()
-
-  ctx.save()
-  ctx.shadowBlur = 0
-  drawChalkPolyline(ctx, visible, color, width)
-  ctx.restore()
-
-  const reached = visible.length
-  ctx.save()
-  ctx.shadowBlur = 0
-  for (let i = 1; i < Math.min(reached, pts.length); i += 1) {
+  visible.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)))
+  ctx.stroke()
+  for (let i = 1; i < Math.min(visible.length, pts.length); i += 1) {
     ctx.beginPath()
     ctx.arc(pts[i].x, pts[i].y, 3.5, 0, Math.PI * 2)
     ctx.fillStyle = color
     ctx.fill()
   }
-  ctx.restore()
   if (progress >= 1) drawArrowHead(ctx, pts[pts.length - 2], pts[pts.length - 1], color)
+  ctx.restore()
 }

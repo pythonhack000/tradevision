@@ -25,17 +25,27 @@ describe('replay cut', () => {
 describe('judgeProjection', () => {
   const up = [{ time: 0, price: 100 }, { time: 3 * bar, price: 110 }]
 
-  it('is a hit when price touches the target in time, with the bars it took', () => {
+  it('is a hit when price touches the target before the stop, with the bars it took', () => {
     expect(judgeProjection(up, series, bar)).toEqual({ status: 'hit', target: 110, bars: 3 })
   })
 
-  it('is pending while the projection still has time', () => {
-    expect(judgeProjection(up, series.slice(0, 2), bar)).toEqual({ status: 'pending', target: 110, barsLeft: 2 })
+  it('is pending while there is still time and neither target nor stop was touched', () => {
+    expect(judgeProjection(up, series.slice(0, 2), bar)).toEqual({ status: 'pending', target: 110, barsLeft: 8 })
   })
 
-  it('is a miss when the time runs out, with how far price got', () => {
-    const tooHigh = [{ time: 0, price: 100 }, { time: 2 * bar, price: 120 }]
-    expect(judgeProjection(tooHigh, series, bar)).toEqual({ status: 'miss', target: 120, reached: 106 })
+  it('still counts a target reached after the drawn path ends, within the longer deadline', () => {
+    const slow = [{ time: 0, price: 100 }, { time: 1 * bar, price: 110 }]
+    expect(judgeProjection(slow, series, bar)).toEqual({ status: 'hit', target: 110, bars: 3 })
+  })
+
+  it('is a miss when price runs as far the other way first', () => {
+    const down = [{ time: 0, price: 100 }, { time: 2 * bar, price: 97 }]
+    expect(judgeProjection(down, series, bar)).toMatchObject({ status: 'miss', reason: 'stopped', stopLevel: 103, reached: 100 })
+  })
+
+  it('is a miss when the deadline passes with neither', () => {
+    const far = [{ time: 0, price: 100 }, { time: 1 * bar, price: 200 }]
+    expect(judgeProjection(far, series, bar)).toMatchObject({ status: 'miss', reason: 'time', reached: 111 })
   })
 
   it('judges a short projection by lows', () => {
