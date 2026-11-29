@@ -56,8 +56,18 @@ function section(title: string, body: string): string {
   return `${title}:\n${body}`
 }
 
+/**
+ * The person's capital and journal. Sent apart from the main prompt so the server can keep it
+ * away from providers that may train on prompts.
+ */
+export function buildPersonalContext(): string {
+  return [
+    section('КАПИТАЛ', capitalSummary() ?? '(активов нет)'),
+    section('ПОСЛЕДНИЕ ЗАПИСИ ЖУРНАЛА', journalSummary()),
+  ].join('\n\n')
+}
+
 export function buildAgentPrompt(page: PageSnapshot): string {
-  const capital = capitalSummary()
   const parts = [
     'Ты ИИ-агент сайта TRADEBOARD: видишь график, капитал, алерты и журнал пользователя и можешь ими управлять через команды ниже.',
     section('СЕЙЧАС НА ЭКРАНЕ', [
@@ -66,8 +76,6 @@ export function buildAgentPrompt(page: PageSnapshot): string {
     ].join('\n')),
     section('РИСУНКИ НА ГРАФИКЕ', drawingsSummary(page.drawings)),
     section(`АЛЕРТЫ ПО ${page.symbol}`, alertsSummary(page.symbol)),
-    section('КАПИТАЛ', capital ?? '(активов нет)'),
-    section('ПОСЛЕДНИЕ ЗАПИСИ ЖУРНАЛА', journalSummary()),
     COMMANDS,
     RULES,
   ]

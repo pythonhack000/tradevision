@@ -18,7 +18,7 @@ import { isDrawCommand } from '../agent/drawings';
 import { updateMessage } from '../agent/messages';
 import { parseLesson, useLesson } from '../agent/lesson';
 import { clearBoardForLesson } from '../agent/components/LessonOverlay';
-import { buildAgentPrompt } from '../agent/prompt';
+import { buildAgentPrompt, buildPersonalContext } from '../agent/prompt';
 import { ReceiptList } from '../agent/components/ReceiptList';
 import { JournalView } from '../agent/components/JournalView';
 import { AlertsView } from '../agent/components/AlertsView';
@@ -800,10 +800,10 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
         });
         aiService.setActiveProvider(activeProviderId);
       } else {
-        aiService.setActiveProvider('local');
+        aiService.setActiveProvider('cloud');
       }
 
-      const response = await aiService.chat(aiMessages, aiContext, false);
+      const response = await aiService.chat(aiMessages, aiContext, false, buildPersonalContext());
 
       const lessonSteps = parseLesson(response.text);
       const assistantMsg: AIChatMessage = {

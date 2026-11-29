@@ -7,12 +7,13 @@ import { localBreakdown, localLesson } from '../agent/localBreakdown';
  */
 
 import { CandleData } from '../types';
+import { callCloud } from './cloudAI';
 
 // ============================================================================
 // TYPES & INTERFACES
 // ============================================================================
 
-export type AIProvider = 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'cerebras' | 'local';
+export type AIProvider = 'cloud' | 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'cerebras' | 'local';
 
 export interface AIProviderConfig {
   provider: AIProvider;
@@ -61,6 +62,9 @@ export interface AIContext {
 // ============================================================================
 
 const defaultConfigs: Record<AIProvider, Partial<AIProviderConfig>> = {
+  cloud: {
+    model: 'tv-ai',
+  },
   openai: {
     model: 'gpt-4-turbo-preview',
     maxTokens: 2048,
@@ -155,6 +159,7 @@ interface RateLimitState {
 
 const rateLimits = new Map<AIProvider, RateLimitState>();
 const RATE_LIMITS: Record<AIProvider, { requests: number; window: number }> = {
+  cloud: { requests: 10, window: 60000 },
   openai: { requests: 60, window: 60000 },
   anthropic: { requests: 50, window: 60000 },
   gemini: { requests: 60, window: 60000 },
@@ -736,12 +741,20 @@ function generateLocalResponse(
 // MAIN AI SERVICE CLASS
 // ============================================================================
 
+function withPersonalContext(messages: AIMessage[], personalContext: string): AIMessage[] {
+  if (!personalContext.trim()) return messages;
+  const [first, ...rest] = messages;
+  if (first?.role === 'system') return [{ role: 'system', content: `${first.content}\n\n${personalContext}` }, ...rest];
+  return [{ role: 'system', content: personalContext }, ...messages];
+}
+
 export class AIService {
   private configs: Map<AIProvider, AIProviderConfig> = new Map();
-  private activeProvider: AIProvider = 'local';
+  private activeProvider: AIProvider = 'cloud';
   
   constructor() {
-    // Initialize with local provider always available
+    // The server AI is the default; the local analyzer is always there as the last resort.
+    this.configs.set('cloud', { provider: 'cloud', enabled: true, priority: 0, ...defaultConfigs.cloud });
     this.configs.set('local', {
       provider: 'local',
       enabled: true,
@@ -804,8 +817,17 @@ export class AIService {
   async chat(
     messages: AIMessage[],
     context?: AIContext,
-    useCache: boolean = true
+    useCache: boolean = true,
+    personalContext: string = ''
   ): Promise<AIResponse> {
+    if (this.activeProvider === 'cloud') {
+      // The server keeps personalContext away from providers that may train on prompts.
+      const cloud = await callCloud(messages, personalContext, context?.symbol ?? null);
+      return cloud ?? generateLocalResponse(messages, context);
+    }
+    // The user's own key or local model: their data goes where they chose.
+    messages = withPersonalContext(messages, personalContext);
+
     // Check cache
     if (useCache) {
       const cacheKey = getCacheKey(messages, context);

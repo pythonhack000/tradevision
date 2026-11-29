@@ -1,9 +1,9 @@
 import { create } from 'zustand'
 import { useAlerts, type AgentAlert } from './alerts'
+import { deviceKey, read, write } from './deviceKey'
 
 /** Edge function that stores alerts server-side and links Telegram. */
 const API_URL = import.meta.env.VITE_TV_API_URL ?? 'https://fzxsjayanbuteheazmxe.supabase.co/functions/v1/tv-api'
-const KEY_STORAGE = 'tb.cloud.deviceKey'
 const ENABLED_STORAGE = 'tb.cloud.enabled'
 const SYNC_DEBOUNCE_MS = 1500
 const RESYNC_MS = 5 * 60_000
@@ -15,33 +15,6 @@ const SYMBOL = /^[A-Z0-9]{3,15}$/
 const ERRORS: Record<string, string> = {
   bot_not_configured: 'Бот ещё не настроен на сервере: нужен токен в секретах Supabase.',
   server_error: 'Сервер алертов ответил ошибкой, попробуй позже.',
-}
-
-function read(key: string): string | null {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-
-function write(key: string, value: string | null) {
-  try {
-    if (value === null) localStorage.removeItem(key)
-    else localStorage.setItem(key, value)
-  } catch (error) {
-    console.warn('Cloud alert setting not saved', error)
-  }
-}
-
-/** Random per-browser key; the server only ever stores its hash. */
-function deviceKey(): string {
-  const saved = read(KEY_STORAGE)
-  if (saved) return saved
-  const bytes = crypto.getRandomValues(new Uint8Array(32))
-  const key = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-  write(KEY_STORAGE, key)
-  return key
 }
 
 async function call<T>(action: string, extra: Record<string, unknown> = {}): Promise<T> {
