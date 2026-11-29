@@ -22,7 +22,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Anton&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Anton&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
     <script>
         tailwind.config = {
             theme: {
@@ -63,6 +63,15 @@
             line-height: 1;
             font-variant-numeric: tabular-nums;
         }
+        /* Wallet cards lean toward the pointer, with a glare where the light hits. */
+        .tb-wallet-tile { transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 120ms ease-out, border-color 150ms ease; will-change: transform; }
+        .tb-wallet-glare { background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255,255,255,0.13), transparent 55%); }
+        .tb-wallet-flash { animation: tb-wallet-flash 2.2s var(--tb-ease, ease-out); }
+        @keyframes tb-wallet-flash { 0% { box-shadow: 0 0 0 0 var(--tb-money); } 15% { box-shadow: 0 0 0 3px var(--tb-money), 0 0 28px var(--tb-money); } 100% { box-shadow: 0 0 0 0 transparent; } }
+        @media (prefers-reduced-motion: reduce) { .tb-wallet-tile { transform: none; } .tb-wallet-flash { animation: none; } }
+        /* "Скрыть суммы" on the capital screen: blur every amount, unblur under the pointer. */
+        .tb-private [data-money] { filter: blur(9px); transition: filter var(--tb-fast, 150ms) ease; }
+        .tb-private [data-money]:hover { filter: none; }
         .tb-hud-money.is-negative { color: var(--accent-red); }
         .num { font-variant-numeric: tabular-nums; }
 
@@ -84,16 +93,17 @@
             .tb-star.is-on, .tb-live-dot { animation: none; }
         }
 
-        /* Dark theme (default) - Monochrome style */
+        /* Dark theme (default): a black board. The AI writes on it in chalk. */
         :root, .dark {
-            --bg-primary: #000000;
-            --bg-secondary: #0a0a0a;
-            --bg-panel: #0f0f0f;
-            --bg-tertiary: #141414;
-            --border-color: #141414;
-            --border-primary: #141414;
-            --text-primary: #ffffff;
-            --text-secondary: #666666;
+            --bg-primary: #0a0a0a;
+            --bg-secondary: #101010;
+            --bg-panel: #141414;
+            --bg-tertiary: #181818;
+            --border-color: #1e1e1e;
+            --border-primary: #1e1e1e;
+            --text-primary: #eeede6;
+            --text-secondary: #7a7a7a;
+            --chalk: #eeede6;
             --accent-bullish: #26a69a;
             --accent-bearish: #ef5350;
             --accent-blue: #8a8a8a;

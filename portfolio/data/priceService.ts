@@ -7,7 +7,8 @@ const CACHE_PREFIX = 'tb.quote.'
 
 const METAL_URL = 'https://api.gold-api.com/price/'
 const FX_URL = 'https://open.er-api.com/v6/latest/USD'
-const BINANCE_TICKER_URL = 'https://api.binance.com/api/v3/ticker/price'
+const BINANCE_24H_URL = 'https://api.binance.com/api/v3/ticker/24hr'
+const STABLECOINS = new Set(['USDT', 'USDC', 'FDUSD', 'DAI'])
 
 export type RatesQuote = { rates: Rates; source: string; asOf: number }
 
@@ -23,8 +24,11 @@ export type PriceService = {
   metals(): Promise<MetalsQuote>
   rates(): Promise<RatesQuote>
   /** USD prices for crypto symbols like BTC, ETH. */
-  crypto(symbols: readonly string[]): Promise<{ prices: Record<string, number>; source: string; asOf: number }>
+  crypto(symbols: readonly string[]): Promise<CryptoQuote>
 }
+
+/** Last price and the price 24 hours ago, both USD, keyed by symbol. */
+export type CryptoQuote = { prices: Record<string, number>; open24h: Record<string, number>; source: string; asOf: number }
 
 type Deps = { fetcher?: typeof fetch; now?: () => number; ttlMs?: number; timeoutMs?: number }
 
@@ -128,19 +132,23 @@ export function createPriceService({
         return { rates, source: 'open.er-api.com', asOf: now() }
       }),
     crypto: (symbols) => {
-      const list = [...new Set(symbols.map((s) => s.toUpperCase()))].sort()
-      if (list.length === 0) return Promise.resolve({ prices: {}, source: 'binance', asOf: now() })
+      const all = [...new Set(symbols.map((s) => s.toUpperCase()))].sort()
+      // Dollar stablecoins are worth $1 by design, and "USDTUSDT" is not a pair: one bad pair fails Binance's whole batch.
+      const stable = Object.fromEntries(all.filter((s) => STABLECOINS.has(s)).map((s) => [s, 1]))
+      const list = all.filter((s) => !STABLECOINS.has(s))
+      if (list.length === 0) return Promise.resolve({ prices: stable, open24h: stable, source: 'binance', asOf: now() })
       return cached(`crypto.${list.join(',')}`, async () => {
         const pairs = JSON.stringify(list.map((s) => `${s}USDT`))
-        const body = (await getJson(`${BINANCE_TICKER_URL}?symbols=${encodeURIComponent(pairs)}`)) as unknown
+        // The 24h ticker gives the current price and the price a day ago in one call.
+        const body = (await getJson(`${BINANCE_24H_URL}?type=MINI&symbols=${encodeURIComponent(pairs)}`)) as unknown
         if (!Array.isArray(body)) throw new Error('Malformed crypto response')
-        const prices = Object.fromEntries(
-          body
-            .filter((t): t is { symbol: string; price: string } => typeof t?.symbol === 'string')
-            .map((t) => [t.symbol.replace(/USDT$/, ''), Number(t.price)])
-            .filter(([, p]) => Number.isFinite(p)),
-        )
-        return { prices, source: 'binance', asOf: now() }
+        const rows = body
+          .filter((t): t is { symbol: string; lastPrice: string; openPrice: string } => typeof t?.symbol === 'string')
+          .map((t) => ({ sym: t.symbol.replace(/USDT$/, ''), last: Number(t.lastPrice), open: Number(t.openPrice) }))
+          .filter((r) => Number.isFinite(r.last) && r.last > 0)
+        const prices = Object.fromEntries(rows.map((r) => [r.sym, r.last]))
+        const open24h = Object.fromEntries(rows.filter((r) => r.open > 0).map((r) => [r.sym, r.open]))
+        return { prices: { ...prices, ...stable }, open24h: { ...open24h, ...stable }, source: 'binance', asOf: now() }
       })
     },
   }

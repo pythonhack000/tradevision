@@ -3,10 +3,11 @@ import React, { useEffect, useRef, useState } from 'react'
 const HUD_DIGITS = 8
 const COUNT_MS = 900
 
-export function hudMoney(amount: number): string {
+/** `prefix` is the currency mark: "$" by default, "SM" for somoni. */
+export function hudMoney(amount: number, prefix = '$'): string {
   const whole = Math.round(Math.abs(amount))
   const digits = String(whole).padStart(HUD_DIGITS, '0')
-  return `${amount < 0 ? '-' : ''}$${digits}`
+  return `${amount < 0 ? '-' : ''}${prefix}${digits}`
 }
 
 function prefersReducedMotion(): boolean {
@@ -14,7 +15,7 @@ function prefersReducedMotion(): boolean {
 }
 
 /** Game-HUD money counter: ticks from the previous value to the new one, like cash counting up. */
-export function MoneyHud({ amount, className = '' }: { amount: number; className?: string }) {
+export function MoneyHud({ amount, className = '', prefix = '$' }: { amount: number; className?: string; prefix?: string }) {
   const [shown, setShown] = useState(amount)
   const from = useRef(amount)
 
@@ -42,8 +43,8 @@ export function MoneyHud({ amount, className = '' }: { amount: number; className
   }, [amount])
 
   return (
-    <span className={`tb-hud-money ${amount < 0 ? 'is-negative' : ''} ${className}`} aria-label={hudMoney(amount)} role="text">
-      {hudMoney(shown)}
+    <span className={`tb-hud-money ${amount < 0 ? 'is-negative' : ''} ${className}`} aria-label={hudMoney(amount, prefix)} role="text">
+      {hudMoney(shown, prefix)}
     </span>
   )
 }

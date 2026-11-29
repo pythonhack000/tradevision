@@ -12,34 +12,54 @@ interface DrawingSettingsPopupProps {
     onClose: () => void;
 }
 
+/** Transparent-looking checkerboard behind the fill swatch, so opacity is visible. */
+const CHECKER = { backgroundImage: 'repeating-conic-gradient(#4a4a4a 0 25%, #2a2a2a 0 50%)', backgroundSize: '8px 8px' }
+/** Fill palette: the saturated and two softer rows of the line palette. */
+const FILL_ROWS = [
+    ['#f23645', '#ff9800', '#ffeb3b', '#4caf50', '#089981', '#00bcd4', '#2962ff', '#673ab7', '#9c27b0', '#e91e63'],
+    ['#f77c80', '#ffb74d', '#fff176', '#81c784', '#42bda8', '#4dd0e1', '#5b9cf6', '#9575cd', '#ba68c8', '#f06292'],
+    ['#ffffff', '#dbdbdb', '#b8b8b8', '#9c9c9c', '#808080', '#636363', '#4a4a4a', '#2e2e2e', '#0f0f0f', '#000000'],
+]
+
+function withAlpha(hex: string, alpha: number): string {
+    const n = parseInt(hex.replace('#', '').slice(0, 6), 16)
+    return Number.isNaN(n) ? hex : `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`
+}
+
+/** Bar width used to keep it inside the window. */
+const POPUP_WIDTH_PX = 440;
+const FILLABLE = new Set(['rectangle', 'ellipse', 'triangle']);
+
 const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
     drawing, position, onUpdate, onDelete, onDuplicate, onClose
 }) => {
     const { style } = drawing;
     const toolbarRef = useRef<HTMLDivElement>(null);
     
-    // Load saved position from localStorage or use default (top center)
-    const getInitialPosition = () => {
-        const saved = localStorage.getItem('tv_drawing_settings_pos');
-        if (saved) {
-            try {
-                return JSON.parse(saved);
-            } catch { }
-        }
-        // Default position: top center
-        return { x: Math.max(10, window.innerWidth / 2 - 200), y: 60 };
-    };
-    
-    // Dragging state - position is independent of drawing position
-    const [pos, setPos] = useState(getInitialPosition);
+    // Sits next to the selected shape; once dragged by hand it stays where it was put.
+    const clamp = (p: { x: number; y: number }) => ({
+        x: Math.max(8, Math.min(window.innerWidth - POPUP_WIDTH_PX, p.x)),
+        y: Math.max(8, Math.min(window.innerHeight - 60, p.y)),
+    });
+    const [pos, setPos] = useState(() => clamp(position));
     const [isDragging, setIsDragging] = useState(false);
     const dragOffset = useRef({ x: 0, y: 0 });
-    
+    const wasDragged = useRef(false);
+
+    useEffect(() => { wasDragged.current = false; }, [drawing.id]);
+    useEffect(() => {
+        if (!wasDragged.current) setPos(clamp(position));
+    }, [drawing.id, position.x, position.y]); // eslint-disable-line react-hooks/exhaustive-deps -- clamp reads window only
+
     // Dropdowns
     const [showColorPicker, setShowColorPicker] = useState(false);
     const [showWidthPicker, setShowWidthPicker] = useState(false);
     const [showStylePicker, setShowStylePicker] = useState(false);
     const [showFillMenu, setShowFillMenu] = useState(false);
+
+    const fillHex = style.fillColor?.startsWith('#') ? style.fillColor : '#ffffff';
+    const fillOpacity = style.fillOpacity ?? 0.2;
+    const isFilled = style.fillEnabled !== false;
 
     const updateStyle = (updates: Partial<DrawingStyle>) => {
         onUpdate(drawing.id, { style: { ...style, ...updates } });
@@ -103,10 +123,8 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
             if (isDragging) {
                 const newX = Math.max(0, Math.min(window.innerWidth - 400, e.clientX - dragOffset.current.x));
                 const newY = Math.max(0, Math.min(window.innerHeight - 50, e.clientY - dragOffset.current.y));
-                const newPos = { x: newX, y: newY };
-                setPos(newPos);
-                // Save position immediately during drag
-                localStorage.setItem('tv_drawing_settings_pos', JSON.stringify(newPos));
+                wasDragged.current = true;
+                setPos({ x: newX, y: newY });
             }
         };
 
@@ -115,10 +133,8 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                 const touch = e.touches[0];
                 const newX = Math.max(0, Math.min(window.innerWidth - 400, touch.clientX - dragOffset.current.x));
                 const newY = Math.max(0, Math.min(window.innerHeight - 50, touch.clientY - dragOffset.current.y));
-                const newPos = { x: newX, y: newY };
-                setPos(newPos);
-                // Save position immediately during drag
-                localStorage.setItem('tv_drawing_settings_pos', JSON.stringify(newPos));
+                wasDragged.current = true;
+                setPos({ x: newX, y: newY });
             }
         };
 
@@ -165,7 +181,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
     return (
         <div
             ref={toolbarRef}
-            className="fixed bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-lg shadow-xl z-[60] select-none"
+            className="fixed tb-keep-border bg-[#121212] border border-white/[0.08] rounded-lg shadow-xl z-[60] select-none"
             style={{
                 left: `${pos.x}px`,
                 top: `${pos.y}px`,
@@ -210,7 +226,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                     </button>
                     
                     {showColorPicker && (
-                        <div className="absolute top-full left-0 mt-1 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-lg p-2 shadow-xl z-[70]">
+                        <div className="absolute top-full left-0 mt-1 tb-keep-border bg-[#121212] border border-white/[0.08] rounded-lg p-2 shadow-xl z-[70]">
                             <div className="flex flex-col gap-0.5">
                                 {colorRows.map((row, rowIndex) => (
                                     <div key={rowIndex} className={`flex gap-0.5 ${rowIndex === 2 ? 'mt-2' : ''}`}>
@@ -253,7 +269,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                     </button>
                     
                     {showWidthPicker && (
-                        <div className="absolute top-full left-0 mt-1 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-lg p-2 shadow-xl z-[70] min-w-[100px]">
+                        <div className="absolute top-full left-0 mt-1 tb-keep-border bg-[#121212] border border-white/[0.08] rounded-lg p-2 shadow-xl z-[70] min-w-[100px]">
                             {lineWidths.map((width) => (
                                 <button
                                     key={width}
@@ -295,7 +311,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                     </button>
                     
                     {showStylePicker && (
-                        <div className="absolute top-full left-0 mt-1 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-lg p-2 shadow-xl z-[70] min-w-[100px]">
+                        <div className="absolute top-full left-0 mt-1 tb-keep-border bg-[#121212] border border-white/[0.08] rounded-lg p-2 shadow-xl z-[70] min-w-[100px]">
                             {lineStyles.map((ls) => (
                                 <button
                                     key={ls.value}
@@ -320,55 +336,41 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                     )}
                 </div>
 
-                {/* Settings (for rectangle fill) */}
-                {drawing.tool === 'rectangle' && (
+                {/* Fill: a swatch of the real fill colour, palette, opacity, or no fill */}
+                {FILLABLE.has(drawing.tool) && (
                     <div className="relative px-1 border-l border-[var(--border-color)]">
                         <button
-                            onClick={() => {
-                                closeAllDropdowns();
-                                setShowFillMenu(!showFillMenu);
-                            }}
-                            className="p-2 rounded hover:bg-[#2a2a2a] transition-colors"
-                            title="Заливка"
+                            onClick={() => { closeAllDropdowns(); setShowFillMenu(!showFillMenu); }}
+                            className="flex items-center gap-1.5 p-2 rounded hover:bg-[#2a2a2a] transition-colors"
+                            title="Заливка" aria-label="Заливка фигуры"
                         >
-                            <Settings2 className="w-5 h-5" />
+                            <span className="relative w-5 h-5 rounded-[4px] border border-white/30 overflow-hidden" style={CHECKER}>
+                                <span className="absolute inset-0" style={{ backgroundColor: isFilled ? withAlpha(fillHex, fillOpacity) : 'transparent' }} />
+                            </span>
+                            <span className="text-[12px] text-white/70">Заливка</span>
                         </button>
-                        
+
                         {showFillMenu && (
-                            <div className="absolute top-full right-0 mt-1 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-lg p-3 shadow-xl z-[70] w-48">
-                                <div className="flex items-center justify-between mb-2">
-                                    <span className="text-xs text-[var(--text-secondary)]">Заливка</span>
-                                    <label className="relative inline-flex items-center cursor-pointer">
-                                        <input type="checkbox" checked={style.fillEnabled !== false}
-                                            onChange={() => updateStyle({ fillEnabled: !style.fillEnabled })}
-                                            className="sr-only peer" />
-                                        <div className="w-8 h-4 bg-[#333] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-gray-500"></div>
-                                    </label>
+                            <div className="absolute top-full right-0 mt-1 w-[248px] tb-keep-border bg-[#121212] border border-white/[0.08] rounded-lg p-3 shadow-xl z-[70]">
+                                <div className="grid grid-cols-10 gap-1">
+                                    {FILL_ROWS.flat().map((c) => (
+                                        <button key={c} type="button" aria-label={`Заливка ${c}`}
+                                            onClick={() => updateStyle({ fillColor: c, fillEnabled: true })}
+                                            className={`w-[19px] h-[19px] rounded-[3px] border ${isFilled && fillHex.toLowerCase() === c ? 'border-white' : 'border-transparent hover:border-white/50'}`}
+                                            style={{ backgroundColor: c }} />
+                                    ))}
                                 </div>
-                                
-                                {style.fillEnabled !== false && (
-                                    <>
-                                        <div className="flex items-center gap-2 mb-2">
-                                            <div className="relative w-6 h-6 rounded border border-[var(--border-color)] cursor-pointer"
-                                                style={{ backgroundColor: getHexColor(style.fillColor) }}>
-                                                <input type="color" value={getHexColor(style.fillColor)}
-                                                    onChange={(e) => updateStyle({ fillColor: e.target.value })}
-                                                    className="absolute opacity-0 w-full h-full cursor-pointer" />
-                                            </div>
-                                            <span className="text-xs text-[var(--text-secondary)]">Цвет</span>
-                                        </div>
-                                        
-                                        <div className="flex items-center gap-2">
-                                            <input type="range" min="0" max="0.5" step="0.01"
-                                                value={style.fillOpacity ?? 0.2}
-                                                onChange={(e) => updateStyle({ fillOpacity: parseFloat(e.target.value) })}
-                                                className="flex-1 h-1 bg-[#333] rounded-lg appearance-none cursor-pointer" />
-                                            <span className="text-xs text-[var(--text-secondary)] w-8">
-                                                {Math.round((style.fillOpacity ?? 0.2) * 100)}%
-                                            </span>
-                                        </div>
-                                    </>
-                                )}
+                                <label className="mt-3 flex items-center gap-2 text-[12px] text-white/60">
+                                    Прозрачность
+                                    <input type="range" min="0.05" max="0.8" step="0.05" value={fillOpacity}
+                                        onChange={(e) => updateStyle({ fillOpacity: parseFloat(e.target.value), fillEnabled: true })}
+                                        className="flex-1 accent-[var(--tb-accent)]" />
+                                    <span className="w-9 text-right tabular-nums">{Math.round(fillOpacity * 100)}%</span>
+                                </label>
+                                <button type="button" onClick={() => updateStyle({ fillEnabled: false })}
+                                    className={`mt-3 w-full rounded-md border py-1.5 text-[12px] ${isFilled ? 'border-white/10 text-white/60 hover:text-white' : 'border-white/40 text-white'}`}>
+                                    Без заливки
+                                </button>
                             </div>
                         )}
                     </div>
@@ -389,7 +391,7 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
                         </button>
                         
                         {showFillMenu && (
-                            <div className="absolute top-full right-0 mt-1 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-lg p-3 shadow-xl z-[70] w-56 space-y-2">
+                            <div className="absolute top-full right-0 mt-1 tb-keep-border bg-[#121212] border border-white/[0.08] rounded-lg p-3 shadow-xl z-[70] w-56 space-y-2">
                                 <div className="text-[10px] font-semibold text-[var(--text-primary)] mb-1">
                                     {drawing.tool === 'longPosition' ? '🟢 Long Position' : '🔴 Short Position'}
                                 </div>

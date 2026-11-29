@@ -9,9 +9,24 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { sfx } from '../portfolio/sound/sfx';
 import { useAIStore, AVAILABLE_MODELS, type AIChatMessage, type KnowledgeLibrary, type KnowledgeEntry, type AIProviderSetup } from '../store/aiStore';
-import { aiService, type AIProvider, type AIMessage, type AIContext, getTradingSystemPrompt } from '../services/aiProviders';
+import { aiService, type AIProvider, type AIMessage, type AIContext } from '../services/aiProviders';
 import { analyzeChart, analysisToContext, type ChartAnalysisResult } from '../services/chartAnalysis';
-import type { CandleData, AIDrawCommand } from '../types';
+import type { CandleData } from '../types';
+import { parseCommands, stripCommands, type ParsedCommand } from '../agent/commands';
+import { runCommand, undoReceipt, type AgentHost, type Receipt } from '../agent/executor';
+import { isDrawCommand } from '../agent/drawings';
+import { updateMessage } from '../agent/messages';
+import { parseLesson, useLesson } from '../agent/lesson';
+import { clearBoardForLesson } from '../agent/components/LessonOverlay';
+import { buildAgentPrompt } from '../agent/prompt';
+import { ReceiptList } from '../agent/components/ReceiptList';
+import { JournalView } from '../agent/components/JournalView';
+import { AlertsView } from '../agent/components/AlertsView';
+import { RichText } from '../agent/components/RichText';
+import { MarketStrip } from '../agent/components/MarketStrip';
+import { followUps } from '../agent/followUps';
+import { useAlerts } from '../agent/alerts';
+import { radio } from '../portfolio/sound/radio';
 
 // ============================================================================
 // PROPS & TYPES
@@ -23,35 +38,29 @@ interface UltimateAIPanelProps {
   currentTimeframe: string;
   currentPrice: number;
   chartData: CandleData[];
-  onDrawCommand: (command: AIDrawCommand) => void;
+  /** Live handle on the page; read at call time so commands always see the current chart. */
+  hostRef: React.RefObject<AgentHost>;
+  /** A prompt another part of the page wants sent, e.g. "discuss the briefing". */
+  queuedPrompt?: string | null;
+  onPromptTaken?: () => void;
   onClose?: () => void;
 }
 
-type PanelView = 'chat' | 'settings';
+type PanelView = 'chat' | 'journal' | 'alerts' | 'settings';
+const TABS: { id: Exclude<PanelView, 'settings'>; label: string }[] = [
+  { id: 'chat', label: 'Чат' },
+  { id: 'journal', label: 'Журнал' },
+  { id: 'alerts', label: 'Алерты' },
+];
 
-// ============================================================================
-// COMMAND PARSERS
-// ============================================================================
+/** Delay between a tag appearing in the typed text and its action, so the eye follows the words. */
+const COMMAND_DELAY_MS = 300;
+const HISTORY_MESSAGES = 8;
+/** Receipt key of the automatic board wipe before a reply's first drawing. */
+const AUTO_CLEAR_KEY = 'auto-clear';
+const LESSON_PROMPT = 'Урок: объясни этот график как новичку, по шагам прямо на графике.';
+const COMPOSER_MAX_PX = 120;
 
-function parseDrawCommands(text: string): AIDrawCommand[] {
-  const commands: AIDrawCommand[] = [];
-  const horizontalRegex = /\[DRAW:HORIZONTAL:([\d.]+)\]/g;
-  const zoneRegex = /\[DRAW:ZONE:([\d.]+):([\d.]+):(SUPPLY|DEMAND)\]/g;
-  const trendlineRegex = /\[DRAW:TRENDLINE:([\d.]+):([\d.]+)\]/g;
-  let match;
-  while ((match = horizontalRegex.exec(text)) !== null) commands.push({ type: 'HORIZONTAL', value: parseFloat(match[1]) });
-  while ((match = zoneRegex.exec(text)) !== null) commands.push({ type: 'ZONE', priceTop: parseFloat(match[1]), priceBottom: parseFloat(match[2]), zoneType: match[3] as 'SUPPLY' | 'DEMAND' });
-  while ((match = trendlineRegex.exec(text)) !== null) commands.push({ type: 'TRENDLINE', startPrice: parseFloat(match[1]), endPrice: parseFloat(match[2]) });
-  return commands;
-}
-
-function cleanAllCommands(text: string): string {
-  return text
-    .replace(/\[DRAW:HORIZONTAL:[\d.]+\]/g, '')
-    .replace(/\[DRAW:ZONE:[\d.]+:[\d.]+:(SUPPLY|DEMAND)\]/g, '')
-    .replace(/\[DRAW:TRENDLINE:[\d.]+:[\d.]+\]/g, '')
-    .trim();
-}
 
 // ============================================================================
 // SVG ICONS — Refined minimal icons
@@ -110,34 +119,34 @@ const AITraderIcon: React.FC<{ size?: number; className?: string }> = ({ size = 
 // TYPING ANIMATION
 // ============================================================================
 
-const AnimatedTyping: React.FC<{ text: string; speed?: number; onComplete?: () => void; onDrawCommand?: (cmd: AIDrawCommand) => void }> = ({ text, speed = 10, onComplete, onDrawCommand }) => {
+const AnimatedTyping: React.FC<{ text: string; speed?: number; onComplete?: () => void; onCommand?: (cmd: ParsedCommand) => void }> = ({ text, speed = 10, onComplete, onCommand }) => {
   const [displayed, setDisplayed] = useState('');
   const indexRef = useRef(0);
-  const drawCommandsExecuted = useRef(new Set<string>());
+  const seen = useRef(new Set<string>());
 
-  useEffect(() => { setDisplayed(''); indexRef.current = 0; drawCommandsExecuted.current = new Set(); }, [text]);
+  useEffect(() => { setDisplayed(''); indexRef.current = 0; seen.current = new Set(); }, [text]);
   useEffect(() => {
     if (indexRef.current >= text.length) { onComplete?.(); return; }
     const timer = setInterval(() => {
       indexRef.current++;
       const current = text.slice(0, indexRef.current);
       setDisplayed(current);
-      if (onDrawCommand) {
-        const commands = parseDrawCommands(current);
-        for (const cmd of commands) {
-          const key = JSON.stringify(cmd);
-          if (!drawCommandsExecuted.current.has(key)) { drawCommandsExecuted.current.add(key); setTimeout(() => onDrawCommand(cmd), 300); }
+      if (onCommand) {
+        for (const parsed of parseCommands(current)) {
+          if (seen.current.has(parsed.key)) continue;
+          seen.current.add(parsed.key);
+          setTimeout(() => onCommand(parsed), COMMAND_DELAY_MS);
         }
       }
       if (indexRef.current >= text.length) { clearInterval(timer); onComplete?.(); }
     }, speed);
     return () => clearInterval(timer);
-  }, [text, speed, onComplete, onDrawCommand]);
+  }, [text, speed, onComplete, onCommand]);
 
   return (
-    <div className="whitespace-pre-wrap">
-      {cleanAllCommands(displayed)}
-      {indexRef.current < text.length && <span className="inline-block w-1.5 h-4 bg-white/50 animate-pulse ml-0.5 rounded-sm" />}
+    <div>
+      <RichText text={stripCommands(displayed)} />
+      {indexRef.current < text.length && <span className="tb-caret" aria-hidden="true" />}
     </div>
   );
 };
@@ -635,11 +644,15 @@ const SettingToggle: React.FC<{ label: string; value: boolean; onChange: (v: boo
 // ============================================================================
 
 const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
-  isVisible, currentSymbol, currentTimeframe, currentPrice, chartData, onDrawCommand, onClose,
+  isVisible, currentSymbol, currentTimeframe, currentPrice, chartData, hostRef, queuedPrompt, onPromptTaken, onClose,
 }) => {
   const [view, setView] = useState<PanelView>('chat');
   const [input, setInput] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
+  /** Reply still being typed out; its commands are firing as the text appears. */
+  const [typingId, setTypingId] = useState<string | null>(null);
+  /** "messageId|tag" pairs already started, so a remount never runs a command twice. */
+  const startedCommands = useRef(new Set<string>());
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const hasOpenedBefore = useRef(false);
@@ -685,23 +698,61 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
     }
   }, [activeChatId, chatHistory]);
 
-  const setMessages = useCallback((updater: (AIChatMessage & any)[] | ((prev: (AIChatMessage & any)[]) => (AIChatMessage & any)[])) => {
+  // The updater always gets the messages as they are in the store right now. Using the render-time
+  // list here made the AI reply overwrite the user's own message that was added a moment before.
+  const setMessages = useCallback((updater: AIChatMessage[] | ((prev: AIChatMessage[]) => AIChatMessage[])) => {
     if (!activeChatId) return;
-    const newMsgs = typeof updater === 'function' ? updater(messages) : updater;
     useAIStore.setState(s => ({
-      chatHistory: s.chatHistory.map(c => c.id === activeChatId ? { ...c, messages: newMsgs, updatedAt: Date.now() } : c)
+      chatHistory: s.chatHistory.map(c => {
+        if (c.id !== activeChatId) return c;
+        const next = typeof updater === 'function' ? updater(c.messages as AIChatMessage[]) : updater;
+        return { ...c, messages: next, updatedAt: Date.now() };
+      }),
     }));
-  }, [activeChatId, messages]);
+  }, [activeChatId]);
 
   const activeModel = getActiveModel();
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
 
   const starters = useMemo(() => [
-    { icon: <IconChart />, label: 'Full analysis with levels', prompt: 'Give me your full analysis on this chart. What do you see? Draw the key levels.' },
-    { icon: <IconTarget />, label: 'Find key levels', prompt: 'What are the key support and resistance levels here right now? Draw them on the chart with the reasoning.' },
-    { icon: <IconLayers />, label: 'Smart Money breakdown', prompt: 'Break down the Smart Money structure — order blocks, FVGs, liquidity pools. Draw the key zones.' },
+    { icon: <IconChart />, label: 'Урок: объясни этот график как новичку', prompt: LESSON_PROMPT },
+    { icon: <IconChart />, label: 'Полный разбор с уровнями', prompt: 'Разбери график: тренд, ключевые уровни и зоны. Нарисуй главное.' },
+    { icon: <IconTarget />, label: 'Сетап со стопом и алертом', prompt: 'Есть тут нормальный сетап? Если да, нарисуй позицию со стопом и тейком и поставь алерт на вход. Если нет, скажи честно.' },
+    { icon: <IconLayers />, label: 'Проверить мой капитал', prompt: 'Посмотри мой капитал: где перекос, что рискованно, что бы ты поменял?' },
+    { icon: <IconChart />, label: 'Записать план в журнал', prompt: 'Составь короткий план по текущему графику (уровни, где вход, где стоп, что его отменяет) и запиши его в журнал.' },
   ], []);
+
+  // Music steps back while the agent talks, like a radio host over a track.
+  const isSpeaking = isProcessing || typingId !== null;
+  useEffect(() => {
+    radio.duck('voice', isSpeaking);
+    return () => radio.duck('voice', false);
+  }, [isSpeaking]);
+
+  const runAgentCommand = useCallback(async (messageId: string, parsed: ParsedCommand) => {
+    const startedKey = `${messageId}|${parsed.key}`;
+    if (startedCommands.current.has(startedKey)) return;
+    startedCommands.current.add(startedKey);
+    // A fresh breakdown starts on a clean board: wipe the previous reply's drawings once, undoable.
+    const clearKey = `${messageId}|${AUTO_CLEAR_KEY}`;
+    if (isDrawCommand(parsed.command) && !startedCommands.current.has(clearKey)) {
+      startedCommands.current.add(clearKey);
+      const cleared = await runCommand(AUTO_CLEAR_KEY, { type: 'CLEAR_AI' }, hostRef.current);
+      if (cleared.ok) updateMessage(messageId, (m) => ({ ...m, receipts: [...(m.receipts ?? []), cleared] }));
+    }
+    const receipt = await runCommand(parsed.key, parsed.command, hostRef.current);
+    updateMessage(messageId, (m) => ({ ...m, receipts: [...(m.receipts ?? []).filter((r) => r.key !== receipt.key), receipt] }));
+  }, [hostRef]);
+
+  const undoAgentReceipt = useCallback(async (messageId: string, receipt: Receipt) => {
+    if (!receipt.undo) return;
+    const isUndone = await undoReceipt(receipt.undo, hostRef.current);
+    if (!isUndone) return;
+    updateMessage(messageId, (m) => ({
+      ...m, receipts: (m.receipts ?? []).map((r) => (r.key === receipt.key ? { ...r, undone: true } : r)),
+    }));
+  }, [hostRef]);
 
   const handleSend = useCallback(async (text?: string) => {
     const messageText = text || input.trim();
@@ -714,29 +765,30 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
     setMessages(prev => [...prev, userMsg]);
 
     try {
-      let systemContent = '';
       let analysis: ChartAnalysisResult | null = null;
+      if (useChartContext && chartData?.length > 10) analysis = analyzeChart(chartData);
 
-      if (useChartContext && chartData?.length > 10) {
-        analysis = analyzeChart(chartData);
-        systemContent += analysisToContext(analysis);
-      }
-      if (useLibraryContext) systemContent += getEnabledLibraryContext();
+      const host = hostRef.current;
+      const systemPrompt = buildAgentPrompt({
+        symbol: currentSymbol,
+        timeframe: currentTimeframe,
+        price: currentPrice,
+        drawings: host.drawingsOf(currentSymbol),
+        indicatorsOn: host.indicatorsOn(),
+        chartAnalysis: analysis ? analysisToContext(analysis) : undefined,
+        library: useLibraryContext ? getEnabledLibraryContext() : undefined,
+      });
 
       const aiContext: AIContext = {
         symbol: currentSymbol, timeframe: currentTimeframe, currentPrice,
         candles: chartData?.slice(-100),
       };
 
-      const aiMessages: AIMessage[] = [
-        { role: 'system', content: getTradingSystemPrompt(aiContext) + systemContent + `\n\nWhen referencing price levels, use chart commands: [DRAW:HORIZONTAL:PRICE] for a level, [DRAW:ZONE:LOW:HIGH:SUPPLY] or [DRAW:ZONE:LOW:HIGH:DEMAND] for a zone, [DRAW:TRENDLINE:STARTPRICE:ENDPRICE] for a trendline. This is an educational tool — never present analysis as a buy/sell signal or guaranteed outcome.` },
-      ];
-      for (const msg of messages.slice(-8)) aiMessages.push({ role: msg.role as 'user' | 'assistant', content: msg.content });
+      const aiMessages: AIMessage[] = [{ role: 'system', content: systemPrompt }];
+      for (const msg of messages.slice(-HISTORY_MESSAGES)) aiMessages.push({ role: msg.role as 'user' | 'assistant', content: msg.content });
       aiMessages.push({ role: 'user', content: messageText });
 
-      // Configure the AI service with the selected provider
       const providerSetup = useAIStore.getState().providers.find(p => p.provider === activeProviderId);
-      console.log('[AI] Provider:', activeProviderId, 'Model:', activeModel?.model, 'HasKey:', !!providerSetup?.apiKey);
       if (activeProviderId !== 'local' && providerSetup?.apiKey) {
         aiService.configure(activeProviderId, {
           apiKey: providerSetup.apiKey,
@@ -745,215 +797,223 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
           temperature,
           maxTokens,
           ...(providerSetup.baseUrl ? { baseUrl: providerSetup.baseUrl } : {}),
-        } as any);
+        });
         aiService.setActiveProvider(activeProviderId);
-        console.log('[AI] Configured', activeProviderId, '→ active:', aiService.getActiveProvider());
-      } else if (activeProviderId === 'local') {
-        aiService.setActiveProvider('local');
       } else {
-        // Provider selected but no key — still try local
-        console.warn('[AI] Provider', activeProviderId, 'has no API key, falling back to local');
         aiService.setActiveProvider('local');
       }
 
       const response = await aiService.chat(aiMessages, aiContext, false);
 
-      const drawCommands = parseDrawCommands(response.text);
-
+      const lessonSteps = parseLesson(response.text);
       const assistantMsg: AIChatMessage = {
         id: crypto.randomUUID(), role: 'assistant', content: response.text, timestamp: Date.now(),
         provider: response.provider, model: response.model, latency: response.latency,
-        chartActions: drawCommands.length > 0 ? drawCommands.map(cmd => ({
-          type: cmd.type === 'HORIZONTAL' ? 'draw_line' as const : cmd.type === 'ZONE' ? 'draw_zone' as const : 'draw_line' as const,
-          params: cmd, label: `${cmd.type}`, animated: animateDrawings,
-        })) : undefined,
+        receipts: [],
         analysisData: analysis ? { type: 'full', confidence: analysis.confidence, summary: analysis.summary, details: { trend: analysis.trend, signals: analysis.signals } } : null,
       };
-      setMessages(prev => [...prev, assistantMsg]);
-      // Drawing happens via <AnimatedTyping>'s onDrawCommand as the reply is
-      // revealed character-by-character — see the message render below —
-      // so it stays paced with the explanation instead of firing all at once.
+      if (lessonSteps) {
+        // A lesson plays on the chart step by step; the chat shows its text at once.
+        animatedMessageIds.current.add(assistantMsg.id);
+        setMessages(prev => [...prev, assistantMsg]);
+        await clearBoardForLesson(assistantMsg.id, hostRef.current);
+        useLesson.getState().start(assistantMsg.id, lessonSteps);
+      } else {
+        setTypingId(assistantMsg.id);
+        setMessages(prev => [...prev, assistantMsg]);
+      }
     } catch (error) {
+      console.error('AI request failed', error);
       setMessages(prev => [...prev, {
         id: crypto.randomUUID(), role: 'assistant',
-        content: `Error: ${error instanceof Error ? error.message : 'Failed to get response'}. Check your provider settings or switch to Built-in.`,
+        content: `Ошибка: ${error instanceof Error ? error.message : 'ответ не пришёл'}. Проверь ключ в настройках или переключись на встроенный анализатор.`,
         timestamp: Date.now(),
       }]);
     } finally { setIsProcessing(false); sfx.play('aiDone'); }
-  }, [input, isProcessing, messages, activeProviderId, activeModelId, currentSymbol, currentTimeframe, currentPrice, chartData, useChartContext, useLibraryContext, autoDrawOnChart, animateDrawings, temperature, maxTokens, onDrawCommand, getEnabledLibraryContext, getActiveModel]);
+  }, [input, isProcessing, messages, activeProviderId, activeModelId, currentSymbol, currentTimeframe, currentPrice, chartData, useChartContext, useLibraryContext, temperature, maxTokens, hostRef, getEnabledLibraryContext, activeModel]);
+
+  useEffect(() => {
+    if (!queuedPrompt || isProcessing || !activeChatId) return;
+    onPromptTaken?.();
+    setView('chat');
+    void handleSend(queuedPrompt);
+  }, [queuedPrompt, isProcessing, activeChatId, handleSend, onPromptTaken]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
   }, [handleSend]);
 
+  const activeAlertCount = useAlerts((st) => st.alerts.filter((a) => a.isActive).length);
+  const lessonMessageId = useLesson((st) => st.messageId);
+  // Recomputed per new candle, not per tick: the strip should not flicker with every trade.
+  const lastCandleTime = chartData[chartData.length - 1]?.time;
+  const marketAnalysis = useMemo(
+    () => (chartData.length > 10 ? analyzeChart(chartData) : null),
+    [chartData.length, lastCandleTime], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id;
+
+  // Grow the composer with its text. A hidden panel measures 0, so wait until it is on screen.
+  useEffect(() => {
+    const el = inputRef.current;
+    if (view !== 'chat' || !isVisible || !el) return;
+    el.style.height = 'auto';
+    if (el.scrollHeight > 0) el.style.height = `${Math.min(el.scrollHeight, COMPOSER_MAX_PX)}px`;
+  }, [input, view, isVisible]);
+
+  const clearChat = () => {
+    setMessages([]);
+    setTypingId(null);
+    animatedMessageIds.current = new Set();
+    if (activeChatId) aiStore.clearChat(activeChatId);
+  };
+
   return (
-    <div className={`w-[400px] h-full flex flex-col bg-[#0a0a0c] border-r border-white/[0.06] z-50 relative overflow-hidden ${!hasOpenedBefore.current && isVisible ? 'animate-slideRight' : ''} ${!isVisible ? 'hidden' : ''}`}
+    <div className={`w-full sm:w-[400px] h-full flex flex-col bg-[var(--bg-primary)] border-r border-white/[0.06] z-50 relative overflow-hidden ${!hasOpenedBefore.current && isVisible ? 'animate-slideRight' : ''} ${!isVisible ? 'hidden' : ''}`}
       onWheel={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onMouseMove={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
       onTouchMove={(e) => e.stopPropagation()}
     >
-      {/* Subtle gradient background accent */}
-      <div className="absolute inset-0 pointer-events-none">
-      </div>
-
-      {/* Header — Glass style */}
-      <div className="flex-shrink-0 px-3 py-2.5 border-b border-white/[0.06] flex items-center justify-between relative z-10 bg-white/[0.02] backdrop-blur-xl">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-white/[0.06] flex items-center justify-center relative border border-white/[0.08]">
-            <AITraderIcon size={18} className="text-white/50" />
-            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-white rounded-full border-2 border-[#0a0a0c] shadow-[0_0_6px_rgba(255,255,255,0.4)]" />
-          </div>
-          <div>
-            <div className="text-[12px] font-semibold text-white/90 tracking-tight">TRADEBOARD AI</div>
-            <div className="flex items-center gap-1.5">
-              <ProviderBadge provider={activeProviderId} />
-              {activeModel && <span className="text-[8px] text-white/20">{activeModel.name}</span>}
-            </div>
-          </div>
+      <header className="flex-shrink-0 flex items-center justify-between gap-3 px-4 pt-3">
+        <div className="min-w-0">
+          <div className="text-[14px] font-semibold text-white">ИИ-трейдер</div>
+          <button type="button" onClick={() => setView('settings')} className="block max-w-full truncate text-[12px] text-white/40 hover:text-white/75">
+            {activeModel?.name ?? 'Встроенный анализатор'}{activeProviderId === 'local' ? ', подключить модель умнее' : ''}
+          </button>
         </div>
-        <div className="flex items-center gap-0.5">
-          <button onClick={() => setView(view === 'settings' ? 'chat' : 'settings')} title="Настройки"
-            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all ${view === 'settings' ? 'bg-white/10 text-white/60' : 'hover:bg-white/[0.06] text-white/25 hover:text-white/60'}`}>
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={() => setView(view === 'settings' ? 'chat' : 'settings')} aria-label="Настройки ИИ"
+            className={`w-8 h-8 rounded-lg flex items-center justify-center ${view === 'settings' ? 'bg-white/10 text-white' : 'text-white/40 hover:bg-white/[0.06] hover:text-white'}`}>
             <IconSettings />
           </button>
           {onClose && (
-            <button onClick={onClose} className="w-7 h-7 rounded-lg hover:bg-white/[0.06] flex items-center justify-center text-white/25 hover:text-white/60 transition-colors"><IconClose /></button>
+            <button type="button" onClick={onClose} aria-label="Закрыть панель" className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:bg-white/[0.06] hover:text-white"><IconClose /></button>
           )}
         </div>
-      </div>
+      </header>
 
-      {/* Settings View */}
+      <nav role="tablist" aria-label="Разделы ИИ" className="flex-shrink-0 flex gap-5 px-4 mt-2 border-b border-white/[0.06]">
+        {TABS.map((tab) => {
+          const isActive = view === tab.id;
+          return (
+            <button key={tab.id} type="button" role="tab" aria-selected={isActive} onClick={() => setView(tab.id)}
+              className={`relative py-2.5 text-[13px] ${isActive ? 'text-white' : 'text-white/45 hover:text-white/80'}`}>
+              {tab.label}
+              {tab.id === 'alerts' && activeAlertCount > 0 && <span className="ml-1 text-[11px] text-white/35 tabular-nums">{activeAlertCount}</span>}
+              {isActive && <span className="absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-[var(--tb-accent)]" aria-hidden="true" />}
+            </button>
+          );
+        })}
+      </nav>
+
       {view === 'settings' && <SettingsPanel onBack={() => setView('chat')} />}
+      {view === 'journal' && (
+        <JournalView symbol={currentSymbol} timeframe={currentTimeframe} price={currentPrice}
+          onAsk={(prompt) => { setView('chat'); void handleSend(prompt); }} />
+      )}
+      {view === 'alerts' && <AlertsView symbol={currentSymbol} price={currentPrice} />}
 
-      {/* Chat View */}
       {view === 'chat' && (
         <>
-          <div className="flex-1 overflow-y-auto p-3 space-y-3 scrollbar-thin relative z-10">
-            {/* Empty state */}
+          <MarketStrip symbol={currentSymbol} timeframe={currentTimeframe} price={currentPrice} analysis={marketAnalysis} />
+
+          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5 scrollbar-thin" aria-live="polite">
             {messages.length === 0 && (
-              <div className="flex flex-col items-center justify-center pt-4 pb-3">
-                <div className="w-14 h-14 rounded-2xl bg-white/[0.06] flex items-center justify-center mb-3 border border-white/[0.06]">
-                  <AITraderIcon size={28} className="text-white/60" />
-                </div>
-                <div className="text-[13px] font-semibold text-white/90 mb-0.5 tracking-tight">Что разобрать на графике?</div>
-                <div className="text-[10px] text-white/25 text-center max-w-[260px] mb-4 leading-relaxed">
-                  Watching {currentSymbol} at ${currentPrice.toLocaleString()}. Ask me to find levels, draw zones, or break down the structure — I'll draw it on the chart as I explain.
-                </div>
-                <div className="w-full space-y-1.5">
-                  {starters.map((s, i) => (
-                    <button key={i} data-sfx="none" onClick={() => handleSend(s.prompt)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.05] hover:border-white/15 transition-all text-left group backdrop-blur-sm">
-                      <span className="text-white/20 group-hover:text-white/60 transition-colors">{s.icon}</span>
-                      <span className="text-[10px] text-white/40 group-hover:text-white/70 transition-colors">{s.label}</span>
+              <div className="pt-2">
+                <p className="text-[14px] text-white/85 leading-relaxed">
+                  Спроси что угодно про {currentSymbol} или скажи, что сделать. Я рисую на графике, ставлю алерты, веду журнал и вижу твой капитал. Любое моё действие можно отменить.
+                </p>
+                <div className="mt-4 divide-y divide-white/[0.06] border-y border-white/[0.06]">
+                  {starters.map((st) => (
+                    <button key={st.label} type="button" data-sfx="none" onClick={() => handleSend(st.prompt)}
+                      className="w-full py-3 text-left text-[13px] text-white/70 hover:text-white">
+                      {st.label}
                     </button>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* Messages */}
-            {messages.map((msg) => (
-              <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'} animate-fade-in`}>
-                <div className="max-w-[90%]">
-                  {msg.role === 'assistant' && (
-                    <div className="flex items-center gap-1.5 mb-1">
-                      <div className="w-4 h-4 rounded-md bg-white/[0.06] flex items-center justify-center border border-white/[0.06]">
-                        <AITraderIcon size={10} className="text-white/50" />
-                      </div>
-                      {msg.provider && <ProviderBadge provider={msg.provider} />}
-                      {msg.latency && <span className="text-[8px] text-white/15">{msg.latency}ms</span>}
-                    </div>
-                  )}
-                  <div className={`rounded-2xl px-3.5 py-2.5 text-[11px] leading-relaxed ${
-                    msg.role === 'user'
-                      ? 'bg-white/[0.1] text-white/90 rounded-tr-md'
-                      : 'bg-white/[0.04] text-white/80 border border-white/[0.06] rounded-tl-md backdrop-blur-sm'
-                  }`}>
-                    {msg.role === 'assistant' ? (
-                      animatedMessageIds.current.has(msg.id) ? (
-                        <div className="whitespace-pre-wrap">{cleanAllCommands(msg.content)}</div>
-                      ) : (
-                        <AnimatedTyping text={msg.content} speed={8}
-                          onDrawCommand={autoDrawOnChart ? onDrawCommand : undefined}
-                          onComplete={() => { animatedMessageIds.current.add(msg.id); }} />
-                      )
-                    ) : (
-                      <div className="whitespace-pre-wrap">{msg.content}</div>
-                    )}
+            {messages.map((msg) => {
+              if (msg.role === 'user') {
+                return (
+                  <div key={msg.id} className="flex justify-end">
+                    <div className="max-w-[85%] rounded-2xl rounded-br-md bg-white/[0.08] px-3.5 py-2 text-[13px] leading-relaxed text-white/90 whitespace-pre-wrap">{msg.content}</div>
                   </div>
-
-
-                  {/* Draw action chips */}
-                  {msg.chartActions && msg.chartActions.length > 0 && msg.role === 'assistant' && !autoDrawOnChart && (
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {msg.chartActions.map((action, i) => (
-                        <button key={i} onClick={() => { const cmd = action.params as AIDrawCommand; if (cmd.type) onDrawCommand(cmd); }}
-                          className="px-2 py-0.5 rounded-full text-[8px] bg-white/10 text-white/50 hover:bg-white/10 border border-white/[0.1] transition-colors">
-                          Draw {action.label}
+                );
+              }
+              const isTyping = msg.id === typingId;
+              const receipts = msg.receipts ?? [];
+              const pending = isTyping || !msg.receipts || msg.id === lessonMessageId ? [] : parseCommands(msg.content).filter(
+                (p) => !receipts.some((r) => r.key === p.key) && !startedCommands.current.has(`${msg.id}|${p.key}`),
+              );
+              return (
+                <article key={msg.id} className="text-[13px] leading-relaxed text-white/80">
+                  {animatedMessageIds.current.has(msg.id) ? (
+                    <RichText text={stripCommands(msg.content)} />
+                  ) : (
+                    <AnimatedTyping text={msg.content} speed={8}
+                      onCommand={autoDrawOnChart && msg.receipts ? (parsed) => void runAgentCommand(msg.id, parsed) : undefined}
+                      onComplete={() => { animatedMessageIds.current.add(msg.id); setTypingId((id) => (id === msg.id ? null : id)); }} />
+                  )}
+                  {msg.receipts && (
+                    <ReceiptList receipts={receipts} pending={pending}
+                      onUndo={(r) => void undoAgentReceipt(msg.id, r)}
+                      onRun={(p) => void runAgentCommand(msg.id, p)} />
+                  )}
+                  {msg.id === lastAssistantId && !isTyping && !isProcessing && msg.receipts && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {followUps(receipts, currentTimeframe).map((q) => (
+                        <button key={q} type="button" data-sfx="none" onClick={() => handleSend(q)}
+                          className="rounded-full border border-white/[0.1] px-3 py-1 text-[12px] text-white/60 hover:border-white/30 hover:text-white">
+                          {q}
                         </button>
                       ))}
                     </div>
                   )}
+                </article>
+              );
+            })}
 
-                  <div className="text-[8px] text-white/10 mt-0.5 px-1">
-                    {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </div>
-                </div>
-              </div>
-            ))}
-
-            {/* Typing indicator */}
-            {isProcessing && messages[messages.length - 1]?.role === 'user' && (
-              <div className="flex justify-start animate-fade-in">
-                <div className="flex items-center gap-2 bg-white/[0.04] border border-white/[0.06] rounded-2xl rounded-tl-md px-4 py-3" aria-label="ИИ думает">
-                  <span className="tb-thinking" aria-hidden="true" />
-                </div>
-              </div>
+            {isProcessing && (
+              <div aria-label="ИИ думает" className="py-1"><span className="tb-thinking" aria-hidden="true" /></div>
             )}
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Input area — Glass style */}
-          <div className="flex-shrink-0 p-3 border-t border-white/[0.06] relative z-10 bg-white/[0.02] backdrop-blur-xl">
-            <div className="flex items-end gap-2">
-              <textarea ref={inputRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={handleKeyDown}
-                placeholder={`Ask about ${currentSymbol}...`} rows={1}
-                className="flex-1 bg-white/[0.04] border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-[11px] text-white/80 placeholder:text-white/15 focus:outline-none focus:border-white/20 transition-all resize-none backdrop-blur-sm"
-                style={{ maxHeight: '80px' }} />
-              <button data-sfx="none" onClick={() => handleSend()} disabled={!input.trim() || isProcessing}
-                className="w-9 h-9 rounded-xl bg-white text-[#0a0a0c] flex items-center justify-center hover:bg-white/90 transition-all disabled:opacity-20 flex-shrink-0 ">
-                {isProcessing ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <IconSend />}
+          <form className="flex-shrink-0 border-t border-white/[0.06] px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]"
+            onSubmit={(e) => { e.preventDefault(); void handleSend(); }}>
+            <div className="flex items-end gap-2 rounded-xl border border-white/[0.1] bg-white/[0.03] px-3 py-2 focus-within:border-white/25">
+              <textarea ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={handleKeyDown} rows={1}
+                aria-label="Сообщение ИИ" placeholder={`Спроси про ${currentSymbol} или скажи, что сделать`}
+                className="flex-1 resize-none bg-transparent py-1 text-[13px] leading-relaxed text-white/90 placeholder:text-white/30 focus:outline-none" />
+              <button type="submit" data-sfx="none" disabled={!input.trim() || isProcessing} aria-label="Отправить"
+                className="mb-0.5 h-8 w-8 flex-shrink-0 rounded-lg bg-white text-black flex items-center justify-center disabled:opacity-20">
+                <IconSend />
               </button>
             </div>
-            <div className="flex items-center justify-between mt-1.5 px-0.5">
-              <div className="flex items-center gap-2 text-white/15">
-                <button data-sfx="none" onClick={() => handleSend('Quick analysis with key levels drawn on the chart.')} disabled={isProcessing}
-                  className="text-[8px] hover:text-white/60 transition-colors disabled:opacity-50">Разобрать</button>
-                <span className="text-white/[0.06]">|</span>
-                <button data-sfx="none" onClick={() => handleSend('Break down the Smart Money structure and draw the key zones.')} disabled={isProcessing}
-                  className="text-[8px] hover:text-white/60 transition-colors disabled:opacity-50">Зоны</button>
+            <div className="mt-2 flex items-center justify-between px-1 text-[12px] text-white/35">
+              <div className="flex gap-4">
+                <button type="button" data-sfx="none" disabled={isProcessing} onClick={() => handleSend(LESSON_PROMPT)} className="text-[var(--tb-accent)] hover:brightness-125 disabled:opacity-40">Урок</button>
+                <button type="button" data-sfx="none" disabled={isProcessing} onClick={() => handleSend('Быстрый разбор: тренд и два-три ключевых уровня на графике.')} className="hover:text-white/80 disabled:opacity-40">Разобрать</button>
+                <button type="button" data-sfx="none" disabled={isProcessing} onClick={() => handleSend('Разбери структуру Smart Money: ордер-блоки, FVG, ликвидность. Нарисуй ключевые зоны.')} className="hover:text-white/80 disabled:opacity-40">Зоны</button>
               </div>
-              <button onClick={() => {
-              setMessages([]);
-              animatedMessageIds.current = new Set();
-              if (activeChatId) aiStore.clearChat(activeChatId);
-            }} className="text-[8px] text-white/15 hover:text-white/50 transition-colors">Очистить</button>
+              {messages.length > 0 && <button type="button" onClick={clearChat} className="hover:text-white/80">Новый разговор</button>}
             </div>
-          </div>
+          </form>
         </>
       )}
 
       <style>{`
-        @keyframes slideUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes slideRight { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
-        .animate-fade-in { animation: slideUp 0.3s ease-out forwards; }
-        .animate-slideRight { animation: slideRight 0.3s ease-out; }
+        .animate-slideRight { animation: slideRight var(--tb-enter) var(--tb-ease); }
+        .tb-caret { display: inline-block; width: 6px; height: 14px; margin-left: 2px; vertical-align: -2px; border-radius: 1px; background: var(--tb-accent); animation: tb-caret 1s steps(2) infinite; }
+        @keyframes tb-caret { 50% { opacity: 0; } }
+        @media (prefers-reduced-motion: reduce) { .tb-caret, .animate-slideRight { animation: none; } }
         .scrollbar-thin::-webkit-scrollbar { width: 3px; }
-        .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
-        .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.06); border-radius: 4px; }
-        .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.12); }
+        .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 4px; }
       `}</style>
     </div>
   );

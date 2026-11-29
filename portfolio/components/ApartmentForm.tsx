@@ -13,6 +13,7 @@ export function ApartmentForm({ initial, onSubmit, onCancel }: Props) {
   const [value, setValue] = useState(initial ? String(initial.value) : '')
   const [mortgage, setMortgage] = useState(initial?.mortgage ? String(initial.mortgage) : '')
   const [rent, setRent] = useState(initial?.rent ? String(initial.rent) : '')
+  const [paid, setPaid] = useState(initial?.invested ? String(initial.invested) : '')
   const [error, setError] = useState<string | null>(null)
 
   const submit = (e: FormEvent) => {
@@ -23,7 +24,8 @@ export function ApartmentForm({ initial, onSubmit, onCancel }: Props) {
     const m = parseOptional(mortgage)
     const r = parseOptional(rent)
     const a = parseOptional(area)
-    if (m === null || r === null || a === null) return setError('Ипотека, аренда и площадь — числа не меньше нуля')
+    const p = parseOptional(paid)
+    if (m === null || r === null || a === null || p === null) return setError('Ипотека, аренда, площадь и цена покупки — числа не меньше нуля')
     setError(null)
     onSubmit({
       id: initial?.id ?? '',
@@ -35,6 +37,7 @@ export function ApartmentForm({ initial, onSubmit, onCancel }: Props) {
       value: v,
       mortgage: m,
       rent: r,
+      invested: p || undefined,
       updatedAt: initial?.updatedAt ?? 0,
     })
   }
@@ -57,6 +60,7 @@ export function ApartmentForm({ initial, onSubmit, onCancel }: Props) {
       <Field label="Стоимость" hint="Оценку обновляешь сам, когда захочешь">{(id) => <input id={id} className={INPUT_CLASS} inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />}</Field>
       <Field label="Остаток ипотеки">{(id) => <input id={id} className={INPUT_CLASS} inputMode="decimal" value={mortgage} onChange={(e) => setMortgage(e.target.value)} placeholder="0" />}</Field>
       <Field label="Аренда в месяц" hint="Для справки, в капитал не входит">{(id) => <input id={id} className={INPUT_CLASS} inputMode="decimal" value={rent} onChange={(e) => setRent(e.target.value)} />}</Field>
+      <Field label="Купил за (необязательно)" hint="В валюте оценки. Покажет, сколько квартира подорожала">{(id) => <input id={id} className={INPUT_CLASS} inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} />}</Field>
       <Field label="Площадь, м²">{(id) => <input id={id} className={INPUT_CLASS} inputMode="decimal" value={area} onChange={(e) => setArea(e.target.value)} />}</Field>
       <FormActions error={error} onCancel={onCancel} />
     </form>

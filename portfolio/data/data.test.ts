@@ -47,6 +47,19 @@ describe('priceService', () => {
     await expect(svc.metal('XAU')).rejects.toThrow(/XAU/)
   })
 
+  it('prices stablecoins at $1 and never sends them to the exchange', async () => {
+    const fetcher = vi.fn(async (url: string) => {
+      expect(decodeURIComponent(url)).not.toContain('USDTUSDT')
+      return new Response(JSON.stringify([{ symbol: 'BTCUSDT', lastPrice: '60000', openPrice: '58000' }]))
+    })
+    const svc = createPriceService({ fetcher, now: () => 1, ttlMs: 0 })
+    const quote = await svc.crypto(['USDT', 'BTC'])
+    expect(quote.prices).toEqual({ BTC: 60000, USDT: 1 })
+    expect(quote.open24h).toEqual({ BTC: 58000, USDT: 1 })
+    expect((await svc.crypto(['USDT'])).prices).toEqual({ USDT: 1 })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
   it('isStale after 5 minutes', () => {
     const q = { value: 1, source: 's', asOf: 0 }
     expect(isStale(q, STALE_AFTER_MS - 1)).toBe(false)

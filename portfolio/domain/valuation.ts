@@ -52,9 +52,24 @@ export function missingPriceKinds(assets: readonly Asset[], prices: Prices): Kin
 
 export type Gain = { usd: number; pct: number }
 
-/** Change since purchase for assets that record what was paid (metals today). Null when unknown. */
-export function gainSincePurchase(asset: Asset, valueUsd: number): Gain | null {
-  if (asset.kind !== 'metals' || !asset.purchasePrice || asset.purchasePrice <= 0) return null
-  const usd = valueUsd - asset.purchasePrice
-  return { usd, pct: Math.round((usd / asset.purchasePrice) * 10_000) / 10_000 }
+const NO_RATES: Rates = { USD: 1, TJS: 1, EUR: 1, RUB: 1 }
+
+/** What the asset cost in USD, or null when the user never said. Metals keep their older USD purchase price. */
+export function costBasisUsd(asset: Asset, rates: Rates = NO_RATES): number | null {
+  if (asset.kind === 'debt') return null
+  if (asset.invested && asset.invested > 0) return convert(asset.invested, asset.ccy, 'USD', rates)
+  if (asset.kind === 'metals' && asset.purchasePrice && asset.purchasePrice > 0) return asset.purchasePrice
+  return null
+}
+
+/**
+ * Change since purchase, or null when the cost is unknown.
+ * Real estate compares the full price with what was paid; the mortgage is a separate debt, not a loss.
+ */
+export function gainSincePurchase(asset: Asset, valueUsd: number, rates: Rates = NO_RATES): Gain | null {
+  const cost = costBasisUsd(asset, rates)
+  if (cost === null) return null
+  const worth = asset.kind === 'realEstate' ? convert(asset.value, asset.ccy, 'USD', rates) : valueUsd
+  const usd = worth - cost
+  return { usd, pct: Math.round((usd / cost) * 10_000) / 10_000 }
 }

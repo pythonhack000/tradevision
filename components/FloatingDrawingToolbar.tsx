@@ -135,6 +135,10 @@ const DEFAULT_FAVORITES: FavoriteDrawingTool[] = [
 ];
 
 const STORAGE_KEY = 'tv_floating_toolbar_position';
+/** Bottom edge of the symbol, price and OHLC lines drawn at the top of the chart. */
+const CHART_HEADER_BOTTOM_PX = 160;
+/** Distance from the window bottom: above the time axis and the mobile tab bar. */
+const BOTTOM_OFFSET_PX = 150;
 const FAVORITES_STORAGE_KEY = 'tv_favorite_drawing_tools';
 
 const FloatingDrawingToolbar: React.FC<FloatingDrawingToolbarProps> = ({
@@ -145,10 +149,10 @@ const FloatingDrawingToolbar: React.FC<FloatingDrawingToolbarProps> = ({
   favorites,
   onUpdateFavorites,
 }) => {
-  // Default position: centered horizontally, near top
+  // Default: centred above the time axis, clear of the price and OHLC header at the top of the chart.
   const getDefaultPosition = () => ({
     x: Math.max(100, (window.innerWidth / 2) - 150),
-    y: 100,
+    y: Math.max(CHART_HEADER_BOTTOM_PX, window.innerHeight - BOTTOM_OFFSET_PX),
   });
   
   const [position, setPosition] = useState(getDefaultPosition);
@@ -165,7 +169,8 @@ const FloatingDrawingToolbar: React.FC<FloatingDrawingToolbarProps> = ({
         // Validate that position is within viewport
         const validX = Math.max(0, Math.min(window.innerWidth - 300, pos.x));
         const validY = Math.max(0, Math.min(window.innerHeight - 50, pos.y));
-        setPosition({ x: validX, y: validY });
+        // An old saved spot over the chart header hides the price; fall back to the default.
+        setPosition(validY < CHART_HEADER_BOTTOM_PX ? getDefaultPosition() : { x: validX, y: validY });
       } else {
         setPosition(getDefaultPosition());
       }

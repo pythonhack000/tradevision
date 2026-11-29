@@ -11,6 +11,9 @@
 
 - 📈 **Live candlestick chart** with manual drawing tools (trendline, horizontal, rectangle, fibonacci, text)
 - 🧠 **AI chat that draws on the chart** — ask about levels, zones, or structure and watch it draw as it explains
+- 🤖 **AI that operates the site** — sets price alerts, keeps a trade journal, switches symbol and timeframe, toggles indicators and updates your capital; every action shows a receipt with Undo
+- 🔔 **Price alerts** — fire with sound, a toast and a system notification; alerts on other symbols are checked in the background
+- 📓 **Trade journal** — notes stamped with symbol and price, written by you or the AI, with an AI review of your mistakes
 - ✏️ **Chalk-style animated reveal** for AI-drawn shapes, distinct from instant manual drawings
 - 🧩 **Multi-provider AI**: OpenAI, Anthropic, Gemini, Cerebras, Ollama, or a built-in local analyzer
 - ☁️ **PWA**: install as an app on desktop/mobile

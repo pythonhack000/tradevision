@@ -1,3 +1,5 @@
+import { localAgentReply } from '../agent/localAgent';
+import { localBreakdown, localLesson } from '../agent/localBreakdown';
 /**
  * Multi-Model AI Provider System
  * Supports: OpenAI GPT-4, Anthropic Claude, Google Gemini, Local Models (Ollama)
@@ -66,7 +68,7 @@ const defaultConfigs: Record<AIProvider, Partial<AIProviderConfig>> = {
     baseUrl: 'https://api.openai.com/v1',
   },
   anthropic: {
-    model: 'claude-3-opus-20240229',
+    model: 'claude-opus-5-5',
     maxTokens: 2048,
     temperature: 0.7,
     baseUrl: 'https://api.anthropic.com/v1',
@@ -366,6 +368,9 @@ async function callOpenAI(
   };
 }
 
+const ANTHROPIC_DEFAULT_MODEL = 'claude-opus-5-5';
+const ANTHROPIC_MIN_MAX_TOKENS = 16000;
+
 async function callAnthropic(
   messages: AIMessage[],
   config: AIProviderConfig
@@ -376,16 +381,21 @@ async function callAnthropic(
   const conversationMessages = messages.filter(m => m.role !== 'system');
   
   const baseUrl = config.baseUrl || 'https://api.anthropic.com/v1';
+  // Saved settings from older versions may still point at retired claude-3 models.
+  const model = config.model && !config.model.startsWith('claude-3') ? config.model : ANTHROPIC_DEFAULT_MODEL;
   const response = await fetch(`${baseUrl}/messages`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'x-api-key': config.apiKey || '',
       'anthropic-version': '2023-06-01',
+      // Required for calls straight from the browser; without it CORS blocks every request.
+      'anthropic-dangerous-direct-browser-access': 'true',
     },
     body: JSON.stringify({
-      model: config.model,
-      max_tokens: config.maxTokens,
+      model,
+      // Current Claude models always think, and thinking counts against max_tokens.
+      max_tokens: Math.max(config.maxTokens ?? 0, ANTHROPIC_MIN_MAX_TOKENS),
       system: systemMessage?.content,
       messages: conversationMessages.map(m => ({
         role: m.role === 'user' ? 'user' : 'assistant',
@@ -402,9 +412,9 @@ async function callAnthropic(
   const data = await response.json();
   
   return {
-    text: data.content[0]?.text || '',
+    text: (data.content || []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('\n'),
     provider: 'anthropic',
-    model: config.model || 'claude-3',
+    model,
     usage: {
       promptTokens: data.usage?.input_tokens || 0,
       completionTokens: data.usage?.output_tokens || 0,
@@ -561,9 +571,30 @@ function generateLocalResponse(
   context?: AIContext
 ): AIResponse {
   const startTime = Date.now();
-  const userMessage = messages.filter(m => m.role === 'user').pop()?.content.toLowerCase() || '';
+  const originalUserMessage = messages.filter(m => m.role === 'user').pop()?.content || '';
+  const userMessage = originalUserMessage.toLowerCase();
   const systemMessage = messages.find(m => m.role === 'system')?.content || '';
-  
+
+  const agentReply = context?.currentPrice
+    ? localAgentReply(originalUserMessage, systemMessage, { symbol: context.symbol, price: context.currentPrice })
+    : null;
+  if (agentReply) {
+    return { text: agentReply, provider: 'local', model: 'local-analyzer', latency: Date.now() - startTime, cached: false };
+  }
+
+  const wantsLesson = /урок|как новичку|lesson|по шагам/.test(userMessage);
+  const lesson = wantsLesson && context?.candles ? localLesson(context.candles, context.symbol) : null;
+  if (lesson) {
+    return { text: lesson, provider: 'local', model: 'local-analyzer', latency: Date.now() - startTime, cached: false };
+  }
+
+  // A real breakdown from the candles beats the canned ±3% levels below.
+  const wantsBreakdown = /analyz|analysis|what do you see|разбер|разбор|анализ|что видишь|уров|level|поддерж|сопротив|support|resist/.test(userMessage);
+  const breakdown = wantsBreakdown && context?.candles ? localBreakdown(context.candles, context.symbol, context.timeframe) : null;
+  if (breakdown) {
+    return { text: breakdown, provider: 'local', model: 'local-analyzer', latency: Date.now() - startTime, cached: false };
+  }
+
   let response = '';
   
   // Extract chart analysis data from system prompt if available
@@ -666,18 +697,18 @@ function generateLocalResponse(
       response = 'Загрузи график, тогда оценю риск.';
     }
   } else if (has('backtest', 'strategy', 'strategies', 'бэктест', 'стратег')) {
-    response = `Стратегии для бэктеста:\n\n`;
-    response += `1. Пересечение SMA (sma_crossover)\n2. Возврат к среднему по RSI (rsi_mean_reversion)\n3. Пересечение MACD (macd)\n\n`;
-    response += `[BACKTEST:sma_crossover]\n[BACKTEST:rsi_mean_reversion]\n[BACKTEST:macd]\n\n`;
-    response += `Гоняю все три...`;
+    response = 'Бэктестов на сайте пока нет. Могу разобрать график, дать сетап со стопом и записать план в журнал.';
   } else if (has('help', 'what can you', 'помощ', 'что умеешь', 'команды')) {
     response = `Что я умею:\n\n`;
     response += `• «разбери график» — простой теханализ с уровнями на графике\n`;
     response += `• «уровни» — поддержка и сопротивление\n`;
     response += `• «сигнал» — вход, стоп и тейк\n`;
-    response += `• «алерты» — оповещения у ключевых уровней\n`;
-    response += `• «риск» — волатильность и размер позиции\n`;
-    response += `• «бэктест» — прогон стратегий\n\n`;
+    response += `• «алерт на 100к» — оповещение со звуком\n`;
+    response += `• «запиши: ...» — запись в журнал сделок\n`;
+    response += `• «открой eth», «4h» — переключить график\n`;
+    response += `• «капитал», «добавь 0.5 btc» — твой капитал\n`;
+    response += `• «сотри» — убрать мои рисунки\n`;
+    response += `• «риск» — волатильность и размер позиции\n\n`;
     response += upgradeHint;
   } else {
     // Default — try to be helpful instead of just showing commands
@@ -685,10 +716,10 @@ function generateLocalResponse(
       const price = context.currentPrice;
       const change = context.priceChange24h || 0;
       response = `${context.symbol} стоит ${usd(price)}, за сутки ${pct(change)}, рынок ${trendWord(change)}.\n\n`;
-      response += `Попробуй: «разбери график», «уровни», «сигнал», «риск», «алерты», «бэктест».\n\n`;
+      response += `Попробуй: «разбери график», «уровни», «сигнал», «алерт на ...», «запиши: ...», «капитал».\n\n`;
       response += upgradeHint;
     } else {
-      response = `Загрузи график и попробуй: «разбери график», «уровни», «сигнал», «бэктест».\n\n${upgradeHint}`;
+      response = `Загрузи график и попробуй: «разбери график», «уровни», «сигнал».\n\n${upgradeHint}`;
     }
   }
   
@@ -784,9 +815,7 @@ export class AIService {
     
     // Get provider config
     const config = this.configs.get(this.activeProvider);
-    console.log('[AIService.chat] activeProvider:', this.activeProvider, 'config:', config ? { enabled: config.enabled, model: config.model, hasKey: !!config.apiKey, baseUrl: config.baseUrl } : 'NONE');
     if (!config?.enabled) {
-      console.warn('[AIService.chat] Provider not enabled, using local');
       return generateLocalResponse(messages, context);
     }
     
@@ -838,7 +867,6 @@ export class AIService {
         if (!fallbackConfig?.enabled || fallback === 'local') continue;
         
         try {
-          console.log(`Trying fallback: ${fallback}`);
           let response: AIResponse;
           
           switch (fallback) {

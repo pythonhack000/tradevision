@@ -20,6 +20,7 @@
     "lightweight-charts": "^5.0.9",
     "lucide-react": "^0.554.0",
     "motion": "^14.14.0",
+    "qrcode-generator": "1.4.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "web-vitals": "^5.1.0",

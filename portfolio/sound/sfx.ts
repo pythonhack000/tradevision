@@ -5,6 +5,7 @@ import { classifyClick } from './classify'
 export const SFX_EVENTS = [
   'select', 'move', 'back', 'open', 'timeframe', 'toolPick', 'toggle', 'delete',
   'send', 'aiDone', 'saved', 'newHigh', 'heatUp', 'loss', 'chalk',
+  'action', 'note', 'alert', 'income',
 ] as const
 export type SfxEvent = (typeof SFX_EVENTS)[number]
 
@@ -24,6 +25,10 @@ export const SFX_LABEL: Record<SfxEvent, string> = {
   heatUp: 'Жара растёт',
   loss: 'Капитал упал',
   chalk: 'Штрих ИИ на графике',
+  action: 'ИИ выполнил действие',
+  note: 'ИИ записал в журнал',
+  alert: 'Сработал ценовой алерт',
+  income: 'Пополнение кошелька',
 }
 
 /** Files the owner placed in public/sounds. Missing ones fall back to the synth. */
@@ -61,6 +66,11 @@ export const DEFAULT_MAPPING: Record<SfxEvent, string> = {
   heatUp: 'sfx-069.mp3',
   loss: 'here-we-go-again.mp3',
   chalk: 'sfx-048.mp3',
+  // Every file is already used once; these two get their own synth voices so no event sounds like another.
+  action: 'synth',
+  note: 'synth',
+  alert: 'sfx-001.mp3',
+  income: 'synth',
 }
 
 const SYNTH_FALLBACK: Record<SfxEvent, SoundName> = {
@@ -79,6 +89,10 @@ const SYNTH_FALLBACK: Record<SfxEvent, SoundName> = {
   heatUp: 'heatUp',
   loss: 'heatUp',
   chalk: 'chalk',
+  action: 'click',
+  note: 'chalk',
+  alert: 'stinger',
+  income: 'cash',
 }
 
 export const SYNTH = 'synth'

@@ -5,6 +5,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import type { Receipt } from '../agent/executor';
 import type { AIProvider } from '../services/aiProviders';
 
 // ============================================================================
@@ -74,6 +75,8 @@ export interface AIChatMessage {
   chartActions?: ChartAction[];
   analysisData?: AnalysisData | null;
   isStreaming?: boolean;
+  /** What the agent did on the page for this reply. Present on every agent-era reply, even when empty. */
+  receipts?: Receipt[];
 }
 
 export interface ChartAction {
@@ -100,9 +103,9 @@ export const AVAILABLE_MODELS: AIModelOption[] = [
   { id: 'gpt-4o-mini', name: 'GPT-4o Mini', provider: 'openai', model: 'gpt-4o-mini', description: 'Fast & affordable - great for quick queries', maxTokens: 4096, costPer1kTokens: 0.0003, capabilities: ['chat', 'analysis', 'code', 'streaming'] },
   { id: 'gpt-4-turbo', name: 'GPT-4 Turbo', provider: 'openai', model: 'gpt-4-turbo-preview', description: 'High performance with vision capabilities', maxTokens: 4096, costPer1kTokens: 0.01, capabilities: ['chat', 'analysis', 'vision', 'code', 'streaming'] },
   // Anthropic
-  { id: 'claude-3.5-sonnet', name: 'Claude 3.5 Sonnet', provider: 'anthropic', model: 'claude-3-5-sonnet-20241022', description: 'Best balance of speed & intelligence', maxTokens: 4096, costPer1kTokens: 0.003, capabilities: ['chat', 'analysis', 'vision', 'code', 'streaming'] },
-  { id: 'claude-3-opus', name: 'Claude 3 Opus', provider: 'anthropic', model: 'claude-3-opus-20240229', description: 'Most powerful Claude - deep analysis', maxTokens: 4096, costPer1kTokens: 0.015, capabilities: ['chat', 'analysis', 'vision', 'code'] },
-  { id: 'claude-3-haiku', name: 'Claude 3 Haiku', provider: 'anthropic', model: 'claude-3-haiku-20240307', description: 'Ultra-fast for quick responses', maxTokens: 4096, costPer1kTokens: 0.00025, capabilities: ['chat', 'analysis', 'code', 'streaming'] },
+  { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', provider: 'anthropic', model: 'claude-opus-5-5', description: 'Самый умный: глубокий разбор и аккуратные команды', maxTokens: 16000, costPer1kTokens: 0.004, capabilities: ['chat', 'analysis', 'vision', 'code'] },
+  { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', provider: 'anthropic', model: 'claude-sonnet-5-5', description: 'Быстрее и дешевле, для частых вопросов', maxTokens: 16000, costPer1kTokens: 0.002, capabilities: ['chat', 'analysis', 'vision', 'code'] },
+  { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', provider: 'anthropic', model: 'claude-haiku-5-5', description: 'Самый быстрый и копеечный', maxTokens: 16000, costPer1kTokens: 0.0001, capabilities: ['chat', 'analysis', 'code'] },
   // Google
   { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', provider: 'gemini', model: 'gemini-2.5-flash', description: 'Latest & smartest — hybrid reasoning, free tier', maxTokens: 65536, costPer1kTokens: 0.0, capabilities: ['chat', 'analysis', 'vision', 'code', 'streaming'] },
   { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro', provider: 'gemini', model: 'gemini-2.5-pro', description: 'Most capable Gemini — deep analysis', maxTokens: 65536, costPer1kTokens: 0.00125, capabilities: ['chat', 'analysis', 'vision', 'code', 'streaming'] },
@@ -257,7 +260,7 @@ export const useAIStore = create<AIStoreState>()(
       // Initial State
       providers: [
         { provider: 'openai', apiKey: '', model: 'gpt-4o', enabled: false, isConnected: false },
-        { provider: 'anthropic', apiKey: '', model: 'claude-3-5-sonnet-20241022', enabled: false, isConnected: false },
+        { provider: 'anthropic', apiKey: '', model: 'claude-opus-5-5', enabled: false, isConnected: false },
         { provider: 'gemini', apiKey: '', model: 'gemini-2.5-flash', enabled: false, isConnected: false },
         { provider: 'cerebras', apiKey: '', model: 'llama-3.3-70b', baseUrl: 'https://api.cerebras.ai/v1', enabled: false, isConnected: false },
         { provider: 'ollama', apiKey: '', model: 'llama3', baseUrl: 'http://localhost:11434', enabled: false, isConnected: false },

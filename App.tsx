@@ -12,7 +12,7 @@ import SymbolSearch from './components/SymbolSearch';
 import ConnectionStatusIndicator from './components/ConnectionStatus';
 import { MobileDrawingToolbar } from './components/MobileChartControls';
 import { ChartSkeleton } from './components/LoadingSkeleton';
-import { ChartMode, Timeframe, DrawingTool, CandleData, DrawingObject, ChartType, Indicator, ChartIndicatorSettings, AIDrawCommand, isHorizontalCommand, isZoneCommand } from './types';
+import { ChartMode, Timeframe, DrawingTool, CandleData, DrawingObject, ChartType, Indicator, ChartIndicatorSettings } from './types';
 import { fetchHistoricalData, subscribeToLiveTicker, getSecondsInTimeframe, DataSource } from './services/dataService';
 import { clearIndicatorCaches } from './utils/indicators';
 import { exportChartWithMetadata } from './utils/chartExport';
@@ -20,7 +20,40 @@ import FloatingDrawingToolbar, { DEFAULT_FAVORITES, FavoriteDrawingTool } from '
 import { useHaptics } from './hooks/useHaptics';
 import { CapitalView } from './portfolio/components/CapitalView';
 import { Wallet } from './components/Icons';
-import { sfx } from './portfolio/sound/sfx';
+import { sfx, type SfxEvent } from './portfolio/sound/sfx';
+import { radio } from './portfolio/sound/radio';
+import type { AgentHost } from './agent/executor';
+import type { AgentIndicator } from './agent/commands';
+import { useAlerts, type AgentAlert } from './agent/alerts';
+import { useAlertWatcher } from './agent/useAlertWatcher';
+import { startCloudSync } from './agent/cloudAlerts';
+import { formatPrice } from './agent/format';
+import { useBriefing } from './agent/useBriefing';
+import { briefingText } from './agent/briefing';
+import { BriefingCard } from './agent/components/BriefingCard';
+import { LessonOverlay } from './agent/components/LessonOverlay';
+import { useLesson } from './agent/lesson';
+import { usePortfolio } from './portfolio/store';
+import { AnimatePresence } from 'motion/react';
+
+/** How long the radio stays ducked under an alert sound. */
+const ALERT_DUCK_MS = 2500;
+/** Matches Tailwind's `sm` breakpoint: below it the AI panel is full screen. */
+const MOBILE_MAX_PX = 640;
+const WALLET_REFRESH_MS = 2 * 60 * 1000;
+const LINE_INDICATORS: readonly AgentIndicator[] = ['SMA', 'EMA', 'RSI'];
+const LINE_DEFAULTS: Record<'SMA' | 'EMA' | 'RSI', { period: number; color: string }> = {
+    SMA: { period: 20, color: '#E5E5E5' }, EMA: { period: 50, color: '#8A8A8A' }, RSI: { period: 14, color: '#B5B5B5' },
+};
+const OVERLAY_KEY = { VWAP: 'vwap', BOLLINGER: 'bollinger', VOLUMEPROFILE: 'volumeProfile' } as const;
+
+function notifyInBackground(title: string, body: string) {
+    try {
+        if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification(title, { body });
+    } catch (error) {
+        console.warn('System notification failed', error);
+    }
+}
 
 const App: React.FC = () => {
     const haptics = useHaptics();
@@ -37,7 +70,11 @@ const App: React.FC = () => {
 
     // App State
     const [mode, setMode] = useState<ChartMode>('standard');
-    const [symbol, setSymbol] = useState('BTCUSD');
+    // "?s=ETHUSD" opens a symbol directly (the Telegram alert button links here).
+    const [symbol, setSymbol] = useState(() => {
+        const fromUrl = new URLSearchParams(window.location.search).get('s')?.toUpperCase() ?? '';
+        return /^[A-Z0-9]{3,15}$/.test(fromUrl) ? fromUrl : 'BTCUSD';
+    });
     const [timeframe, setTimeframe] = useState<Timeframe>('1D');
     const [chartType, setChartType] = useState<ChartType>('Candlestick');
 
@@ -71,7 +108,7 @@ const App: React.FC = () => {
     });
 
     const [timeLeft, setTimeLeft] = useState<string>("00:00");
-    const [toast, setToast] = useState<{message: string, type: 'alert' | 'success' | 'info'} | null>(null);
+    const [toast, setToast] = useState<{ message: string; type: 'alert' | 'success' | 'info'; sound?: SfxEvent | null; title?: string } | null>(null);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
     // Modal States
@@ -314,53 +351,116 @@ const App: React.FC = () => {
         saveDrawingsToStorage();
     };
 
-    const handleAIDrawCommand = (command: AIDrawCommand) => {
-        sfx.play('chalk');
-        if (!displayData || displayData.length < 5) return;
+    // --- AI agent wiring ---
+    const alerts = useAlerts((st) => st.alerts);
+    const addAlert = useAlerts((st) => st.add);
+    const symbolAlerts = useMemo(() => alerts.filter((a) => a.symbol === symbol), [alerts, symbol]);
 
-        const defaultStyle = { lineColor: '#ffffff', lineWidth: 2, lineStyle: 0, fillColor: '#ffffff', fillOpacity: 0.2, fillEnabled: true, showLabel: true, fontSize: 12 };
-        let newDrawing: DrawingObject;
+    // Loads capital too, so the agent can read it even when the Capital tab was never opened.
+    const drawingsOf = useCallback((sym: string) => drawingsMap.current[sym] ?? [], []);
+    const { briefing, dismiss: dismissBriefing, isReady: isBriefingReady } = useBriefing(symbol, currentPrice, drawingsOf);
+    useEffect(() => startCloudSync(), []);
 
-        const lastIdx = displayData.length - 1;
-        const startIdx = Math.max(0, displayData.length - 30);
+    // Wallets are re-read every couple of minutes; money in or out shows up wherever you are on the site.
+    useEffect(() => {
+        const id = setInterval(() => {
+            const { assets, refreshWallets } = usePortfolio.getState();
+            if (assets.some((a) => a.kind === 'crypto' && a.address)) void refreshWallets();
+        }, WALLET_REFRESH_MS);
+        return () => clearInterval(id);
+    }, []);
+    const walletMoves = usePortfolio((st) => st.walletMoves);
+    useEffect(() => {
+        const move = walletMoves[0];
+        if (!move) return;
+        const isIn = move.delta > 0;
+        const amount = `${isIn ? '+' : '−'}${Math.abs(move.delta).toLocaleString('ru-RU', { maximumFractionDigits: 6 })} ${move.symbol}`;
+        const more = walletMoves.length > 1 ? `, и ещё ${walletMoves.length - 1}` : '';
+        setToast({ type: 'success', title: isIn ? 'Пришли деньги' : 'Ушли деньги', sound: isIn ? 'income' : 'delete', message: `${move.name}: ${amount}${more}` });
+    }, [walletMoves]);
+    // On a phone the AI panel covers the chart; a lesson needs the board, so show it.
+    const lessonMessageId = useLesson((st) => st.messageId);
+    useEffect(() => {
+        if (lessonMessageId && window.innerWidth < MOBILE_MAX_PX) setMode('standard');
+    }, [lessonMessageId]);
+    const [queuedPrompt, setQueuedPrompt] = useState<string | null>(null);
+    const discussBriefing = () => {
+        if (!briefing) return;
+        setQueuedPrompt(`Вот что изменилось, пока меня не было:\n${briefingText(briefing)}\n\nЧто из этого важно и что мне делать сегодня? Коротко.`);
+        setMode('ai');
+        dismissBriefing();
+    };
 
-        if (isHorizontalCommand(command)) {
-            newDrawing = {
-                id: 'ai_h_' + Date.now() + '_' + Math.random().toString(36).substr(2,5),
-                tool: 'horizontal',
-                start: { time: displayData[startIdx].time, price: command.value },
-                end: { time: displayData[lastIdx].time, price: command.value },
-                value: command.value,
-                style: { ...defaultStyle, lineColor: '#ffffff' }
-            };
-        } else if (isZoneCommand(command)) {
-            const color = command.zoneType === 'SUPPLY' ? '#666666' : '#999999';
-            newDrawing = {
-                id: 'ai_z_' + Date.now() + '_' + Math.random().toString(36).substr(2,5),
-                tool: 'rectangle',
-                start: { time: displayData[startIdx].time, price: command.priceTop },
-                end: { time: displayData[lastIdx].time, price: command.priceBottom },
-                style: { ...defaultStyle, lineColor: color, fillColor: color, fillOpacity: 0.15 }
-            };
-        } else {
-            // TRENDLINE — use its own start/end prices across the visible window
-            newDrawing = {
-                id: 'ai_t_' + Date.now() + '_' + Math.random().toString(36).substr(2,5),
-                tool: 'trendline',
-                start: { time: displayData[startIdx].time, price: command.startPrice },
-                end: { time: displayData[lastIdx].time, price: command.endPrice },
-                style: { ...defaultStyle, lineColor: '#ffffff' }
-            };
+    const handleAlertsFired = useCallback((fired: AgentAlert[], price: number) => {
+        const first = fired[0];
+        const level = `${first.symbol} ${first.condition === 'above' ? 'выше' : 'ниже'} ${formatPrice(first.targetPrice)}, сейчас ${formatPrice(price)}`;
+        const message = first.note ? `${level}. ${first.note}` : level;
+        radio.duck('alert', true);
+        setTimeout(() => radio.duck('alert', false), ALERT_DUCK_MS);
+        setToast({ type: 'alert', title: 'Сработал алерт', sound: 'alert', message: fired.length > 1 ? `${message} и ещё ${fired.length - 1}` : message });
+        haptics.notification('warning');
+        notifyInBackground('TRADEBOARD: сработал алерт', message);
+    }, [haptics]);
+    useAlertWatcher(symbol, currentPrice, handleAlertsFired, isBriefingReady);
+
+    const commitDrawings = (sym: string, next: DrawingObject[]) => {
+        drawingsMap.current = { ...drawingsMap.current, [sym]: next };
+        saveDrawingsToStorage();
+        if (sym === symbolRef.current) setDrawings(next);
+    };
+
+    const latest = useRef({ indicators, chartIndicatorSettings });
+    latest.current = { indicators, chartIndicatorSettings };
+    const symbolRef = useRef(symbol);
+    symbolRef.current = symbol;
+
+    const setAgentIndicator = (indicator: AgentIndicator, enabled: boolean): boolean => {
+        if (LINE_INDICATORS.includes(indicator)) {
+            const type = indicator as 'SMA' | 'EMA' | 'RSI';
+            const current = latest.current.indicators;
+            const existing = current.find((i) => i.type === type);
+            const next = existing
+                ? current.map((i) => (i.id === existing.id ? { ...i, active: enabled } : i))
+                : [...current, { id: crypto.randomUUID(), type, ...LINE_DEFAULTS[type], active: enabled }];
+            latest.current = { ...latest.current, indicators: next };
+            setIndicators(next);
+            localStorage.setItem('tv_indicators', JSON.stringify(next));
+            return existing?.active ?? false;
         }
+        const key = OVERLAY_KEY[indicator as keyof typeof OVERLAY_KEY];
+        const settings = latest.current.chartIndicatorSettings;
+        const previous = settings[key].enabled;
+        const next = { ...settings, [key]: { ...settings[key], enabled } };
+        latest.current = { ...latest.current, chartIndicatorSettings: next };
+        setChartIndicatorSettings(next);
+        localStorage.setItem('tv_chart_indicators', JSON.stringify(next));
+        return previous;
+    };
 
-        newDrawing.createdAt = Date.now();
-        newDrawing.animate = true;
-        handleAddDrawing(newDrawing);
+    const agentHostRef = useRef<AgentHost>(null!);
+    agentHostRef.current = {
+        symbol, timeframe, price: currentPrice, candles: displayData,
+        drawingsOf: (sym) => drawingsMap.current[sym] ?? [],
+        addDrawing: (sym, d) => commitDrawings(sym, [...(drawingsMap.current[sym] ?? []), d]),
+        removeDrawings: (sym, ids) => commitDrawings(sym, (drawingsMap.current[sym] ?? []).filter((d) => !ids.includes(d.id))),
+        restoreDrawings: (sym, ds) => {
+            const kept = (drawingsMap.current[sym] ?? []).filter((d) => !ds.some((x) => x.id === d.id));
+            commitDrawings(sym, [...kept, ...ds.map((d) => ({ ...d, animate: false }))]);
+        },
+        setSymbol, setTimeframe,
+        setIndicator: setAgentIndicator,
+        indicatorsOn: () => [
+            ...latest.current.indicators.filter((i) => i.active).map((i) => `${i.type}(${i.period})`),
+            ...Object.entries(OVERLAY_KEY).filter(([, k]) => latest.current.chartIndicatorSettings[k].enabled).map(([name]) => name),
+        ],
     };
 
     return (
         <div className="h-[100dvh] w-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-secondary)] overflow-hidden font-inter">
-            {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+            {toast && <Toast message={toast.message} type={toast.type} sound={toast.sound} title={toast.title} onClose={() => setToast(null)} />}
+            <AnimatePresence>
+                {briefing && <BriefingCard key="briefing" briefing={briefing} onDiscuss={discussBriefing} onClose={dismissBriefing} />}
+            </AnimatePresence>
             <ConnectionStatusIndicator position="bottom-left" showOnlyWhenOffline={true} />
             <TopBar
                 symbol={symbol}
@@ -380,7 +480,7 @@ const App: React.FC = () => {
                     onModeChange={setMode}
                     onSettingsClick={() => setIsSettingsOpen(true)}
                 />
-                <UltimateAIPanel isVisible={mode === 'ai'} currentSymbol={symbol} currentTimeframe={timeframe} currentPrice={currentPrice} chartData={aiContextData} onDrawCommand={handleAIDrawCommand} onClose={() => setMode('standard')} />
+                <UltimateAIPanel isVisible={mode === 'ai'} currentSymbol={symbol} currentTimeframe={timeframe} currentPrice={currentPrice} chartData={aiContextData} hostRef={agentHostRef} queuedPrompt={queuedPrompt} onPromptTaken={() => setQueuedPrompt(null)} onClose={() => setMode('standard')} />
                 <main className="flex flex-1 overflow-hidden relative min-h-0">
                     {/* Drawing toolbar - hidden on mobile */}
                     <DrawingToolbar
@@ -404,6 +504,7 @@ const App: React.FC = () => {
                                 <span className="text-[var(--text-secondary)] text-[11px]">Демо-данные: биржа не ответила</span>
                             </div>
                          )}
+                         <LessonOverlay hostRef={agentHostRef} />
                          {isLoading && (
                             <div className="absolute inset-0 z-50 bg-[var(--bg-primary)]">
                                 <ChartSkeleton />
@@ -418,6 +519,8 @@ const App: React.FC = () => {
                             onDeleteDrawing={handleDeleteDrawing}
                             onDrawingComplete={() => setActiveTool('cursor')}
                             drawings={drawings}
+                            alerts={symbolAlerts}
+                            onCreateAlert={(price) => addAlert({ symbol, targetPrice: price, condition: price >= currentPrice ? 'above' : 'below', source: 'user', basePrice: currentPrice })}
                             chartType={chartType}
                             timeLeft={timeLeft}
                             indicators={indicators}

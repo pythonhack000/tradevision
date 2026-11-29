@@ -11,7 +11,8 @@ export type Metal = (typeof METALS)[number]
 
 export type Purity = { karat: number } | { fineness: number }
 
-type Base = { id: string; name: string; ccy: Ccy; note?: string; updatedAt: number }
+/** `invested`: what was paid in total, in the asset's currency; turns on profit tracking. */
+type Base = { id: string; name: string; ccy: Ccy; note?: string; updatedAt: number; invested?: number }
 
 export type MetalAsset = Base & { kind: 'metals'; metal: Metal; grams: number; purity: Purity; purchasePrice?: number }
 export type ApartmentAsset = Base & {
@@ -22,7 +23,11 @@ export type ApartmentAsset = Base & {
   address?: string
   areaM2?: number
 }
-export type CryptoAsset = Base & { kind: 'crypto'; symbol: string; qty: number }
+/** A wallet is a crypto asset with a public address: its `qty` is read from the chain, not typed in. */
+export type CryptoAsset = Base & {
+  kind: 'crypto'; symbol: string; qty: number
+  address?: string; chain?: 'btc' | 'eth' | 'sol' | 'ton' | 'tron'; syncedAt?: number
+}
 export type ManualKind = 'stocks' | 'forex' | 'cash' | 'other' | 'vehicle' | 'business' | 'debt'
 export type ManualAsset = Base & { kind: ManualKind; value: number }
 

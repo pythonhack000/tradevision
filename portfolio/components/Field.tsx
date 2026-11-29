@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react'
 
 export const INPUT_CLASS =
-  'w-full border-b border-line bg-transparent py-2 text-fg outline-none transition-colors focus:border-accent num placeholder:text-mute'
+  'w-full rounded-lg border border-line bg-white/[0.03] px-3 py-2.5 text-fg outline-none transition-colors focus:border-white/30 num placeholder:text-mute'
 
 type FieldProps = {
   label: string
@@ -13,7 +13,7 @@ export function Field({ label, children, hint }: FieldProps) {
   const id = useId()
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-[11px] text-mute">
+      <label htmlFor={id} className="text-[12px] text-mute">
         {label}
       </label>
       {children(id)}
@@ -36,7 +36,7 @@ export function parseOptional(raw: string): number | undefined | null {
 export function FormActions({ error, onCancel }: { error: string | null; onCancel?: () => void }) {
   return (
     <div className="col-span-full mt-2 flex items-center gap-6">
-      <button type="submit" data-sfx="none" className="bg-accent px-5 py-2 text-bg hover:bg-fg transition-colors">
+      <button type="submit" data-sfx="none" className="rounded-lg bg-white px-4 py-2 text-[13px] font-medium text-black hover:bg-white/90 transition-colors">
         Сохранить
       </button>
       {onCancel && (

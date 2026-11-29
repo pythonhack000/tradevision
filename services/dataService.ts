@@ -32,7 +32,7 @@ const binanceTimeframeMap: Record<Timeframe, string> = {
     '1D': '1d'
 };
 
-const getBinanceSymbol = (symbol: string): string => {
+export const getBinanceSymbol = (symbol: string): string => {
     // Handle various symbol formats
     const upperSymbol = symbol.toUpperCase();
     

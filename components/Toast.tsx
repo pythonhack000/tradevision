@@ -1,18 +1,23 @@
 import React, { useEffect } from 'react';
 import { BellRing, X, Check } from './Icons';
-import { sfx } from '../portfolio/sound/sfx';
+import { sfx, type SfxEvent } from '../portfolio/sound/sfx';
 
 interface ToastProps {
   message: string;
   type: 'success' | 'alert' | 'info';
+  /** Overrides the sound picked by type; null keeps the toast silent. */
+  sound?: SfxEvent | null;
+  title?: string;
   onClose: () => void;
 }
 
-const Toast: React.FC<ToastProps> = ({ message, type, onClose }) => {
+const DEFAULT_SOUND: Record<ToastProps['type'], SfxEvent | null> = { alert: 'heatUp', success: 'saved', info: null };
+
+const Toast: React.FC<ToastProps> = ({ message, type, sound, title, onClose }) => {
   useEffect(() => {
-    if (type === 'alert') sfx.play('heatUp');
-    else if (type === 'success') sfx.play('saved');
-  }, [type, message]);
+    const event = sound === undefined ? DEFAULT_SOUND[type] : sound;
+    if (event) sfx.play(event);
+  }, [type, message, sound]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -34,7 +39,7 @@ const Toast: React.FC<ToastProps> = ({ message, type, onClose }) => {
         {type === 'alert' ? <BellRing className="h-5 w-5" /> : <Check className="h-5 w-5" />}
       </div>
       <div className="flex-grow">
-        <h4 className="font-semibold text-sm ">{type === 'alert' ? 'Ценовой алерт' : 'Уведомление'}</h4>
+        <h4 className="font-semibold text-sm ">{title ?? (type === 'alert' ? 'Внимание' : 'Уведомление')}</h4>
         <p className="text-sm font-medium opacity-80">{message}</p>
       </div>
       <button onClick={onClose} className="opacity-50 hover:opacity-100">

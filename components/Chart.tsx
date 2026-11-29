@@ -21,6 +21,9 @@ import { isNearLine, isNearPoint, isInRect, snapToAngle } from '../utils/drawing
 import DrawingSettingsPopup from './DrawingSettingsPopup';
 import { accentHex, accentRgba } from '../portfolio/accent';
 import { strokeFreehand } from '../utils/freehand';
+import { indexAtTime, timeAtIndex } from '../utils/chartTime';
+import { isAiDrawing } from '../agent/drawings';
+import { drawArrowHead, drawChalkCircle, drawChalkPolyline, drawLabel, labelAlpha, partialPolyline, type Pt } from '../utils/aiShapes';
 
 interface ChartProps {
   data: CandleData[];
@@ -140,13 +143,18 @@ const Chart: React.FC<ChartProps> = ({
       initialEntry?: number;
       initialSL?: number;
       initialTP?: number;
+      /** Freehand and AI paths: every point moves with the body. */
+      initialPoints?: { time: number, price: number }[];
   } | null>(null);
   
   const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(null);
   const [hoveredDrawingId, setHoveredDrawingId] = useState<string | null>(null);
-  const [tempDrawing, setTempDrawing] = useState<{ start: {x:number, y:number}, end: {x:number, y:number} } | null>(null);
+  // The shape being dragged out lives in a ref: the frame loop draws it, so moving the mouse
+  // never re-renders this whole component.
+  const tempDrawingRef = useRef<{ start: {x:number, y:number}, end: {x:number, y:number} } | null>(null);
   // Live freehand path while the brush tool is active (pixel space)
-  const [brushPath, setBrushPath] = useState<{ x: number, y: number }[]>([]);
+  // Kept in a ref: the frame loop draws it, so a stroke never re-renders the whole chart.
+  const brushPathRef = useRef<{ x: number, y: number }[]>([]);
 
   // Load default drawing settings from localStorage
   const getDefaultDrawingStyle = useCallback((): DrawingStyle => {
@@ -163,6 +171,48 @@ const Chart: React.FC<ChartProps> = ({
   }, []);
 
   // Helper: Convert Pixel to Logic (allows drawing outside visible range)
+  /**
+   * Fractional bar index under a pixel. The library's coordinateToLogical rounds to whole bars,
+   * so this reads the visible range directly; the inverse below uses the same mapping.
+   */
+  const pixelToIndex = (x: number) => {
+      const ts = chartRef.current?.timeScale();
+      const range = ts?.getVisibleLogicalRange();
+      const width = ts?.width();
+      if (!range || !width) return null;
+      return range.from + (x / width) * (range.to - range.from);
+  };
+
+  const indexToPixel = (index: number) => {
+      const ts = chartRef.current?.timeScale();
+      const range = ts?.getVisibleLogicalRange();
+      const width = ts?.width();
+      if (!range || !width || range.to === range.from) return null;
+      return ((index - range.from) / (range.to - range.from)) * width;
+  };
+
+  /** Pixel -> time/price without snapping to bars; used for freehand strokes. */
+  const toExactLogic = (x: number, y: number) => {
+      if (!seriesRef.current || data.length === 0) return null;
+      const index = pixelToIndex(x);
+      const price = seriesRef.current.coordinateToPrice(y);
+      if (index === null || price === null) return null;
+      return { time: timeAtIndex(index, data.map(c => c.time)), price };
+  };
+
+  /** Inverse of toExactLogic. */
+  const toExactPixel = (time: number, price: number) => {
+      if (!seriesRef.current || data.length === 0) return null;
+      const x = indexToPixel(indexAtTime(time, data.map(c => c.time)));
+      const y = seriesRef.current.priceToCoordinate(price);
+      return x !== null && y !== null ? { x, y } : null;
+  };
+
+  /** Gives pan and zoom back to the chart unless a drawing tool still owns the mouse. */
+  const releaseChart = () => {
+      if (activeTool === 'cursor') chartRef.current?.applyOptions({ handleScroll: true, handleScale: true });
+  };
+
   const toLogic = (x: number, y: number) => {
       if (!chartRef.current || !seriesRef.current) return null;
       const time = chartRef.current.timeScale().coordinateToTime(x) as number;
@@ -232,7 +282,25 @@ const Chart: React.FC<ChartProps> = ({
       trendline: 850,
       horizontal: 700,
       rectangle: 550,
+      aiPath: 1400,
+      aiCircle: 650,
   };
+  /** Settings bar placement around a selected shape. */
+  const POPUP_GAP_PX = 12;
+  const POPUP_HEIGHT_PX = 44;
+  /** Symbol, price, OHLC and indicator lines at the top of the chart. */
+  const CHART_HEADER_PX = 150;
+  /** Grid lines as faint chalk dust on the board. */
+  const CHALK_DUST = 'rgba(238, 237, 230, 0.035)';
+  /** A colour token from the page theme, for the canvas chart that cannot read CSS variables. */
+  const boardColor = (token: string, fallback: string) =>
+      getComputedStyle(document.documentElement).getPropertyValue(token).trim() || fallback;
+  /** Big prices read better without cents on the axis; small coins keep their decimals. */
+  const formatAxisPrice = (p: number) =>
+      p.toLocaleString('ru-RU', { maximumFractionDigits: Math.abs(p) >= 1000 ? 0 : Math.abs(p) >= 1 ? 2 : 6 });
+  /** Size of the chalk ring the AI draws around a candle, px. */
+  const AI_CIRCLE_RX = 16;
+  const AI_CIRCLE_RY = 22;
   const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 
   // Hand-drawn "chalk" stroke: three jittered, increasingly-opaque passes
@@ -258,12 +326,13 @@ const Chart: React.FC<ChartProps> = ({
   useEffect(() => {
     if (!chartContainerRef.current) return;
     const chart = createChart(chartContainerRef.current, {
-      layout: { background: { type: ColorType.Solid, color: '#0a0a0a' }, textColor: '#a0a0a0', attributionLogo: false },
-      grid: { vertLines: { color: '#1a1a1a' }, horzLines: { color: '#1a1a1a' } },
+      layout: { background: { type: ColorType.Solid, color: boardColor('--bg-primary', '#0a0a0a') }, textColor: boardColor('--text-secondary', '#7a7a7a'), attributionLogo: false, fontFamily: 'Inter, system-ui, sans-serif' },
+      grid: { vertLines: { color: CHALK_DUST }, horzLines: { color: CHALK_DUST } },
+      localization: { priceFormatter: formatAxisPrice },
       width: chartContainerRef.current.clientWidth,
       height: chartContainerRef.current.clientHeight,
       timeScale: { 
-        borderColor: '#2a2a2a', 
+        borderColor: boardColor('--border-color', '#1e1e1e'), 
         timeVisible: true, 
         rightOffset: 20, 
         secondsVisible: false, 
@@ -274,7 +343,7 @@ const Chart: React.FC<ChartProps> = ({
         fixRightEdge: false,
       },
       rightPriceScale: { 
-        borderColor: '#2a2a2a',
+        borderColor: boardColor('--border-color', '#1e1e1e'),
         autoScale: true,
         scaleMargins: { top: 0.1, bottom: 0.1 },
       },
@@ -328,7 +397,7 @@ const Chart: React.FC<ChartProps> = ({
         if (entries.length === 0 || !entries[0].contentRect) return;
         const { width, height } = entries[0].contentRect;
         if (chartRef.current) chartRef.current.resize(width, height);
-        if (canvasRef.current) { canvasRef.current.width = width; canvasRef.current.height = height; requestAnimationFrame(redrawCanvas); }
+        if (canvasRef.current) { const dpr = window.devicePixelRatio || 1; canvasRef.current.width = Math.round(width * dpr); canvasRef.current.height = Math.round(height * dpr); requestAnimationFrame(redrawCanvas); }
     });
     resizeObserver.observe(chartContainerRef.current);
 
@@ -706,9 +775,14 @@ const Chart: React.FC<ChartProps> = ({
           else if (d.tool === 'vertical') hit = Math.abs(x - p1.x) < 6;
           else if (d.tool === 'text') hit = isNearPoint({x,y}, p1, 20);
           else if (d.tool === 'brush') {
-              const pts = (d.points || []).map(pt => toPixel(pt.time, pt.price)).filter(pt => pt !== null) as { x: number, y: number }[];
+              const pts = (d.points || []).map(pt => toExactPixel(pt.time, pt.price)).filter(pt => pt !== null) as { x: number, y: number }[];
               hit = pts.some(pt => isNearPoint({x, y}, pt, 8));
           }
+          else if (d.tool === 'aiPath') {
+              const pts = (d.points || []).map(pt => toExactPixel(pt.time, pt.price)).filter(pt => pt !== null) as Pt[];
+              hit = pts.some((pt, i) => i > 0 && isNearLine({x, y}, pts[i - 1], pt));
+          }
+          else if (d.tool === 'aiCircle') hit = isNearPoint({x, y}, p1, AI_CIRCLE_RY);
           else if (d.tool === 'longPosition' || d.tool === 'shortPosition') {
               // Hit anywhere in the position rectangle area (from TP to SL, left to right)
               if (seriesRef.current) {
@@ -776,6 +850,7 @@ const Chart: React.FC<ChartProps> = ({
                   initialEntry: d.entryPrice,
                   initialSL: d.stopLoss,
                   initialTP: d.takeProfit,
+                  initialPoints: d.points,
               });
               chartRef.current!.applyOptions({ handleScroll: false, handleScale: false });
           } else {
@@ -789,8 +864,8 @@ const Chart: React.FC<ChartProps> = ({
       const logic = toLogic(x, y);
       if (logic) {
           setIsDrawing(true);
-          setTempDrawing({ start: {x, y}, end: {x, y} });
-          if (activeTool === 'brush') setBrushPath([{ x, y }]);
+          tempDrawingRef.current = { start: {x, y}, end: {x, y} };
+          if (activeTool === 'brush') brushPathRef.current = [{ x, y }];
           setDragState({
               id: 'temp',
               part: 'end',
@@ -826,13 +901,11 @@ const Chart: React.FC<ChartProps> = ({
           if (!logic) return;
 
           if (isDrawing) {
-              setTempDrawing(prev => prev ? ({ ...prev, end: {x, y} }) : null);
+              if (tempDrawingRef.current) tempDrawingRef.current = { ...tempDrawingRef.current, end: {x, y} };
               if (activeTool === 'brush') {
-                  setBrushPath(prev => {
-                      const last = prev[prev.length - 1];
-                      if (last && Math.hypot(x - last.x, y - last.y) < 1.5) return prev; // throttle
-                      return [...prev, { x, y }];
-                  });
+                  const path = brushPathRef.current;
+                  const last = path[path.length - 1];
+                  if (!last || Math.hypot(x - last.x, y - last.y) >= 1.5) brushPathRef.current = [...path, { x, y }];
               }
           } else {
               const drawing = drawings.find(d => d.id === dragState.id);
@@ -847,6 +920,18 @@ const Chart: React.FC<ChartProps> = ({
                       start: { time: dragState.initialStart.time + dt, price: dragState.initialStart.price + dp },
                       end: { time: dragState.initialEnd.time + dt, price: dragState.initialEnd.price + dp }
                   };
+                  // Freehand strokes and AI paths live in `points`: shift them all, by exact time, not whole bars.
+                  if (dragState.initialPoints) {
+                      const from = toExactLogic(dragState.startMouse.x, dragState.startMouse.y);
+                      const to = toExactLogic(x, y);
+                      if (from && to) {
+                          const pdt = to.time - from.time;
+                          const pdp = to.price - from.price;
+                          updates.points = dragState.initialPoints.map(pt => ({ time: pt.time + pdt, price: pt.price + pdp }));
+                          updates.start = updates.points[0];
+                          updates.end = updates.points[updates.points.length - 1];
+                      }
+                  }
                   // Move positions — update all price fields together using initial values
                   if (drawing.tool === 'longPosition' || drawing.tool === 'shortPosition') {
                       if (dragState.initialEntry != null) updates.entryPrice = dragState.initialEntry + dp;
@@ -902,8 +987,8 @@ const Chart: React.FC<ChartProps> = ({
               if (logicEnd && activeTool === 'measure') {
                   setIsDrawing(false);
                   setDragState(null);
-                  setTempDrawing(null);
-                  setBrushPath([]);
+                  tempDrawingRef.current = null;
+                  brushPathRef.current = [];
                   return;
               }
 
@@ -920,9 +1005,9 @@ const Chart: React.FC<ChartProps> = ({
                   };
 
                   // Brush: persist the full freehand path (converted to logic space)
-                  if (activeTool === 'brush' && brushPath.length > 1) {
-                      const pathPoints = brushPath
-                          .map(p => toLogic(p.x, p.y))
+                  if (activeTool === 'brush' && brushPathRef.current.length > 1) {
+                      const pathPoints = brushPathRef.current
+                          .map(p => toExactLogic(p.x, p.y))
                           .filter(p => p !== null) as { time: number; price: number }[];
                       if (pathPoints.length > 1) {
                           newDrawing.points = pathPoints;
@@ -946,7 +1031,7 @@ const Chart: React.FC<ChartProps> = ({
                   }
 
                   onAddDrawing(newDrawing);
-                  setSelectedDrawingId(newDrawing.id);
+                  // Not auto-selected: the settings bar popping over a fresh drawing hid what was just drawn.
                   // Auto-reset to cursor after drawing
                   onDrawingComplete?.();
               }
@@ -954,9 +1039,30 @@ const Chart: React.FC<ChartProps> = ({
       }
       setIsDrawing(false);
       setDragState(null);
-      setTempDrawing(null);
-      setBrushPath([]);
+      tempDrawingRef.current = null;
+      brushPathRef.current = [];
+      releaseChart();
   };
+
+  // Mouse release is caught on the whole window: letting go over a panel must still end the drag.
+  const handleMouseUpRef = useRef(handleMouseUp);
+  handleMouseUpRef.current = handleMouseUp;
+  useEffect(() => {
+      if (!dragState && !isDrawing) return;
+      const up = (e: MouseEvent) => handleMouseUpRef.current(e as unknown as React.MouseEvent);
+      window.addEventListener('mouseup', up);
+      return () => window.removeEventListener('mouseup', up);
+  }, [dragState, isDrawing]);
+
+  // A drawing tool owns the mouse: the chart must not pan, zoom or coast under the pen.
+  useEffect(() => {
+      const isFree = activeTool === 'cursor' && !dragState;
+      chartRef.current?.applyOptions({
+          handleScroll: isFree,
+          handleScale: isFree,
+          kineticScroll: { mouse: isFree, touch: isFree },
+      });
+  }, [activeTool, dragState]);
 
   // --- Rendering ---
   const redrawCanvas = useCallback(() => {
@@ -968,36 +1074,50 @@ const Chart: React.FC<ChartProps> = ({
       // ResizeObserver, whose callback can lag a frame behind a layout change
       // (e.g. toggling the AI panel) — a stale canvas.width/height made ray /
       // extended-line / fib-fan overshoot far past the real chart edge.
+      // The backing buffer follows the screen's pixel density, so lines stay crisp on Retina;
+      // everything below draws in CSS pixels through `view` and the transform.
+      const dpr = window.devicePixelRatio || 1;
+      const view = { width: canvas.width / dpr, height: canvas.height / dpr };
       if (chartContainerRef.current) {
           const w = chartContainerRef.current.clientWidth;
           const h = chartContainerRef.current.clientHeight;
-          if (w > 0 && h > 0 && (canvas.width !== w || canvas.height !== h)) {
-              canvas.width = w;
-              canvas.height = h;
+          if (w > 0 && h > 0 && (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr))) {
+              canvas.width = Math.round(w * dpr);
+              canvas.height = Math.round(h * dpr);
           }
+          view.width = w;
+          view.height = h;
       }
 
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, view.width, view.height);
 
       alerts?.forEach(a => {
            if (!a.isActive) return;
            const y = seriesRef.current!.priceToCoordinate(a.targetPrice);
            if (y) {
-               ctx.strokeStyle = '#ef5350'; ctx.lineWidth = 1; ctx.setLineDash([5, 5]);
-               ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
-               ctx.fillStyle = '#ef5350'; ctx.fillText('🔔', canvas.width - 20, y - 5);
+               const accent = accentHex();
+               ctx.save();
+               ctx.strokeStyle = accent; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+               ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(view.width, y); ctx.stroke();
+               ctx.setLineDash([]);
+               ctx.font = '10px Inter, sans-serif';
+               ctx.fillStyle = accent;
+               ctx.fillText(`алерт ${a.condition === 'above' ? '↑' : '↓'} ${a.targetPrice.toLocaleString('ru-RU')}`, 8, y - 4);
+               ctx.restore();
            }
       });
 
       // Live brush preview — pixel-space path, drawn directly while dragging
-      if (isDrawing && activeTool === 'brush' && brushPath.length > 1) {
+      if (isDrawing && activeTool === 'brush' && brushPathRef.current.length > 1) {
           ctx.save();
           ctx.strokeStyle = accentHex();
-          strokeFreehand(ctx, brushPath, 2);
+          strokeFreehand(ctx, brushPathRef.current, 2);
           ctx.restore();
       }
 
       const allDrawings = [...drawings];
+      const tempDrawing = tempDrawingRef.current;
       if (isDrawing && tempDrawing && dragState?.initialStart && dragState?.initialEnd && activeTool !== 'brush') {
           // Render temp drawing while dragging to create
           const tempStart = toLogic(tempDrawing.start.x, tempDrawing.start.y)!;
@@ -1035,8 +1155,11 @@ const Chart: React.FC<ChartProps> = ({
       const bottomGutter = chartRef.current?.timeScale().height() ?? 0;
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, 0, Math.max(0, canvas.width - rightGutter), Math.max(0, canvas.height - bottomGutter));
+      ctx.rect(0, 0, Math.max(0, view.width - rightGutter), Math.max(0, view.height - bottomGutter));
       ctx.clip();
+
+      // Price-scale marks for the selected shape sit over the axis, outside the clip: queue them for later.
+      const axisMarks: (() => void)[] = [];
 
       allDrawings.forEach(d => {
           const p1 = toPixel(d.start.time, d.start.price);
@@ -1072,6 +1195,8 @@ const Chart: React.FC<ChartProps> = ({
                   const ex = p1.x + (p2.x - p1.x) * animProgress;
                   const ey = p1.y + (p2.y - p1.y) * animProgress;
                   chalkStroke(ctx, p1.x, p1.y, ex, ey, style.lineColor, style.lineWidth);
+              } else if (isAiDrawing(d)) {
+                  drawChalkPolyline(ctx, [p1, p2], style.lineColor, style.lineWidth);
               } else {
                   ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
               }
@@ -1100,12 +1225,15 @@ const Chart: React.FC<ChartProps> = ({
 
           } else if (d.tool === 'horizontal') {
               if (isAnimating) {
-                  chalkStroke(ctx, 0, p1.y, canvas.width * animProgress, p1.y, style.lineColor, style.lineWidth);
+                  chalkStroke(ctx, 0, p1.y, view.width * animProgress, p1.y, style.lineColor, style.lineWidth);
+              } else if (isAiDrawing(d)) {
+                  // AI lines stay chalk after the reveal, so the board reads as the coach's writing.
+                  drawChalkPolyline(ctx, [{ x: 0, y: p1.y }, { x: view.width / 2, y: p1.y }, { x: view.width, y: p1.y }], style.lineColor, style.lineWidth);
               } else {
-                  ctx.moveTo(0, p1.y); ctx.lineTo(canvas.width, p1.y); ctx.stroke();
+                  ctx.moveTo(0, p1.y); ctx.lineTo(view.width, p1.y); ctx.stroke();
               }
           } else if (d.tool === 'vertical') {
-              ctx.moveTo(p1.x, 0); ctx.lineTo(p1.x, canvas.height); ctx.stroke();
+              ctx.moveTo(p1.x, 0); ctx.lineTo(p1.x, view.height); ctx.stroke();
           } else if (d.tool === 'fibonacci') {
                const levels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
                const h = p2.y - p1.y;
@@ -1125,7 +1253,7 @@ const Chart: React.FC<ChartProps> = ({
                });
           } else if (d.tool === 'fibFan') {
                const levels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
-               const rayLen = canvas.width + canvas.height;
+               const rayLen = view.width + view.height;
                levels.forEach(l => {
                    const fy = p1.y + (p2.y - p1.y) * l;
                    const dx = p2.x - p1.x, dy = fy - p1.y;
@@ -1136,7 +1264,7 @@ const Chart: React.FC<ChartProps> = ({
           } else if (d.tool === 'ray') {
                const dx = p2.x - p1.x, dy = p2.y - p1.y;
                const len = Math.hypot(dx, dy) || 1;
-               const scale = (canvas.width + canvas.height) / len;
+               const scale = (view.width + view.height) / len;
                if (isAnimating) {
                    chalkStroke(ctx, p1.x, p1.y, p1.x + dx * scale * animProgress, p1.y + dy * scale * animProgress, style.lineColor, style.lineWidth);
                } else {
@@ -1145,7 +1273,7 @@ const Chart: React.FC<ChartProps> = ({
           } else if (d.tool === 'extendedLine') {
                const dx = p2.x - p1.x, dy = p2.y - p1.y;
                const len = Math.hypot(dx, dy) || 1;
-               const scale = (canvas.width + canvas.height) / len;
+               const scale = (view.width + view.height) / len;
                ctx.moveTo(p1.x - dx * scale, p1.y - dy * scale);
                ctx.lineTo(p2.x + dx * scale, p2.y + dy * scale);
                ctx.stroke();
@@ -1165,8 +1293,15 @@ const Chart: React.FC<ChartProps> = ({
                ctx.closePath();
                if (style.fillEnabled !== false) { ctx.fillStyle = hexToRgba(style.fillColor, style.fillOpacity ?? 0.2); ctx.fill(); }
                ctx.stroke();
+          } else if (d.tool === 'aiPath') {
+               // Scenario path: drawn leg by leg into the future, arrowhead once it lands.
+               const pts = (d.points || []).map(pt => toExactPixel(pt.time, pt.price)).filter(pt => pt !== null) as Pt[];
+               drawChalkPolyline(ctx, partialPolyline(pts, animProgress), style.lineColor, style.lineWidth);
+               if (!isAnimating && pts.length > 1) drawArrowHead(ctx, pts[pts.length - 2], pts[pts.length - 1], style.lineColor);
+          } else if (d.tool === 'aiCircle') {
+               drawChalkCircle(ctx, p1, AI_CIRCLE_RX, AI_CIRCLE_RY, animProgress, style.lineColor, style.lineWidth);
           } else if (d.tool === 'brush') {
-               const pts = (d.points || []).map(pt => toPixel(pt.time, pt.price)).filter(pt => pt !== null) as { x: number, y: number }[];
+               const pts = (d.points || []).map(pt => toExactPixel(pt.time, pt.price)).filter(pt => pt !== null) as { x: number, y: number }[];
                if (pts.length > 1) strokeFreehand(ctx, pts, ctx.lineWidth);
           } else if (d.tool === 'measure') {
                ctx.setLineDash([4, 4]);
@@ -1311,14 +1446,14 @@ const Chart: React.FC<ChartProps> = ({
           if (isSelected || d.id === 'temp') {
               const labelColor = accentHex();
               
-              const drawPriceLabel = (price: number, y: number) => {
+              const drawPriceLabel = (price: number, y: number) => axisMarks.push(() => {
                   ctx.save();
-                  const priceText = price.toFixed(price < 1 ? 6 : price < 100 ? 4 : 2);
+                  const priceText = formatAxisPrice(price);
                   ctx.font = 'bold 11px Inter';
                   const textWidth = ctx.measureText(priceText).width;
                   const labelWidth = textWidth + 20; // Wider label
                   const labelHeight = 22;
-                  const labelX = canvas.width - labelWidth - 3;
+                  const labelX = view.width - labelWidth - 3;
                   const labelY = y - labelHeight / 2;
                   
                   // Background
@@ -1341,19 +1476,19 @@ const Chart: React.FC<ChartProps> = ({
                   ctx.textBaseline = 'middle';
                   ctx.fillText(priceText, labelX + labelWidth / 2, y);
                   ctx.restore();
-              };
+              });
               
               // Draw range highlight between two prices
-              const drawPriceRange = (y1: number, y2: number) => {
+              const drawPriceRange = (y1: number, y2: number) => axisMarks.push(() => {
                   ctx.save();
                   const rangeWidth = 85; // Wider range
-                  const rangeX = canvas.width - rangeWidth - 3;
+                  const rangeX = view.width - rangeWidth - 3;
                   const top = Math.min(y1, y2);
                   const bottom = Math.max(y1, y2);
                   const height = bottom - top;
                   
                   // Draw range background
-                  ctx.fillStyle = 'rgba(41, 98, 255, 0.15)';
+                  ctx.fillStyle = accentRgba(0.12);
                   ctx.fillRect(rangeX, top, rangeWidth, height);
                   
                   // Draw range border
@@ -1362,12 +1497,12 @@ const Chart: React.FC<ChartProps> = ({
                   ctx.setLineDash([]);
                   ctx.strokeRect(rangeX, top, rangeWidth, height);
                   ctx.restore();
-              };
+              });
               
               // Draw labels based on tool type
               if (d.tool === 'horizontal') {
                   drawPriceLabel(d.start.price, p1.y);
-              } else if (d.tool === 'trendline' || d.tool === 'arrow' || d.tool === 'rectangle') {
+              } else if (['trendline', 'arrow', 'rectangle', 'ellipse', 'triangle', 'ray', 'extendedLine', 'measure'].includes(d.tool)) {
                   // Draw range highlight first (below labels)
                   if (Math.abs(p1.y - p2.y) > 10) {
                       drawPriceRange(p1.y, p2.y);
@@ -1400,7 +1535,28 @@ const Chart: React.FC<ChartProps> = ({
               drawAnchor(p2.x, p2.y);
           }
       });
+
+      // AI labels go last so no shape covers the words.
+      allDrawings.forEach(d => {
+          if (!d.label) return;
+          const p1 = toPixel(d.start.time, d.start.price);
+          const p2 = toPixel(d.end.time, d.end.price);
+          if (!p1 || !p2) return;
+          const duration = CHALK_DURATION[d.tool];
+          const progress = d.animate && d.createdAt && duration ? Math.min(1, (Date.now() - d.createdAt) / duration) : 1;
+          const alpha = labelAlpha(progress);
+          const color = d.style?.lineColor ?? '#ffffff';
+          if (d.tool === 'horizontal') drawLabel(ctx, d.label, 12, p1.y - 13, color, alpha);
+          else if (d.tool === 'rectangle') drawLabel(ctx, d.label, Math.min(p1.x, p2.x) + 6, Math.min(p1.y, p2.y) + 14, '#ffffff', alpha);
+          else if (d.tool === 'aiCircle') drawLabel(ctx, d.label, p1.x + AI_CIRCLE_RX + 8, p1.y, color, alpha);
+          else {
+              const end = d.tool === 'aiPath' ? toExactPixel(d.end.time, d.end.price) ?? p2 : p2;
+              const isRightEdge = end.x > view.width - 180;
+              drawLabel(ctx, d.label, isRightEdge ? end.x - 10 : end.x + 10, end.y - 14, color, alpha, isRightEdge ? 'right' : 'left');
+          }
+      });
       ctx.restore();
+      axisMarks.forEach(mark => mark());
 
       // Draw entry marker if present
       if (entryMarker && entryMarker.symbol === symbol && seriesRef.current) {
@@ -1413,7 +1569,7 @@ const Chart: React.FC<ChartProps> = ({
               ctx.lineWidth = 2;
               ctx.beginPath();
               ctx.moveTo(0, y);
-              ctx.lineTo(canvas.width, y);
+              ctx.lineTo(view.width, y);
               ctx.stroke();
               
               // Draw label
@@ -1436,9 +1592,9 @@ const Chart: React.FC<ChartProps> = ({
               
               // Draw arrow marker
               ctx.beginPath();
-              ctx.moveTo(canvas.width - 30, y);
-              ctx.lineTo(canvas.width - 20, y - 8);
-              ctx.lineTo(canvas.width - 20, y + 8);
+              ctx.moveTo(view.width - 30, y);
+              ctx.lineTo(view.width - 20, y - 8);
+              ctx.lineTo(view.width - 20, y + 8);
               ctx.closePath();
               ctx.fill();
               
@@ -1507,7 +1663,7 @@ const Chart: React.FC<ChartProps> = ({
           
           // Draw volume profile bars on right side
           const profileWidth = 80; // Width of profile area
-          const profileRight = canvas.width - 10; // Right edge position
+          const profileRight = view.width - 10; // Right edge position
           
           ctx.save();
           volumeAtPrice.forEach((level, i) => {
@@ -1515,7 +1671,7 @@ const Chart: React.FC<ChartProps> = ({
               if (y === null) return;
               
               const barWidth = (level.volume / maxVolume) * profileWidth;
-              const barHeight = Math.max(2, priceStep * 0.8 * (canvas.height / priceRange));
+              const barHeight = Math.max(2, priceStep * 0.8 * (view.height / priceRange));
               const x = profileRight - barWidth;
               
               // Color based on POC, Value Area, or regular
@@ -1549,7 +1705,7 @@ const Chart: React.FC<ChartProps> = ({
           ctx.restore();
       }
 
-  }, [drawings, selectedDrawingId, hoveredDrawingId, isDrawing, tempDrawing, brushPath, activeTool, alerts, entryMarker, symbol, chartIndicatorSettings, data]);
+  }, [drawings, selectedDrawingId, hoveredDrawingId, isDrawing, activeTool, alerts, entryMarker, symbol, chartIndicatorSettings, data]);
 
   useEffect(() => {
       let rafId: number;
@@ -1570,7 +1726,20 @@ const Chart: React.FC<ChartProps> = ({
   }, [selectedDrawingId]);
 
   const selectedDrawing = drawings.find(d => d.id === selectedDrawingId);
-  const popupPos = selectedDrawing ? toPixel(selectedDrawing.end.time, selectedDrawing.end.price) : null;
+  // The settings bar is position: fixed, so convert the shape's chart pixels into window pixels,
+  // then put the bar just above the shape, or below it when the chart header is in the way.
+  const popupPos = (() => {
+      if (!selectedDrawing || !chartContainerRef.current) return null;
+      const a = toPixel(selectedDrawing.start.time, selectedDrawing.start.price);
+      const b = toPixel(selectedDrawing.end.time, selectedDrawing.end.price);
+      if (!a || !b) return null;
+      const rect = chartContainerRef.current.getBoundingClientRect();
+      const top = rect.top + Math.min(a.y, b.y);
+      const bottom = rect.top + Math.max(a.y, b.y);
+      const above = top - POPUP_GAP_PX - POPUP_HEIGHT_PX;
+      const y = above > rect.top + CHART_HEADER_PX ? above : bottom + POPUP_GAP_PX;
+      return { x: rect.left + Math.min(a.x, b.x), y };
+  })();
 
   // Wrapper for onUpdateDrawing to save style defaults
   const handleUpdateDrawing = useCallback((id: string, updates: Partial<DrawingObject>) => {
@@ -1586,7 +1755,7 @@ const Chart: React.FC<ChartProps> = ({
         {selectedDrawing && popupPos && (
             <DrawingSettingsPopup 
                 drawing={selectedDrawing} 
-                position={{ x: popupPos.x + 20, y: popupPos.y - 40 }} 
+                position={popupPos} 
                 onUpdate={handleUpdateDrawing}
                 onDelete={(id) => { onDeleteDrawing(id); setSelectedDrawingId(null); }}
                 onDuplicate={(d) => onAddDrawing({...d, id: Date.now().toString(), start: {...d.start, time: d.start.time + 3600}, end: {...d.end, time: d.end.time + 3600}})}
@@ -1607,7 +1776,7 @@ const Chart: React.FC<ChartProps> = ({
                     </div>
                 )}
                 <div className="flex items-center gap-1 sm:gap-2 text-[10px] sm:text-xs bg-[#111] px-1.5 sm:px-2 py-0.5 rounded border border-[#333] w-fit">
-                    <span className="text-gray-500 text-[8px] sm:text-[10px]">Закрыть</span>
+                    <span className="text-gray-500 text-[8px] sm:text-[10px]">Свеча закроется через</span>
                     <span className={`font-mono ${timeLeft === '00:00' ? 'text-orange-400' : 'text-gray-300'}`}>{timeLeft}</span>
                 </div>
             </div>
@@ -1803,7 +1972,6 @@ const Chart: React.FC<ChartProps> = ({
                 }
             }}
             onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUp}
             onTouchStart={(e) => {
                 // Only handle touch for drawing tools, let chart handle otherwise
                 if (activeTool !== 'cursor') {

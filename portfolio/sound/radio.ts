@@ -17,6 +17,9 @@ export type RadioState = {
 
 const KEY = 'tb.radio'
 const DEFAULT_VOLUME = 0.4
+/** Share of the radio volume kept while something talks over it (AI reply, alert). */
+const DUCK_LEVELS = { voice: 0.35, alert: 0.12 } as const
+export type DuckReason = keyof typeof DUCK_LEVELS
 const BINS = 128
 /** Higher bands carry less energy in music; lift them so every bar moves. */
 const BAND_GAIN = [1, 1.25, 1.9, 3]
@@ -37,6 +40,32 @@ const listeners = new Set<() => void>()
 let audio: HTMLAudioElement | null = null
 let analyser: AnalyserNode | null = null
 let bins: Uint8Array<ArrayBuffer> | null = null
+const ducks = new Set<DuckReason>()
+
+/** Volume actually sent to the element: the user's level times the strongest active duck. */
+function effectiveVolume(): number {
+  const factor = Math.min(1, ...[...ducks].map((r) => DUCK_LEVELS[r]))
+  return state.volume * factor
+}
+
+const FADE_MS = 280
+let fadeFrame = 0
+
+/** Glides the element to the effective volume so ducking never clicks. */
+function applyVolume() {
+  const el = audio
+  if (!el) return
+  cancelAnimationFrame(fadeFrame)
+  const from = el.volume
+  const to = effectiveVolume()
+  const started = performance.now()
+  const step = (now: number) => {
+    const t = Math.min(1, (now - started) / FADE_MS)
+    el.volume = from + (to - from) * t
+    if (t < 1) fadeFrame = requestAnimationFrame(step)
+  }
+  fadeFrame = requestAnimationFrame(step)
+}
 
 function setState(next: Partial<RadioState>) {
   state = { ...state, ...next }
@@ -89,7 +118,7 @@ async function startCurrent() {
   const file = STATIONS[state.station].file
   const url = soundUrl(file)
   if (!el.src.endsWith(url)) el.src = url
-  el.volume = state.volume
+  el.volume = effectiveVolume()
   ensureAnalyser(el)
   try {
     await el.play()
@@ -117,8 +146,14 @@ export const radio = {
   prev: () => radio.tune(state.station - 1),
   setVolume: (volume: number) => {
     const v = Math.min(1, Math.max(0, volume))
-    if (audio) audio.volume = v
     setState({ volume: v })
+    applyVolume()
+  },
+  /** Lowers the radio under a voice or alert; call again with false to bring it back. */
+  duck: (reason: DuckReason, isOn: boolean) => {
+    if (isOn) ducks.add(reason)
+    else ducks.delete(reason)
+    applyVolume()
   },
   /** Levels 0..1 for `count` bars on log-spaced bands (music lives in the low bins), or null when idle. */
   levels: (count: number): number[] | null => {
