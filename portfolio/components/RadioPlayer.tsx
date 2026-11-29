@@ -56,7 +56,7 @@ const NextIcon = () => (
 
 /** Site-wide radio: compact in the top bar, station list and volume on click. */
 export function RadioPlayer() {
-  const { station, isPlaying, volume, error } = useRadio()
+  const { station, isPlaying, volume, error, own } = useRadio()
   const [isOpen, setIsOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
 
@@ -104,10 +104,10 @@ export function RadioPlayer() {
       </div>
 
       {isOpen && (
-        <div className="animate-fade-in absolute right-0 top-10 z-50 w-56 rounded-xl bg-[#141414] p-2 shadow-[0_12px_32px_rgba(0,0,0,0.6)]">
+        <div className="animate-fade-in absolute right-0 top-10 z-50 w-64 rounded-xl bg-[#141414] p-2 shadow-[0_12px_32px_rgba(0,0,0,0.6)]">
           <ul role="listbox" aria-label="Станции">
             {STATIONS.map((s, i) => (
-              <li key={s.id}>
+              <li key={s.id} className="group">
                 <button
                   role="option"
                   aria-selected={i === station}
@@ -117,9 +117,33 @@ export function RadioPlayer() {
                     i === station ? 'bg-white/[0.08] text-white' : 'text-[var(--text-secondary)] hover:bg-white/[0.05] hover:text-white'
                   }`}
                 >
-                  {s.label}
+                  <span className="min-w-0">
+                    {s.label}
+                    {own[s.id] && <span className="block truncate text-[11px] text-[var(--text-secondary)]">{own[s.id]}</span>}
+                  </span>
                   {i === station && isPlaying && <Equalizer isPlaying />}
                 </button>
+                <div className="flex items-center gap-3 px-3 pb-1 text-[11px] text-[var(--text-secondary)]">
+                  <label className="cursor-pointer hover:text-white">
+                    {own[s.id] ? 'Заменить трек' : '+ свой трек'}
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      className="sr-only"
+                      data-sfx="none"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0]
+                        e.target.value = ''
+                        if (file) void radio.setOwnTrack(i, file)
+                      }}
+                    />
+                  </label>
+                  {own[s.id] && (
+                    <button type="button" onClick={() => void radio.clearOwnTrack(i)} className="hover:text-white" data-sfx="none">
+                      Убрать
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
@@ -137,6 +161,7 @@ export function RadioPlayer() {
               aria-label="Громкость радио"
             />
           </label>
+          <p className="px-3 pb-1 text-[11px] leading-snug text-[var(--text-secondary)]">Свой трек живёт только в этом браузере и никуда не загружается.</p>
           {error && <p role="alert" className="px-3 pb-2 text-xs text-[var(--accent-red)]">{error}</p>}
         </div>
       )}

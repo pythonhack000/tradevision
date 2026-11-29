@@ -1,5 +1,6 @@
 import { soundUrl } from './sfx'
 import { createSynthRadio, type SynthRadio } from './synthRadio'
+import { loadOwnTracks, pickSource, removeOwnTrack, saveOwnTrack, trackProblem, type OwnTrack } from './ownTracks'
 
 export const STATIONS = [
   { id: 'theme', label: 'Тема', file: 'radio-theme.mp3' },
@@ -14,6 +15,8 @@ export type RadioState = {
   isPlaying: boolean
   volume: number
   error: string | null
+  /** Station id -> name of the visitor's own track for it, kept in this browser only. */
+  own: Record<string, string>
 }
 
 const KEY = 'tb.radio'
@@ -36,7 +39,36 @@ function readSaved(): Pick<RadioState, 'station' | 'volume'> {
   }
 }
 
-let state: RadioState = { ...readSaved(), isPlaying: false, error: null }
+let state: RadioState = { ...readSaved(), isPlaying: false, error: null, own: {} }
+const ownTracks = new Map<string, OwnTrack>()
+const ownUrls = new Map<string, string>()
+
+void loadOwnTracks()
+  .then((tracks) => {
+    Object.entries(tracks).forEach(([id, track]) => ownTracks.set(id, track))
+    setState({ own: ownNames() })
+  })
+  .catch((error) => console.warn('Own radio tracks unavailable', error))
+
+function ownNames(): Record<string, string> {
+  return Object.fromEntries([...ownTracks].map(([id, t]) => [id, t.name]))
+}
+
+function ownUrl(id: string): string | null {
+  const track = ownTracks.get(id)
+  if (!track) return null
+  const cached = ownUrls.get(id)
+  if (cached) return cached
+  const url = URL.createObjectURL(track.blob)
+  ownUrls.set(id, url)
+  return url
+}
+
+function forgetUrl(id: string) {
+  const url = ownUrls.get(id)
+  if (url) URL.revokeObjectURL(url)
+  ownUrls.delete(id)
+}
 const listeners = new Set<() => void>()
 let audio: HTMLAudioElement | null = null
 let audioCtx: AudioContext | null = null
@@ -151,8 +183,10 @@ async function hasFile(file: string): Promise<boolean> {
 async function startCurrent() {
   const ctx = ensureGraph()
   if (ctx?.state === 'suspended') await ctx.resume().catch(() => undefined)
-  const file = STATIONS[state.station].file
-  if (!(await hasFile(file))) {
+  const { id, file } = STATIONS[state.station]
+  const own = ownUrl(id)
+  const source = pickSource(own !== null, own === null && (await hasFile(file)))
+  if (source === 'synth') {
     audio?.pause()
     if (!synth) {
       setState({ isPlaying: false, error: 'Браузер не умеет играть звук' })
@@ -165,8 +199,8 @@ async function startCurrent() {
   }
   synth?.stop()
   const el = element()
-  const url = soundUrl(file)
-  if (!el.src.endsWith(url)) el.src = url
+  const url = source === 'own' && own ? own : soundUrl(file)
+  if (el.src !== url && !el.src.endsWith(url)) el.src = url
   el.volume = effectiveVolume()
   wireElement(el)
   try {
@@ -193,6 +227,38 @@ export const radio = {
     await startCurrent()
   },
   next: () => radio.tune(state.station + 1),
+  /** Makes a file from the visitor's computer the track of a station, in this browser only. */
+  setOwnTrack: async (index: number, file: File) => {
+    const problem = trackProblem(file)
+    if (problem) {
+      setState({ error: problem })
+      return
+    }
+    const { id } = STATIONS[index]
+    try {
+      await saveOwnTrack(id, { name: file.name, blob: file })
+    } catch (error) {
+      console.warn('Own track not saved', error)
+      setState({ error: 'Браузер не дал сохранить файл' })
+      return
+    }
+    forgetUrl(id)
+    ownTracks.set(id, { name: file.name, blob: file })
+    setState({ own: ownNames(), error: null })
+    await radio.tune(index)
+  },
+  clearOwnTrack: async (index: number) => {
+    const { id } = STATIONS[index]
+    try {
+      await removeOwnTrack(id)
+    } catch (error) {
+      console.warn('Own track not removed', error)
+    }
+    forgetUrl(id)
+    ownTracks.delete(id)
+    setState({ own: ownNames() })
+    if (state.station === index && state.isPlaying) await startCurrent()
+  },
   prev: () => radio.tune(state.station - 1),
   setVolume: (volume: number) => {
     const v = Math.min(1, Math.max(0, volume))
