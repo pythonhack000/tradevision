@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useJournal } from '../journal'
 import { formatPrice } from '../format'
 import { RichText } from './RichText'
+import { tradeReviewPrompt } from '../tradeReview'
 
 type Props = { symbol: string; timeframe: string; price: number; onAsk: (prompt: string) => void }
 
@@ -68,7 +69,11 @@ export function JournalView({ symbol, timeframe, price, onAsk }: Props) {
               <span className="tabular-nums">
                 {when(n.createdAt)}, {n.symbol}{n.price > 0 ? ` по ${formatPrice(n.price)}` : ''}{n.source === 'ai' ? ', записал ИИ' : ''}
               </span>
-              <button type="button" onClick={() => removeNote(n.id)} className="hover:text-white/75">Удалить</button>
+              <span className="flex shrink-0 gap-3">
+                <button type="button" onClick={() => onAsk(tradeReviewPrompt(n, n.symbol === symbol ? price : 0))}
+                  className="text-white/60 hover:text-white">Разбери меня, Лилит</button>
+                <button type="button" onClick={() => removeNote(n.id)} className="hover:text-white/75">Удалить</button>
+              </span>
             </div>
             <div className="text-white/80 leading-relaxed"><RichText text={n.text} /></div>
           </li>
