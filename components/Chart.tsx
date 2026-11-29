@@ -325,6 +325,8 @@ const Chart: React.FC<ChartProps> = ({
   /** Size of the chalk ring the AI draws around a candle, px. */
   const AI_CIRCLE_RX = 16;
   const AI_CIRCLE_RY = 22;
+  /** AI shapes count for autoscale only within this factor of the candle range. */
+  const AI_RANGE_MAX_RATIO = 1.5;
   /** A projection younger than this was just drawn by the AI and should be scrolled into view. */
   const FRESH_PROJECTION_MS = 5000;
   /** Older history starts loading once the view is this close to the first loaded candle. */
@@ -464,6 +466,9 @@ const Chart: React.FC<ChartProps> = ({
             const base = original();
             const ai = aiPriceRange(drawingsRef.current);
             if (!base?.priceRange || !ai) return base;
+            // Shapes far off the candles belong to another symbol or a mistake: never squash the chart for them.
+            const { minValue, maxValue } = base.priceRange;
+            if (ai.min < minValue / AI_RANGE_MAX_RATIO || ai.max > maxValue * AI_RANGE_MAX_RATIO) return base;
             return { ...base, priceRange: { minValue: Math.min(base.priceRange.minValue, ai.min), maxValue: Math.max(base.priceRange.maxValue, ai.max) } };
         },
     });
@@ -513,6 +518,8 @@ const Chart: React.FC<ChartProps> = ({
                 // When symbol changes, reset view
                 if (symbolChanged && chartRef.current) {
                     prevSymbolRef.current = symbol;
+                    // A new symbol lives in its own price range: drop any manual price zoom from the last one.
+                    chartRef.current.priceScale('right').applyOptions({ autoScale: true });
                     
                     // Fit content after short delay to ensure data is rendered
                     setTimeout(() => {
