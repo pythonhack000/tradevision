@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assemblePrompt, type MemoryRow } from './prompt.ts'
+import { assemblePrompt, includePersonalFor, type MemoryRow } from './prompt.ts'
 import type { ChatMessage } from './chain.ts'
 
 const messages: ChatMessage[] = [{ role: 'system', content: 'Ты трейдинг-агент.' }, { role: 'user', content: 'Что с BTC?' }]
@@ -63,5 +63,20 @@ describe('Lilith persona', () => {
       expect(system).toContain('Лилит')
       expect(system.indexOf('Лилит')).toBeLessThan(system.indexOf('Твои знания:'))
     }
+  })
+})
+
+describe('includePersonalFor', () => {
+  const trusted = { trainsOnData: false }
+  const training = { trainsOnData: true }
+
+  it('shares personal memory with every provider by default (option a)', () => {
+    expect(includePersonalFor(training, undefined)).toBe(true)
+    expect(includePersonalFor(trusted, undefined)).toBe(true)
+  })
+
+  it('keeps it from training providers in trusted_only mode (option b)', () => {
+    expect(includePersonalFor(training, 'trusted_only')).toBe(false)
+    expect(includePersonalFor(trusted, 'trusted_only')).toBe(true)
   })
 })

@@ -104,3 +104,21 @@ describe('retryAfterSeconds', () => {
     expect(retryAfterSeconds(null)).toBe(60)
   })
 })
+
+describe('provider extras', () => {
+  it('sends the provider extra body fields and a bigger answer budget', async () => {
+    const fetch = vi.fn(async () => ok('x'))
+    await runChain(build, deps({ fetch, keys: ['GEMINI_API_KEY'] }))
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    const body = JSON.parse(init.body as string)
+    expect(body.reasoning_effort).toBe('low')
+    expect(body.max_tokens).toBe(4000)
+  })
+
+  it('does not send extras to providers without them', async () => {
+    const fetch = vi.fn(async () => ok('x'))
+    await runChain(build, deps({ fetch, keys: ['OPENROUTER_API_KEY'] }))
+    const body = JSON.parse((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)
+    expect(body.reasoning_effort).toBeUndefined()
+  })
+})

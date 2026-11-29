@@ -23,7 +23,8 @@ export type ChainResult =
 
 const DEFAULT_COOLDOWN_S = 60
 const TEMPERATURE = 0.4
-const MAX_TOKENS = 1500
+/** Thinking models spend part of this before answering. */
+const MAX_TOKENS = 4000
 
 export function retryAfterSeconds(header: string | null): number {
   const seconds = header ? Number.parseInt(header, 10) : Number.NaN
@@ -39,11 +40,13 @@ async function callProvider(spec: ProviderSpec, key: string, model: string, mess
     const res = await deps.fetch(`${spec.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model, messages, temperature: TEMPERATURE, max_tokens: MAX_TOKENS }),
+      body: JSON.stringify({ model, messages, temperature: TEMPERATURE, max_tokens: MAX_TOKENS, ...spec.extraBody }),
       signal: controller.signal,
     })
     if (res.status === 429) {
-      await deps.cool(spec.id, retryAfterSeconds(res.headers.get('retry-after')))
+      const seconds = retryAfterSeconds(res.headers.get('retry-after'))
+      console.warn(`ai provider ${spec.id} rate limited, cooling ${seconds}s`)
+      await deps.cool(spec.id, seconds)
       return { outcome: 'rate_limited' }
     }
     if (!res.ok) {
@@ -52,9 +55,14 @@ async function callProvider(spec: ProviderSpec, key: string, model: string, mess
     }
     const data = await res.json() as { choices?: { message?: { content?: unknown } }[] }
     const text = data.choices?.[0]?.message?.content
-    return typeof text === 'string' && text.trim() ? { outcome: 'ok', text: text.trim() } : { outcome: 'empty' }
+    if (typeof text === 'string' && text.trim()) return { outcome: 'ok', text: text.trim() }
+    console.warn(`ai provider ${spec.id} returned an empty answer`)
+    return { outcome: 'empty' }
   } catch (error) {
-    if (controller.signal.aborted) return { outcome: 'timeout' }
+    if (controller.signal.aborted) {
+      console.warn(`ai provider ${spec.id} timed out after ${deps.timeoutMs}ms`)
+      return { outcome: 'timeout' }
+    }
     console.warn(`ai provider ${spec.id} failed`, error)
     return { outcome: 'error' }
   } finally {

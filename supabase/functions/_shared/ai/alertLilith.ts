@@ -4,6 +4,7 @@ import { runChain } from './chain.ts'
 import { embed } from './embed.ts'
 import { LIMITS } from './limits.ts'
 import { coolProvider, coolingProviders, countUsage, recall } from './memoryStore.ts'
+import { includePersonalFor } from './prompt.ts'
 
 /** Telegram waits on this, and the checker runs every minute: keep it short. */
 const COMMENT_TIMEOUT_MS = 8_000
@@ -16,7 +17,7 @@ export async function lilithComment(keyHash: string, alert: FiredAlertFacts): Pr
     const vector = await embed(`${alert.symbol} ${alert.note ?? ''}`.trim())
     const [memory, cooling] = await Promise.all([recall(keyHash, vector), coolingProviders()])
     const result = await runChain(
-      (provider) => alertCommentMessages(alert, memory, !provider.trainsOnData),
+      (provider) => alertCommentMessages(alert, memory, includePersonalFor(provider, Deno.env.get('AI_PERSONAL_SHARING'))),
       { fetch, getEnv: (name) => Deno.env.get(name), isCooling: (id) => cooling.has(id), cool: coolProvider, timeoutMs: COMMENT_TIMEOUT_MS },
     )
     return result.ok ? cleanComment(result.text) : null

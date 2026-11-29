@@ -5,7 +5,7 @@ import { runChain } from '../_shared/ai/chain.ts'
 import { embed } from '../_shared/ai/embed.ts'
 import { LIMITS, limitVerdict, type LimitVerdict } from '../_shared/ai/limits.ts'
 import { coolProvider, coolingProviders, countUsage, deleteMemory, listMemory, recall, saveRemembered, syncJournal, touchDevice } from '../_shared/ai/memoryStore.ts'
-import { assemblePrompt } from '../_shared/ai/prompt.ts'
+import { assemblePrompt, includePersonalFor } from '../_shared/ai/prompt.ts'
 import { extractRemember } from '../_shared/ai/remember.ts'
 import { parseChatRequest, parseJournalNotes } from '../_shared/ai/request.ts'
 
@@ -44,7 +44,7 @@ async function chat(keyHash: string, body: Record<string, unknown>) {
 
   const [memory, cooling] = await Promise.all([recall(keyHash, await queryVector(request.query)), coolingProviders()])
   const result = await runChain(
-    (provider) => assemblePrompt({ ...memory, messages: request.messages, personalContext: request.personalContext, includePersonal: !provider.trainsOnData }),
+    (provider) => assemblePrompt({ ...memory, messages: request.messages, personalContext: request.personalContext, includePersonal: includePersonalFor(provider, Deno.env.get('AI_PERSONAL_SHARING')) }),
     { fetch, getEnv: (name) => Deno.env.get(name), isCooling: (id) => cooling.has(id), cool: coolProvider, timeoutMs: PROVIDER_TIMEOUT_MS },
   )
   if (!result.ok) {
