@@ -1,9 +1,12 @@
 // Runs every minute from pg_cron: compares exchange prices with active alerts and messages Telegram.
 import { config, json, safeEqual, sql } from '../_shared/db.ts'
 import { ensureWebhook, escapeHtml, isBotConfigured, sendMessage } from '../_shared/telegram.ts'
+import { lilithComment } from '../_shared/ai/alertLilith.ts'
 
 /** Public market-data mirror of Binance; no API key, fewer regional blocks than the main host. */
 const TICKER_URL = 'https://data-api.binance.vision/api/v3/ticker/price'
+/** Each comment costs an embedding and a model call; the rest of a burst goes out plain. */
+const MAX_COMMENTS_PER_RUN = 3
 
 function exchangeSymbol(symbol: string): string {
   if (symbol.endsWith('USDT')) return symbol
@@ -41,7 +44,7 @@ function pct(from: number, to: number): string {
   return `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p).toFixed(1)}%`
 }
 
-type FiredAlert = { symbol: string; condition: string; target: number; now: number; note: string | null; base: number | null }
+type FiredAlert = { symbol: string; condition: string; target: number; now: number; note: string | null; base: number | null; comment: string | null }
 
 /** Telegram text: what broke, where the price is, how far it ran since the alert was set, and why it was set. */
 function alertMessage(a: FiredAlert): string {
@@ -51,6 +54,7 @@ function alertMessage(a: FiredAlert): string {
     `Сейчас ${fmt(a.now)}${a.base ? `, ${pct(a.base, a.now)} с момента постановки` : ''}`,
   ]
   if (a.note) lines.push('', `Ты ставил его так: ${escapeHtml(a.note)}`)
+  if (a.comment) lines.push('', `<i>Лилит:</i> ${escapeHtml(a.comment)}`)
   return lines.join('\n')
 }
 
@@ -88,10 +92,12 @@ Deno.serve(async (req) => {
         where key_hash = ${a.key_hash} and id = ${a.id} and is_active returning id`
       if (marked.length === 0) continue
       fired++
-      const text = alertMessage({
+      const facts = {
         symbol: a.symbol, condition: a.condition, target, now,
         note: a.note ?? null, base: a.base_price == null ? null : Number(a.base_price),
-      })
+      }
+      const comment = fired <= MAX_COMMENTS_PER_RUN ? await lilithComment(a.key_hash, facts) : null
+      const text = alertMessage({ ...facts, comment })
       const button = siteUrl ? { text: 'Открыть график', url: `${siteUrl}?s=${encodeURIComponent(a.symbol)}` } : undefined
       await sendMessage(Number(a.chat_id), text, button).catch((error) => console.error('Telegram send failed', error))
     }
