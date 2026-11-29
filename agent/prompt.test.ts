@@ -29,6 +29,8 @@ describe('one chat, no modes', () => {
     const prompt = buildAgentPrompt(page)
     expect(prompt).toContain('Режимов нет')
     expect(prompt).toContain('ЭКЗАМЕН')
+    expect(prompt).toContain('ОБУЧЕНИЕ ТРЕЙДИНГУ')
+    expect(prompt).toContain('килзоны')
     expect(prompt).toContain('ПРОВЕРКА ВХОДА')
     expect(prompt).toContain('РАЗБОР СДЕЛКИ')
     expect(prompt).toContain('больше 2%')

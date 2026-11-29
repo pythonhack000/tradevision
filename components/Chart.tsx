@@ -1654,6 +1654,8 @@ const Chart: React.FC<ChartProps> = ({
       });
 
       // AI labels go last so no shape covers the words, and are stacked so no two overlap.
+      // They end at the plot's right edge: past it the price scale covers them.
+      const plotRight = view.width - rightGutter;
       const tags: { text: string; x: number; y: number; color: string; alpha: number; align: 'left' | 'right' }[] = [];
       allDrawings.forEach(d => {
           if (!d.label && d.tool !== 'aiPath') return;
@@ -1666,7 +1668,7 @@ const Chart: React.FC<ChartProps> = ({
           const color = d.style?.lineColor ?? '#ffffff';
           const text = d.label ?? '';
           if (d.tool === 'horizontal') {
-              tags.push({ text: `${text} · ${formatAxisPrice(d.start.price)}`, x: view.width - 10, y: p1.y - 14, color, alpha, align: 'right' });
+              tags.push({ text: `${text} · ${formatAxisPrice(d.start.price)}`, x: plotRight - 10, y: p1.y - 14, color, alpha, align: 'right' });
           } else if (d.tool === 'rectangle') {
               tags.push({ text, x: Math.min(p1.x, p2.x) + 6, y: Math.min(p1.y, p2.y) + 14, color: '#ffffff', alpha, align: 'left' });
           } else if (d.tool === 'aiCircle') {
@@ -1678,10 +1680,10 @@ const Chart: React.FC<ChartProps> = ({
               const pct = from ? ((target - from) / from) * 100 : 0;
               const move = `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
               const end = toExactPixel(d.end.time, d.end.price) ?? p2;
-              const isRightEdge = end.x > view.width - 220;
+              const isRightEdge = end.x > plotRight - 220;
               tags.push({ text: `${text ? `${text} · ` : ''}${formatAxisPrice(target)} (${move})`, x: isRightEdge ? end.x - 12 : end.x + 12, y: end.y, color, alpha, align: isRightEdge ? 'right' : 'left' });
           } else {
-              const isRightEdge = p2.x > view.width - 180;
+              const isRightEdge = p2.x > plotRight - 180;
               tags.push({ text, x: isRightEdge ? p2.x - 10 : p2.x + 10, y: p2.y - 14, color, alpha, align: isRightEdge ? 'right' : 'left' });
           }
       });
