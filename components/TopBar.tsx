@@ -15,6 +15,8 @@ interface TopBarProps {
   onSymbolSearch?: () => void;
   onScreenshot?: () => void;
   currentPrice?: number;
+  isReplay?: boolean;
+  onReplay?: () => void;
 }
 
 const TopBar: React.FC<TopBarProps> = ({
@@ -27,6 +29,8 @@ const TopBar: React.FC<TopBarProps> = ({
   onSymbolSearch,
   onScreenshot,
   currentPrice,
+  isReplay,
+  onReplay,
 }) => {
   const timeframes: Timeframe[] = ['1m', '5m', '15m', '1H', '4H', '1D'];
   const [showTypeMenu, setShowTypeMenu] = useState(false);
@@ -141,6 +145,17 @@ const TopBar: React.FC<TopBarProps> = ({
             </>
           )}
         </div>
+
+        {onReplay && (
+          <button
+            type="button"
+            onClick={onReplay}
+            title="Реплей: вернуться в прошлое и прокрутить время вперёд"
+            className={`ml-1 rounded px-2 sm:px-3 py-1 text-[10px] sm:text-xs font-medium transition-colors ${isReplay ? 'bg-[var(--tb-accent)] text-black' : 'text-[var(--text-secondary)] hover:text-white'}`}
+          >
+            {isReplay ? 'Выйти из реплея' : 'Реплей'}
+          </button>
+        )}
       </div>
 
       <div className="flex-grow"></div>

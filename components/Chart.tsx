@@ -38,6 +38,9 @@ interface ChartProps {
   drawings: DrawingObject[];
   /** Called when the view nears the oldest loaded candle, to page in older history. */
   onNeedOlder?: () => void;
+  /** Bar replay: the next click on the chart picks the candle to start from. */
+  isPickingTime?: boolean;
+  onPickTime?: (time: number) => void;
   purchaseMarkers?: PurchaseInfo[];
   chartType: ChartType;
   timeLeft: string; 
@@ -77,6 +80,8 @@ const Chart: React.FC<ChartProps> = ({
   onDrawingComplete,
   drawings, 
   onNeedOlder,
+  isPickingTime,
+  onPickTime,
   purchaseMarkers,
   chartType,
   timeLeft,
@@ -875,6 +880,13 @@ const Chart: React.FC<ChartProps> = ({
       const coords = getEventCoordinates(e);
       if (!coords) return;
       const { x, y } = coords;
+
+      if (isPickingTime && onPickTime) {
+          const at = toExactLogic(x, y);
+          if (at) onPickTime(at.time);
+          e.stopPropagation();
+          return;
+      }
 
       if (activeTool === 'alert' && onCreateAlert && seriesRef.current) {
           const price = seriesRef.current.coordinateToPrice(y);
@@ -2070,14 +2082,14 @@ const Chart: React.FC<ChartProps> = ({
             ref={chartContainerRef} 
             className={`w-full h-full ${activeTool !== 'cursor' ? 'touch-none' : 'touch-auto'}`}
             onMouseDown={(e) => {
-                if (activeTool !== 'cursor' || drawings.length > 0) {
+                if (activeTool !== 'cursor' || drawings.length > 0 || isPickingTime) {
                     handleMouseDown(e);
                 }
             }}
             onMouseMove={handleMouseMove}
             onTouchStart={(e) => {
-                // Only handle touch for drawing tools, let chart handle otherwise
-                if (activeTool !== 'cursor') {
+                // Only handle touch for drawing tools and replay picking, let chart handle otherwise
+                if (activeTool !== 'cursor' || isPickingTime) {
                     e.preventDefault();
                     handleMouseDown(e as any);
                 } else if (drawings.length > 0) {

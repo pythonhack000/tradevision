@@ -15,6 +15,8 @@ import { ChartSkeleton } from './components/LoadingSkeleton';
 import { ChartMode, Timeframe, DrawingTool, CandleData, DrawingObject, ChartType, Indicator, ChartIndicatorSettings } from './types';
 import { fetchHistoricalData, fetchOlderHistory, subscribeToLiveTicker, getSecondsInTimeframe, DataSource } from './services/dataService';
 import { mergeOlder } from './services/history';
+import { cutCandles, snapToCandle, useReplay } from './agent/replay';
+import { ReplayBar } from './agent/components/ReplayBar';
 import { clearIndicatorCaches } from './utils/indicators';
 import { exportChartWithMetadata } from './utils/chartExport';
 import FloatingDrawingToolbar, { DEFAULT_FAVORITES, FavoriteDrawingTool } from './components/FloatingDrawingToolbar';
@@ -315,7 +317,13 @@ const App: React.FC = () => {
         return () => clearInterval(intervalId);
     }, [timeframe]);
 
-    const displayData = liveData;
+    // Bar replay shows the past only, up to the picked candle; the live feed keeps running underneath.
+    const replay = useReplay();
+    const displayData = useMemo(
+        () => (replay.mode === 'on' ? cutCandles(liveData, replay.cutTime) : liveData),
+        [liveData, replay.mode, replay.cutTime],
+    );
+    useEffect(() => useReplay.getState().stop(), [symbol, timeframe]);
 
     // Scrolling to the left edge pages in older candles, like TradingView. One request at a time;
     // an empty page means the exchange has no older history for this symbol.
@@ -340,6 +348,8 @@ const App: React.FC = () => {
 
     // Current price - derived from display data
     const currentPrice = displayData.length > 0 ? displayData[displayData.length - 1].close : 0;
+    /** The real market price: alerts and the briefing must never react to replayed history. */
+    const livePrice = liveData.length > 0 ? liveData[liveData.length - 1].close : 0;
 
     const aiContextData = useMemo(() => {
         // Pass more candles for better zone detection
@@ -402,7 +412,7 @@ const App: React.FC = () => {
 
     // Loads capital too, so the agent can read it even when the Capital tab was never opened.
     const drawingsOf = useCallback((sym: string) => drawingsMap.current[sym] ?? [], []);
-    const { briefing, dismiss: dismissBriefing, isReady: isBriefingReady } = useBriefing(symbol, currentPrice, drawingsOf);
+    const { briefing, dismiss: dismissBriefing, isReady: isBriefingReady } = useBriefing(symbol, livePrice, drawingsOf);
     useEffect(() => startCloudSync(), []);
     useEffect(() => startJournalSync(), []);
 
@@ -446,7 +456,7 @@ const App: React.FC = () => {
         haptics.notification('warning');
         notifyInBackground('TRADEBOARD: сработал алерт', message);
     }, [haptics]);
-    useAlertWatcher(symbol, currentPrice, handleAlertsFired, isBriefingReady);
+    useAlertWatcher(symbol, livePrice, handleAlertsFired, isBriefingReady);
 
     const commitDrawings = (sym: string, next: DrawingObject[]) => {
         drawingsMap.current = { ...drawingsMap.current, [sym]: next };
@@ -517,6 +527,8 @@ const App: React.FC = () => {
                 onScreenshot={handleScreenshot}
                 onSymbolSearch={() => setIsSymbolSearchOpen(true)}
                 currentPrice={currentPrice}
+                isReplay={replay.mode !== 'off'}
+                onReplay={() => (replay.mode === 'off' ? replay.startPicking() : replay.stop())}
             />
             <div className="flex flex-1 overflow-hidden relative min-h-0 sm:pb-0 pb-16">
                 {/* Sidebar - hidden on mobile */}
@@ -550,6 +562,8 @@ const App: React.FC = () => {
                             </div>
                          )}
                          <LessonOverlay hostRef={agentHostRef} />
+                         <ReplayBar candles={liveData} drawings={drawings} barSeconds={getSecondsInTimeframe(timeframe)}
+                            onAskLilith={() => { setMode('ai'); setQueuedPrompt('Разбери график и покажи, куда пойдёт цена.'); }} />
                          {isLoading && (
                             <div className="absolute inset-0 z-50 bg-[var(--bg-primary)]">
                                 <ChartSkeleton />
@@ -566,7 +580,9 @@ const App: React.FC = () => {
                             onDrawingComplete={() => setActiveTool('cursor')}
                             drawings={drawings}
                             alerts={symbolAlerts}
-                            onCreateAlert={(price) => addAlert({ symbol, targetPrice: price, condition: price >= currentPrice ? 'above' : 'below', source: 'user', basePrice: currentPrice })}
+                            onCreateAlert={(price) => addAlert({ symbol, targetPrice: price, condition: price >= livePrice ? 'above' : 'below', source: 'user', basePrice: livePrice })}
+                            isPickingTime={replay.mode === 'picking'}
+                            onPickTime={(time) => { const at = snapToCandle(liveData, time); if (at !== null) replay.pick(at); }}
                             chartType={chartType}
                             timeLeft={timeLeft}
                             indicators={indicators}
