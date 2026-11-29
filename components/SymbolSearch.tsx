@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Search, X, Star, TrendingUp } from './Icons';
 import { SymbolInfo } from '../types';
+import { MARKET_SYMBOLS } from '../services/markets';
 
 interface SymbolSearchProps {
   isOpen: boolean;
@@ -31,6 +32,7 @@ const AVAILABLE_SYMBOLS: SymbolInfo[] = [
   { symbol: 'APTUSD', name: 'Aptos', exchange: 'Binance', type: 'crypto' },
   { symbol: 'SUIUSD', name: 'Sui', exchange: 'Binance', type: 'crypto' },
   { symbol: 'PEPEUSD', name: 'Pepe', exchange: 'Binance', type: 'crypto' },
+  ...MARKET_SYMBOLS.map(({ ticker: _ticker, ...info }) => info),
 ];
 
 const SymbolSearch: React.FC<SymbolSearchProps> = ({ isOpen, onClose, onSelect, currentSymbol }) => {

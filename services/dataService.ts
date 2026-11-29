@@ -1,4 +1,5 @@
 import { fetchOlderCandles, KLINES_PAGE, parseKlines } from './history';
+import { fetchMarketCandles, marketTicker, pollMarket } from './markets';
 
 import { CandleData, Timeframe, WatchlistItem } from '../types';
 
@@ -108,6 +109,18 @@ export const generateInitialData = (symbol: string, timeframe: Timeframe, count 
 // --- Real-time API Integration ---
 
 export const fetchHistoricalData = async (symbol: string, timeframe: Timeframe): Promise<FetchResult> => {
+    // Stocks, metals, oil and forex come from Yahoo through our function; crypto from Binance below.
+    const ticker = marketTicker(symbol);
+    if (ticker) {
+        try {
+            const data = await fetchMarketCandles(ticker, timeframe);
+            if (data.length) return { data, source: 'live' };
+            return { data: generateInitialData(symbol, timeframe), source: 'mock', error: 'No data for this timeframe' };
+        } catch (error) {
+            console.warn('Market data failed, using mock data', error);
+            return { data: generateInitialData(symbol, timeframe), source: 'mock', error: error instanceof Error ? error.message : 'Market data failed' };
+        }
+    }
     const binanceSymbol = getBinanceSymbol(symbol);
     const interval = binanceTimeframeMap[timeframe];
     
@@ -181,6 +194,8 @@ export const subscribeToLiveTicker = (
     timeframe: Timeframe, 
     onUpdate: (candle: CandleData) => void
 ): (() => void) => {
+    const ticker = marketTicker(symbol);
+    if (ticker) return pollMarket(ticker, timeframe, onUpdate);
     const binanceSymbol = getBinanceSymbol(symbol).toLowerCase();
     const interval = binanceTimeframeMap[timeframe];
     const wsUrl = `wss://stream.binance.com:9443/ws/${binanceSymbol}@kline_${interval}`;
@@ -305,5 +320,9 @@ export const subscribeToMultiTicker = (
 };
 
 /** The page of candles just before `beforeTime`, for scrolling back through history. Live symbols only. */
-export const fetchOlderHistory = (symbol: string, timeframe: Timeframe, beforeTime: number): Promise<CandleData[]> =>
-    fetchOlderCandles(getBinanceSymbol(symbol), binanceTimeframeMap[timeframe], beforeTime);
+export const fetchOlderHistory = (symbol: string, timeframe: Timeframe, beforeTime: number): Promise<CandleData[]> => {
+    const ticker = marketTicker(symbol);
+    return ticker
+        ? fetchMarketCandles(ticker, timeframe, beforeTime)
+        : fetchOlderCandles(getBinanceSymbol(symbol), binanceTimeframeMap[timeframe], beforeTime);
+};
