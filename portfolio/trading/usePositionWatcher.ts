@@ -1,10 +1,10 @@
-// Watches open positions and closes them at the stop or the take, booking the result and a journal note.
+// Watches open positions and closes them at the stop or the take while the site is open. The server
+// (tv-check) does the same every minute when it is closed; positionSync books what it closed.
 import { useEffect } from 'react'
 import { fetchHistoricalData, getSecondsInTimeframe } from '../../services/dataService'
-import { useJournal } from '../../agent/journal'
-import { sfx } from '../sound/sfx'
 import type { Timeframe } from '../../types'
-import { checkExit, pnlAt } from './positions'
+import { bookClose } from './bookClose'
+import { checkExit } from './positions'
 import { useTrading } from './tradingStore'
 
 /** Prices are checked this often while the site is open. */
@@ -23,16 +23,7 @@ async function checkSymbol(symbol: string): Promise<void> {
   const barSeconds = getSecondsInTimeframe(timeframe)
   for (const p of open) {
     const exit = checkExit(p, data, barSeconds)
-    if (!exit) continue
-    useTrading.getState().closePosition(p.id, exit.price, exit.reason, exit.at)
-    const pnl = pnlAt(p, exit.price)
-    const how = exit.reason === 'take' ? 'тейку' : 'стопу'
-    const against = p.gate === 'no_go' ? ' Вход был против вердикта Лилит.' : ''
-    useJournal.getState().add({
-      symbol, timeframe, price: exit.price, source: 'user',
-      text: `Сделка ${p.side === 'long' ? 'лонг' : 'шорт'} закрыта по ${how} ${exit.price}: ${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}$.${against}`,
-    })
-    sfx.play(pnl >= 0 ? 'income' : 'loss')
+    if (exit && exit.reason !== 'manual') bookClose(p, exit.price, exit.reason, exit.at)
   }
 }
 

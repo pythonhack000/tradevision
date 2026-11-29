@@ -1,39 +1,14 @@
-// Runs every minute from pg_cron: compares exchange prices with active alerts and messages Telegram.
+// Runs every minute from pg_cron: compares live prices with active alerts and open positions,
+// closes positions at the stop or the take, and messages Telegram.
 import { config, json, safeEqual, sql } from '../_shared/db.ts'
 import { ensureWebhook, escapeHtml, isBotConfigured, sendMessage } from '../_shared/telegram.ts'
-import { lilithComment } from '../_shared/ai/alertLilith.ts'
+import { lilithComment, lilithPositionComment } from '../_shared/ai/alertLilith.ts'
+import { fetchPrices } from '../_shared/market/prices.ts'
+import { closedDetails, closedHeadline, positionHit, positionPnl, type ClosedFacts } from '../_shared/positions/positions.ts'
 
-/** Public market-data mirror of Binance; no API key, fewer regional blocks than the main host. */
-const TICKER_URL = 'https://data-api.binance.vision/api/v3/ticker/price'
 /** Each comment costs an embedding and a model call; the rest of a burst goes out plain. */
 const MAX_COMMENTS_PER_RUN = 3
-
-function exchangeSymbol(symbol: string): string {
-  if (symbol.endsWith('USDT')) return symbol
-  if (symbol.endsWith('USD')) return `${symbol.slice(0, -3)}USDT`
-  return `${symbol}USDT`
-}
-
-async function fetchPrices(symbols: string[]): Promise<Map<string, number>> {
-  const bySource = new Map(symbols.map((s) => [exchangeSymbol(s), s]))
-  const out = new Map<string, number>()
-  // One bad symbol fails a batch request, so fall back to one request per symbol.
-  const res = await fetch(`${TICKER_URL}?symbols=${encodeURIComponent(JSON.stringify([...bySource.keys()]))}`)
-  if (res.ok) {
-    for (const r of await res.json() as { symbol: string; price: string }[]) {
-      const own = bySource.get(r.symbol)
-      if (own && Number(r.price) > 0) out.set(own, Number(r.price))
-    }
-    return out
-  }
-  await Promise.all([...bySource].map(async ([source, own]) => {
-    const one = await fetch(`${TICKER_URL}?symbol=${source}`)
-    if (!one.ok) return
-    const { price } = await one.json() as { price: string }
-    if (Number(price) > 0) out.set(own, Number(price))
-  }))
-  return out
-}
+const AGAINST_WINDOW_DAYS = 7
 
 function fmt(n: number): string {
   return n.toLocaleString('ru-RU', { maximumFractionDigits: n >= 1000 ? 0 : n >= 1 ? 2 : 6 })
@@ -58,55 +33,107 @@ function alertMessage(a: FiredAlert): string {
   return lines.join('\n')
 }
 
+function positionMessage(f: ClosedFacts, comment: string | null): string {
+  const lines = [`<b>${escapeHtml(closedHeadline(f))}</b>`, escapeHtml(closedDetails(f))]
+  if (comment) lines.push('', `<i>Лилит:</i> ${escapeHtml(comment)}`)
+  return lines.join('\n')
+}
+
+type Budget = { comments: number }
+type Context = { prices: Map<string, number>; previous: Map<string, { price: number; at: number }>; siteUrl: string; canMessage: boolean; budget: Budget }
+
+const chartButton = (siteUrl: string, symbol: string) => (siteUrl ? { text: 'Открыть график', url: `${siteUrl}?s=${encodeURIComponent(symbol)}` } : undefined)
+
+async function checkAlerts(ctx: Context): Promise<number> {
+  const alerts = await sql`
+    select a.key_hash, a.id, a.symbol, a.target_price, a.condition, a.note, a.base_price, d.chat_id
+    from tv.alerts a join tv.devices d using (key_hash)
+    where a.is_active and d.chat_id is not null`
+  let fired = 0
+  for (const a of alerts) {
+    const now = ctx.prices.get(a.symbol)
+    if (!now) continue
+    const prev = ctx.previous.get(a.symbol)?.price ?? now
+    const target = Number(a.target_price)
+    const isHit = a.condition === 'above' ? Math.max(prev, now) >= target : Math.min(prev, now) <= target
+    if (!isHit) continue
+    // Mark first so a slow Telegram call never sends the same alert twice.
+    const marked = await sql`
+      update tv.alerts set is_active = false, triggered_at = now(), triggered_price = ${now}
+      where key_hash = ${a.key_hash} and id = ${a.id} and is_active returning id`
+    if (marked.length === 0) continue
+    fired++
+    const facts = { symbol: a.symbol, condition: a.condition, target, now, note: a.note ?? null, base: a.base_price == null ? null : Number(a.base_price) }
+    const comment = ctx.budget.comments-- > 0 ? await lilithComment(a.key_hash, facts) : null
+    await sendMessage(Number(a.chat_id), alertMessage({ ...facts, comment }), chartButton(ctx.siteUrl, a.symbol))
+      .catch((error) => console.error('Telegram send failed', error))
+  }
+  return fired
+}
+
+/** Closes open positions whose stop or take was touched since the last reading; tells linked users. */
+async function checkPositions(ctx: Context): Promise<number> {
+  const open = await sql`
+    select p.key_hash, p.id, p.account_name, p.symbol, p.side, p.entry, p.stop, p.take, p.units, p.gate, p.opened_at, d.chat_id
+    from tv.positions p join tv.devices d using (key_hash) where p.status = 'open'`
+  let closed = 0
+  for (const p of open) {
+    const now = ctx.prices.get(p.symbol)
+    if (!now) continue
+    // The previous reading only counts if it was taken after the position opened.
+    const prevRow = ctx.previous.get(p.symbol)
+    const prev = prevRow && prevRow.at >= new Date(p.opened_at).getTime() ? prevRow.price : now
+    const position = { side: p.side as 'long' | 'short', entry: Number(p.entry), stop: Number(p.stop), take: Number(p.take), units: Number(p.units) }
+    const hit = positionHit(position, prev, now)
+    if (!hit) continue
+    const pnl = positionPnl(position, hit.price)
+    const marked = await sql`
+      update tv.positions set status = 'closed', exit_price = ${hit.price}, exit_reason = ${hit.reason}, pnl = ${pnl}, closed_at = now()
+      where key_hash = ${p.key_hash} and id = ${p.id} and status = 'open' returning id`
+    if (marked.length === 0) continue
+    closed++
+    if (!ctx.canMessage || p.chat_id == null) continue
+    const [week] = await sql`
+      select count(*)::int as count, coalesce(sum(pnl), 0)::float as pnl from tv.positions
+      where key_hash = ${p.key_hash} and gate = 'no_go' and status = 'closed' and closed_at > now() - make_interval(days => ${AGAINST_WINDOW_DAYS})`
+    const facts: ClosedFacts = {
+      symbol: p.symbol, side: position.side, accountName: p.account_name, entry: position.entry, exit: hit.price,
+      reason: hit.reason, pnl, gate: p.gate, againstWeek: { count: Number(week.count), pnl: Math.round(Number(week.pnl) * 100) / 100 },
+    }
+    const comment = ctx.budget.comments-- > 0 ? await lilithPositionComment(p.key_hash, facts) : null
+    await sendMessage(Number(p.chat_id), positionMessage(facts, comment), chartButton(ctx.siteUrl, p.symbol))
+      .catch((error) => console.error('Telegram send failed', error))
+  }
+  return closed
+}
+
 Deno.serve(async (req) => {
   const secret = await config('cron_secret')
   if (!secret || !safeEqual(req.headers.get('x-cron-secret') ?? '', secret)) return json({ error: 'forbidden' }, 403)
-  if (!isBotConfigured()) return json({ skipped: 'bot_not_configured' })
 
   try {
-    await ensureWebhook()
-    const alerts = await sql`
-      select a.key_hash, a.id, a.symbol, a.target_price, a.condition, a.note, a.base_price, d.chat_id
-      from tv.alerts a join tv.devices d using (key_hash)
-      where a.is_active and d.chat_id is not null`
-    if (alerts.length === 0) return json({ checked: 0 })
+    const canMessage = isBotConfigured()
+    if (canMessage) await ensureWebhook()
+    const symbols = (await sql`
+      select distinct a.symbol from tv.alerts a join tv.devices d using (key_hash) where a.is_active and d.chat_id is not null
+      union select distinct symbol from tv.positions where status = 'open'`).map((r) => r.symbol as string)
+    if (symbols.length === 0) return json({ checked: 0 })
 
-    const symbols = [...new Set(alerts.map((a) => a.symbol as string))]
     const prices = await fetchPrices(symbols)
     const previous = new Map(
-      (await sql`select symbol, price from tv.prices where symbol = any(${symbols})`).map((r) => [r.symbol as string, Number(r.price)]),
+      (await sql`select symbol, price, updated_at from tv.prices where symbol = any(${symbols})`)
+        .map((r) => [r.symbol as string, { price: Number(r.price), at: new Date(r.updated_at).getTime() }]),
     )
+    const ctx: Context = { prices, previous, siteUrl: (await config('site_url')) ?? '', canMessage, budget: { comments: MAX_COMMENTS_PER_RUN } }
 
-    const siteUrl = (await config('site_url')) ?? ''
-    let fired = 0
-    for (const a of alerts) {
-      const now = prices.get(a.symbol)
-      if (!now) continue
-      const prev = previous.get(a.symbol) ?? now
-      const target = Number(a.target_price)
-      const isHit = a.condition === 'above' ? Math.max(prev, now) >= target : Math.min(prev, now) <= target
-      if (!isHit) continue
-      // Mark first so a slow Telegram call never sends the same alert twice.
-      const marked = await sql`
-        update tv.alerts set is_active = false, triggered_at = now(), triggered_price = ${now}
-        where key_hash = ${a.key_hash} and id = ${a.id} and is_active returning id`
-      if (marked.length === 0) continue
-      fired++
-      const facts = {
-        symbol: a.symbol, condition: a.condition, target, now,
-        note: a.note ?? null, base: a.base_price == null ? null : Number(a.base_price),
-      }
-      const comment = fired <= MAX_COMMENTS_PER_RUN ? await lilithComment(a.key_hash, facts) : null
-      const text = alertMessage({ ...facts, comment })
-      const button = siteUrl ? { text: 'Открыть график', url: `${siteUrl}?s=${encodeURIComponent(a.symbol)}` } : undefined
-      await sendMessage(Number(a.chat_id), text, button).catch((error) => console.error('Telegram send failed', error))
-    }
+    const fired = canMessage ? await checkAlerts(ctx) : 0
+    const closed = await checkPositions(ctx)
 
     for (const [symbol, price] of prices) {
       await sql`insert into tv.prices (symbol, price) values (${symbol}, ${price})
                 on conflict (symbol) do update set price = excluded.price, updated_at = now()`
     }
-    return json({ checked: alerts.length, fired })
+    return json({ symbols: symbols.length, fired, closed })
   } catch (error) {
     console.error('tv-check failed', error)
     return json({ error: 'server_error' }, 500)

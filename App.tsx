@@ -34,6 +34,7 @@ import { useAlerts, type AgentAlert } from './agent/alerts';
 import { useAlertWatcher } from './agent/useAlertWatcher';
 import { usePositionWatcher } from './portfolio/trading/usePositionWatcher';
 import { startCloudSync } from './agent/cloudAlerts';
+import { startPositionSync } from './portfolio/trading/positionSync';
 import { startJournalSync } from './agent/memorySync';
 import { formatPrice } from './agent/format';
 import { useBriefing } from './agent/useBriefing';
@@ -437,6 +438,7 @@ const App: React.FC = () => {
     const drawingsOf = useCallback((sym: string) => drawingsMap.current[sym] ?? [], []);
     const { briefing, dismiss: dismissBriefing, isReady: isBriefingReady } = useBriefing(symbol, livePrice, drawingsOf);
     useEffect(() => startCloudSync(), []);
+    useEffect(() => startPositionSync(), []);
     useEffect(() => startJournalSync(), []);
 
     // Wallets are re-read every couple of minutes; money in or out shows up wherever you are on the site.

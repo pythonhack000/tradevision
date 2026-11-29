@@ -2,6 +2,7 @@
 import { json, sql } from '../_shared/db.ts'
 import { cors, DEVICE_KEY, sha256 } from '../_shared/http.ts'
 import { botUsername, ensureWebhook, isBotConfigured } from '../_shared/telegram.ts'
+import { parsePositions, type PositionIn } from '../_shared/positions/positions.ts'
 
 const MAX_ALERTS = 100
 const LINK_CODE_TTL_MIN = 15
@@ -75,6 +76,31 @@ async function sync(keyHash: string, alerts: AlertIn[]) {
   }
 }
 
+/** Closed trades the browser has not booked yet stay visible this long. */
+const CLOSED_POSITIONS_DAYS = 30
+
+async function syncPositions(keyHash: string, positions: PositionIn[]) {
+  await touchDevice(keyHash)
+  const ids = positions.map((p) => p.id)
+  await sql.begin(async (tx) => {
+    // Positions the browser closed or removed go away here too; ones the server closed stay as history.
+    await tx`delete from tv.positions where key_hash = ${keyHash} and status = 'open' and not (id = any(${ids}::uuid[]))`
+    for (const p of positions) {
+      await tx`
+        insert into tv.positions (key_hash, id, account_name, symbol, side, entry, stop, take, units, gate, opened_at)
+        values (${keyHash}, ${p.id}, ${p.accountName}, ${p.symbol}, ${p.side}, ${p.entry}, ${p.stop}, ${p.take}, ${p.units}, ${p.gate}, to_timestamp(${p.openedAt / 1000}))
+        on conflict (key_hash, id) do update set account_name = excluded.account_name, stop = excluded.stop, take = excluded.take
+        where tv.positions.status = 'open'`
+    }
+  })
+  const closed = await sql`
+    select id, exit_price, exit_reason, closed_at from tv.positions
+    where key_hash = ${keyHash} and status = 'closed' and closed_at > now() - make_interval(days => ${CLOSED_POSITIONS_DAYS})`
+  return {
+    closed: closed.map((c) => ({ id: c.id, exitPrice: Number(c.exit_price), reason: c.exit_reason, closedAt: new Date(c.closed_at).getTime() })),
+  }
+}
+
 async function link(keyHash: string) {
   if (!isBotConfigured()) return { status: 503, body: { error: 'bot_not_configured' } }
   await touchDevice(keyHash)
@@ -107,6 +133,11 @@ Deno.serve(async (req) => {
         const alerts = parseAlerts(body.alerts)
         if (!alerts) return json({ error: 'bad_alerts' }, 400, headers)
         return json(await sync(keyHash, alerts), 200, headers)
+      }
+      case 'positions.sync': {
+        const positions = parsePositions(body.positions)
+        if (!positions) return json({ error: 'bad_positions' }, 400, headers)
+        return json(await syncPositions(keyHash, positions), 200, headers)
       }
       case 'link': {
         const { status, body: out } = await link(keyHash)
