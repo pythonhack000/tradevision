@@ -1,17 +1,11 @@
 /**
- * Canvas drawing for the AI's chalkboard annotations: scenario paths with an arrowhead,
- * hand-drawn circles and label tags. Pure geometry is exported for tests.
+ * Canvas drawing for the AI's chalkboard annotations: scenario projections, hand-drawn circles
+ * and readable label tags. Pure geometry is exported for tests.
  */
 
 export type Pt = { x: number; y: number }
 
-const HAND_FONT = '700 20px Caveat, "Segoe Print", cursive'
-/** Board colour behind letters, so handwriting reads over busy candles. */
-const BOARD_HALO = 'rgba(10, 10, 10, 0.92)'
-const HALO_WIDTH = 5
-/** Radians; a slight upward slant like chalk on a wall. */
-const HAND_TILT = -0.03
-const ARROW_SIZE = 11
+const ARROW_SIZE = 16
 /** Chalk passes per stroke; later passes are more opaque and thinner. */
 const CHALK_PASSES = 3
 /** A hand-drawn circle overshoots its start a little before lifting the chalk. */
@@ -73,7 +67,7 @@ export function drawChalkPolyline(ctx: CanvasRenderingContext2D, pts: readonly P
       if (i === 0) ctx.moveTo(x, y)
       else ctx.lineTo(x, y)
     })
-    ctx.strokeStyle = withAlpha(color, Math.min(1, 0.25 + pass * 0.3))
+    ctx.strokeStyle = withAlpha(color, Math.min(1, 0.45 + pass * 0.3))
     ctx.lineWidth = Math.max(0.8, width + 0.6 - pass * 0.6)
     ctx.stroke()
   }
@@ -108,29 +102,99 @@ export function drawChalkCircle(ctx: CanvasRenderingContext2D, c: Pt, rx: number
   drawChalkPolyline(ctx, pts, color, width)
 }
 
-/**
- * The AI's handwriting on the board: chalk-coloured script with a halo in the board colour so it
- * stays readable over candles, tilted a hair like a hand writing on a wall. Anchored left or right at x.
- */
-export function drawLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, alpha = 1, align: 'left' | 'right' = 'left') {
-  if (!text || alpha <= 0) return
-  ctx.save()
-  ctx.globalAlpha = Math.min(1, alpha)
-  ctx.font = HAND_FONT
-  ctx.textBaseline = 'middle'
-  ctx.textAlign = align
-  ctx.translate(x, y)
-  ctx.rotate(HAND_TILT)
-  ctx.lineJoin = 'round'
-  ctx.lineWidth = HALO_WIDTH
-  ctx.strokeStyle = BOARD_HALO
-  ctx.strokeText(text, 0, 0)
-  ctx.fillStyle = color
-  ctx.fillText(text, 0, 0)
-  ctx.restore()
-}
-
 /** Labels appear in the second half of a shape's chalk animation. */
 export function labelAlpha(progress: number): number {
   return Math.max(0, Math.min(1, (progress - 0.5) * 2))
+}
+
+/** Clean UI font for tags: handwriting was pretty but hard to read over candles. */
+const TAG_FONT = '600 12px Inter, system-ui, sans-serif'
+const TAG_PAD_X = 7
+const TAG_HEIGHT = 20
+const TAG_RADIUS = 4
+const TAG_BG = 'rgba(10, 10, 10, 0.9)'
+/** Vertical room one tag needs so neighbours never overlap. */
+export const TAG_GAP = TAG_HEIGHT + 4
+
+/**
+ * Moves label centres apart so none are closer than `gap`, keeping each one as near its anchor as
+ * possible. Returns the new y for every input, in input order.
+ */
+export function stackLabels(ys: readonly number[], gap: number): number[] {
+  const order = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y)
+  const placed: number[] = new Array(ys.length)
+  let previous = -Infinity
+  for (const { y, i } of order) {
+    const at = Math.max(y, previous + gap)
+    placed[i] = at
+    previous = at
+  }
+  return placed
+}
+
+/**
+ * The fan of likely prices around a scenario path: a point at "now" that widens to `spread` px
+ * above and below the final target. Upper edge forward, lower edge back, ready to fill.
+ */
+export function projectionCone(pts: readonly Pt[], spread: number): Pt[] {
+  if (pts.length < 2) return [...pts]
+  const t = (i: number) => i / (pts.length - 1)
+  const upper = pts.map((p, i) => ({ x: p.x, y: p.y - spread * t(i) }))
+  const lower = pts.map((p, i) => ({ x: p.x, y: p.y + spread * t(i) })).reverse()
+  return [...upper, ...lower]
+}
+
+/** A readable tag: dark pill with a border in the shape's colour. Anchored left or right at x, centred on y. */
+export function drawTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, alpha = 1, align: 'left' | 'right' = 'left') {
+  if (!text || alpha <= 0) return
+  ctx.save()
+  ctx.globalAlpha = Math.min(1, alpha)
+  ctx.font = TAG_FONT
+  const width = ctx.measureText(text).width + TAG_PAD_X * 2
+  const left = align === 'left' ? x : x - width
+  ctx.beginPath()
+  ctx.roundRect(left, y - TAG_HEIGHT / 2, width, TAG_HEIGHT, TAG_RADIUS)
+  ctx.fillStyle = TAG_BG
+  ctx.fill()
+  ctx.lineWidth = 1
+  ctx.strokeStyle = withAlpha(color, 0.7)
+  ctx.stroke()
+  ctx.fillStyle = color
+  ctx.textBaseline = 'middle'
+  ctx.textAlign = 'left'
+  ctx.fillText(text, left + TAG_PAD_X, y + 0.5)
+  ctx.restore()
+}
+
+/** Scenario path: a soft cone of likely prices, a glowing line, a dot on every target and the arrow. */
+export function drawProjection(ctx: CanvasRenderingContext2D, pts: readonly Pt[], progress: number, color: string, width: number) {
+  if (pts.length < 2) return
+  const visible = partialPolyline(pts, progress)
+  const spread = Math.min(40, Math.max(10, Math.abs(pts[pts.length - 1].y - pts[0].y) * 0.25))
+  ctx.save()
+  ctx.globalAlpha = Math.min(1, progress)
+  const cone = projectionCone(pts, spread)
+  ctx.beginPath()
+  cone.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)))
+  ctx.closePath()
+  ctx.fillStyle = withAlpha(color, 0.1)
+  ctx.fill()
+  ctx.restore()
+
+  ctx.save()
+  ctx.shadowColor = color
+  ctx.shadowBlur = 12
+  drawChalkPolyline(ctx, visible, color, width)
+  ctx.restore()
+
+  const reached = visible.length
+  ctx.save()
+  for (let i = 1; i < Math.min(reached, pts.length); i += 1) {
+    ctx.beginPath()
+    ctx.arc(pts[i].x, pts[i].y, 3.5, 0, Math.PI * 2)
+    ctx.fillStyle = color
+    ctx.fill()
+  }
+  ctx.restore()
+  if (progress >= 1) drawArrowHead(ctx, pts[pts.length - 2], pts[pts.length - 1], color)
 }

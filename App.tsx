@@ -42,6 +42,8 @@ const ALERT_DUCK_MS = 2500;
 /** Matches Tailwind's `sm` breakpoint: below it the AI panel is full screen. */
 const MOBILE_MAX_PX = 640;
 const WALLET_REFRESH_MS = 2 * 60 * 1000;
+/** Drawings hit localStorage this long after the last change, not on every drag frame. */
+const DRAWINGS_SAVE_DELAY_MS = 300;
 const LINE_INDICATORS: readonly AgentIndicator[] = ['SMA', 'EMA', 'RSI'];
 const LINE_DEFAULTS: Record<'SMA' | 'EMA' | 'RSI', { period: number; color: string }> = {
     SMA: { period: 20, color: '#E5E5E5' }, EMA: { period: 50, color: '#8A8A8A' }, RSI: { period: 14, color: '#B5B5B5' },
@@ -134,10 +136,27 @@ const App: React.FC = () => {
         if (savedChartIndicators) setChartIndicatorSettings(JSON.parse(savedChartIndicators));
     }, []);
 
-    // Helper to persist drawings
-    const saveDrawingsToStorage = () => {
-        localStorage.setItem('tv_drawings', JSON.stringify(drawingsMap.current));
+    // Persisting means serialising every drawing on every symbol. Dragging fires that per mouse
+    // move, which made the chart stutter, so writes wait for a short pause in the changes.
+    const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const writeDrawings = () => {
+        if (saveTimer.current) clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+        try {
+            localStorage.setItem('tv_drawings', JSON.stringify(drawingsMap.current));
+        } catch (error) {
+            console.warn('Drawings not saved', error);
+        }
     };
+    const saveDrawingsToStorage = () => {
+        if (saveTimer.current) clearTimeout(saveTimer.current);
+        saveTimer.current = setTimeout(writeDrawings, DRAWINGS_SAVE_DELAY_MS);
+    };
+    useEffect(() => {
+        const flush = () => { if (saveTimer.current) writeDrawings(); };
+        window.addEventListener('pagehide', flush);
+        return () => { window.removeEventListener('pagehide', flush); flush(); };
+    }, []);
 
     // Keyboard Shortcuts
     useEffect(() => {
@@ -339,9 +358,11 @@ const App: React.FC = () => {
     };
 
     const handleUpdateDrawing = (id: string, updates: Partial<DrawingObject>) => {
-        const newDrawings = drawings.map(d => d.id === id ? { ...d, ...updates } : d);
-        setDrawings(newDrawings);
+        // Built from the latest list, not this render's: a drag sends several moves per frame.
+        const current = drawingsMap.current[symbol] ?? drawings;
+        const newDrawings = current.map(d => d.id === id ? { ...d, ...updates } : d);
         drawingsMap.current[symbol] = newDrawings;
+        setDrawings(newDrawings);
         saveDrawingsToStorage();
     };
 

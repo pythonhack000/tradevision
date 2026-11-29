@@ -1,5 +1,5 @@
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { 
     createChart, 
     IChartApi, 
@@ -23,7 +23,7 @@ import { accentHex, accentRgba } from '../portfolio/accent';
 import { strokeFreehand } from '../utils/freehand';
 import { indexAtTime, timeAtIndex } from '../utils/chartTime';
 import { isAiDrawing } from '../agent/drawings';
-import { drawArrowHead, drawChalkCircle, drawChalkPolyline, drawLabel, labelAlpha, partialPolyline, type Pt } from '../utils/aiShapes';
+import { drawChalkCircle, drawChalkPolyline, drawProjection, drawTag, labelAlpha, stackLabels, TAG_GAP, type Pt } from '../utils/aiShapes';
 
 interface ChartProps {
   data: CandleData[];
@@ -191,19 +191,22 @@ const Chart: React.FC<ChartProps> = ({
       return ((index - range.from) / (range.to - range.from)) * width;
   };
 
+  /** Bar times, built once per data change: freehand strokes map hundreds of points every frame. */
+  const barTimes = useMemo(() => data.map(c => c.time), [data]);
+
   /** Pixel -> time/price without snapping to bars; used for freehand strokes. */
   const toExactLogic = (x: number, y: number) => {
       if (!seriesRef.current || data.length === 0) return null;
       const index = pixelToIndex(x);
       const price = seriesRef.current.coordinateToPrice(y);
       if (index === null || price === null) return null;
-      return { time: timeAtIndex(index, data.map(c => c.time)), price };
+      return { time: timeAtIndex(index, barTimes), price };
   };
 
   /** Inverse of toExactLogic. */
   const toExactPixel = (time: number, price: number) => {
       if (!seriesRef.current || data.length === 0) return null;
-      const x = indexToPixel(indexAtTime(time, data.map(c => c.time)));
+      const x = indexToPixel(indexAtTime(time, barTimes));
       const y = seriesRef.current.priceToCoordinate(price);
       return x !== null && y !== null ? { x, y } : null;
   };
@@ -301,6 +304,8 @@ const Chart: React.FC<ChartProps> = ({
   /** Size of the chalk ring the AI draws around a candle, px. */
   const AI_CIRCLE_RX = 16;
   const AI_CIRCLE_RY = 22;
+  /** A projection younger than this was just drawn by the AI and should be scrolled into view. */
+  const FRESH_PROJECTION_MS = 5000;
   const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 
   // Hand-drawn "chalk" stroke: three jittered, increasingly-opaque passes
@@ -310,8 +315,10 @@ const Chart: React.FC<ChartProps> = ({
       ctx.save();
       ctx.lineCap = 'round';
       ctx.setLineDash([]);
+      // Stable wobble per stroke: random jitter made the chalk shimmer on every frame of the reveal.
       for (let i = 0; i < 3; i++) {
-          const j = () => (Math.random() - 0.5) * 1.4;
+          let seed = i * 31 + x1 * 0.37 + y1 * 0.11;
+          const j = () => { seed += 7.13; const r = Math.sin(seed * 12.9898) * 43758.5453; return (r - Math.floor(r) - 0.5) * 1.4; };
           ctx.beginPath();
           ctx.moveTo(x1 + j(), y1 + j());
           ctx.lineTo(x2 + j(), y2 + j());
@@ -1054,6 +1061,15 @@ const Chart: React.FC<ChartProps> = ({
       return () => window.removeEventListener('mouseup', up);
   }, [dragState, isDrawing]);
 
+  // A fresh AI scenario points into the future: bring the right edge into view so its arrow is seen.
+  const shownProjection = useRef<string | null>(null);
+  useEffect(() => {
+      const fresh = drawings.find(d => d.tool === 'aiPath' && d.animate && d.createdAt && Date.now() - d.createdAt < FRESH_PROJECTION_MS);
+      if (!fresh || shownProjection.current === fresh.id) return;
+      shownProjection.current = fresh.id;
+      chartRef.current?.timeScale().scrollToRealTime();
+  }, [drawings]);
+
   // A drawing tool owns the mouse: the chart must not pan, zoom or coast under the pen.
   useEffect(() => {
       const isFree = activeTool === 'cursor' && !dragState;
@@ -1296,8 +1312,7 @@ const Chart: React.FC<ChartProps> = ({
           } else if (d.tool === 'aiPath') {
                // Scenario path: drawn leg by leg into the future, arrowhead once it lands.
                const pts = (d.points || []).map(pt => toExactPixel(pt.time, pt.price)).filter(pt => pt !== null) as Pt[];
-               drawChalkPolyline(ctx, partialPolyline(pts, animProgress), style.lineColor, style.lineWidth);
-               if (!isAnimating && pts.length > 1) drawArrowHead(ctx, pts[pts.length - 2], pts[pts.length - 1], style.lineColor);
+               drawProjection(ctx, pts, animProgress, style.lineColor, style.lineWidth);
           } else if (d.tool === 'aiCircle') {
                drawChalkCircle(ctx, p1, AI_CIRCLE_RX, AI_CIRCLE_RY, animProgress, style.lineColor, style.lineWidth);
           } else if (d.tool === 'brush') {
@@ -1536,9 +1551,10 @@ const Chart: React.FC<ChartProps> = ({
           }
       });
 
-      // AI labels go last so no shape covers the words.
+      // AI labels go last so no shape covers the words, and are stacked so no two overlap.
+      const tags: { text: string; x: number; y: number; color: string; alpha: number; align: 'left' | 'right' }[] = [];
       allDrawings.forEach(d => {
-          if (!d.label) return;
+          if (!d.label && d.tool !== 'aiPath') return;
           const p1 = toPixel(d.start.time, d.start.price);
           const p2 = toPixel(d.end.time, d.end.price);
           if (!p1 || !p2) return;
@@ -1546,15 +1562,29 @@ const Chart: React.FC<ChartProps> = ({
           const progress = d.animate && d.createdAt && duration ? Math.min(1, (Date.now() - d.createdAt) / duration) : 1;
           const alpha = labelAlpha(progress);
           const color = d.style?.lineColor ?? '#ffffff';
-          if (d.tool === 'horizontal') drawLabel(ctx, d.label, 12, p1.y - 13, color, alpha);
-          else if (d.tool === 'rectangle') drawLabel(ctx, d.label, Math.min(p1.x, p2.x) + 6, Math.min(p1.y, p2.y) + 14, '#ffffff', alpha);
-          else if (d.tool === 'aiCircle') drawLabel(ctx, d.label, p1.x + AI_CIRCLE_RX + 8, p1.y, color, alpha);
-          else {
-              const end = d.tool === 'aiPath' ? toExactPixel(d.end.time, d.end.price) ?? p2 : p2;
-              const isRightEdge = end.x > view.width - 180;
-              drawLabel(ctx, d.label, isRightEdge ? end.x - 10 : end.x + 10, end.y - 14, color, alpha, isRightEdge ? 'right' : 'left');
+          const text = d.label ?? '';
+          if (d.tool === 'horizontal') {
+              tags.push({ text: `${text} · ${formatAxisPrice(d.start.price)}`, x: view.width - 8, y: p1.y, color, alpha, align: 'right' });
+          } else if (d.tool === 'rectangle') {
+              tags.push({ text, x: Math.min(p1.x, p2.x) + 6, y: Math.min(p1.y, p2.y) + 14, color: '#ffffff', alpha, align: 'left' });
+          } else if (d.tool === 'aiCircle') {
+              tags.push({ text, x: p1.x + AI_CIRCLE_RX + 8, y: p1.y, color, alpha, align: 'left' });
+          } else if (d.tool === 'aiPath') {
+              // The answer to "where does price go": target price and move from now, on the arrow's tip.
+              const from = d.points?.[0]?.price ?? d.start.price;
+              const target = d.end.price;
+              const pct = from ? ((target - from) / from) * 100 : 0;
+              const move = `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
+              const end = toExactPixel(d.end.time, d.end.price) ?? p2;
+              const isRightEdge = end.x > view.width - 220;
+              tags.push({ text: `${text ? `${text} · ` : ''}${formatAxisPrice(target)} (${move})`, x: isRightEdge ? end.x - 12 : end.x + 12, y: end.y, color, alpha, align: isRightEdge ? 'right' : 'left' });
+          } else {
+              const isRightEdge = p2.x > view.width - 180;
+              tags.push({ text, x: isRightEdge ? p2.x - 10 : p2.x + 10, y: p2.y - 14, color, alpha, align: isRightEdge ? 'right' : 'left' });
           }
       });
+      const stackedY = stackLabels(tags.map(t => t.y), TAG_GAP);
+      tags.forEach((t, k) => drawTag(ctx, t.text, t.x, stackedY[k], t.color, t.alpha, t.align));
       ctx.restore();
       axisMarks.forEach(mark => mark());
 

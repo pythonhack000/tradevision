@@ -4,8 +4,10 @@ import { accentHex } from '../portfolio/accent'
 
 /** AI shapes span the last N candles so they sit where the user is looking. */
 const SPAN_CANDLES = 30
-/** Each leg of a scenario path reaches this many bars further into the future. */
-const BARS_PER_LEG = 8
+/** The whole scenario path fits in this many bars right of the last candle (the chart keeps 20 empty). */
+export const PROJECTION_BARS = 16
+/** A scenario line is the answer to "where does price go", so it reads above every other AI stroke. */
+const PATH_LINE_WIDTH = 3
 /** How far back a circle looks for the candle whose high or low matches the price. */
 const CIRCLE_LOOKBACK = 120
 export const MIN_CANDLES_TO_DRAW = 5
@@ -60,10 +62,11 @@ export function buildDrawing(command: DrawCommand, candles: readonly CandleData[
         start: { time: first, price: command.value }, end: { time: last, price: command.value },
       }
     case 'ZONE': {
-      const color = command.zoneType === 'SUPPLY' ? '#666666' : '#999999'
+      // Demand: solid border and a brighter fill; supply: dashed border. One colour, two readings.
+      const isSupply = command.zoneType === 'SUPPLY'
       return {
         id: newId('z'), tool: 'rectangle', ...anim, ...label,
-        style: { ...BASE_STYLE, lineColor: color, fillColor: color, fillOpacity: 0.15 },
+        style: { ...BASE_STYLE, lineWidth: 1.5, lineStyle: isSupply ? 1 : 0, fillOpacity: isSupply ? 0.07 : 0.12 },
         start: { time: first, price: command.priceTop }, end: { time: last, price: command.priceBottom },
       }
     }
@@ -74,11 +77,12 @@ export function buildDrawing(command: DrawCommand, candles: readonly CandleData[
       }
     case 'PATH': {
       const step = candles.length > 1 ? (last - candles[0].time) / (candles.length - 1) : 60
-      const points = command.prices.map((price, i) => ({ time: last + i * BARS_PER_LEG * step, price }))
+      const barsPerLeg = PROJECTION_BARS / Math.max(1, command.prices.length - 1)
+      const points = command.prices.map((price, i) => ({ time: last + Math.round(i * barsPerLeg) * step, price }))
       const accent = accentHex()
       return {
         id: newId('s'), tool: 'aiPath', points, ...anim, ...label,
-        style: { ...BASE_STYLE, lineColor: accent, fillColor: accent },
+        style: { ...BASE_STYLE, lineColor: accent, fillColor: accent, lineWidth: PATH_LINE_WIDTH },
         start: points[0], end: points[points.length - 1],
       }
     }

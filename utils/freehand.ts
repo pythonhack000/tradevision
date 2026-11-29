@@ -46,6 +46,27 @@ export function strokeWidths(points: readonly Point[], baseWidth: number): numbe
   });
 }
 
+/** Width steps (px) one stroke run may span before a new run starts. */
+const WIDTH_STEP = 0.5;
+
+export type WidthRun = { from: number; to: number; width: number };
+
+/**
+ * Groups segments (point i-1 -> i, indexed by their start point) into runs of near-equal width.
+ * Each run is stroked as one path: one stroke per tiny segment left round-cap beads on every joint.
+ */
+export function widthRuns(widths: readonly number[], step = WIDTH_STEP): WidthRun[] {
+  const runs: WidthRun[] = [];
+  const quantize = (w: number) => Math.round(w / step) * step;
+  for (let i = 1; i < widths.length; i += 1) {
+    const width = quantize((widths[i - 1] + widths[i]) / 2);
+    const last = runs[runs.length - 1];
+    if (last && last.width === width) runs[runs.length - 1] = { ...last, to: i };
+    else runs.push({ from: i - 1, to: i, width });
+  }
+  return runs;
+}
+
 /** Strokes a smoothed, variable-width path with the context's current stroke style. */
 export function strokeFreehand(ctx: CanvasRenderingContext2D, raw: readonly Point[], baseWidth: number): void {
   if (raw.length < 2) return;
@@ -54,13 +75,11 @@ export function strokeFreehand(ctx: CanvasRenderingContext2D, raw: readonly Poin
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  for (let i = 1; i < points.length; i += 1) {
-    const a = points[i - 1];
-    const b = points[i];
-    ctx.lineWidth = (widths[i - 1] + widths[i]) / 2;
+  for (const run of widthRuns(widths)) {
+    ctx.lineWidth = run.width;
     ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
+    ctx.moveTo(points[run.from].x, points[run.from].y);
+    for (let i = run.from + 1; i <= run.to; i += 1) ctx.lineTo(points[i].x, points[i].y);
     ctx.stroke();
   }
   ctx.restore();

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { chaikin, strokeWidths } from './freehand';
+import { chaikin, strokeWidths, widthRuns } from './freehand';
 
 const zigzag = [
   { x: 0, y: 0 },
@@ -46,5 +46,25 @@ describe('strokeWidths', () => {
       expect(w).toBeGreaterThanOrEqual(3 * 0.35);
       expect(w).toBeLessThanOrEqual(3 * 1.3);
     });
+  });
+});
+
+describe('widthRuns', () => {
+  it('merges neighbouring segments of near-equal width into one run, so the stroke has no beads', () => {
+    // Segment widths are the mean of their two points: 2.05, 2.15, 3.1, 4.05.
+    const runs = widthRuns([2, 2.1, 2.2, 4, 4.1], 0.5);
+    expect(runs).toEqual([
+      { from: 0, to: 2, width: 2 },
+      { from: 2, to: 3, width: 3 },
+      { from: 3, to: 4, width: 4 },
+    ]);
+  });
+
+  it('covers every segment exactly once', () => {
+    const widths = Array.from({ length: 50 }, (_, i) => 1 + (i % 7) * 0.3);
+    const runs = widthRuns(widths, 0.5);
+    expect(runs[0].from).toBe(0);
+    expect(runs[runs.length - 1].to).toBe(widths.length - 1);
+    for (let i = 1; i < runs.length; i += 1) expect(runs[i].from).toBe(runs[i - 1].to);
   });
 });

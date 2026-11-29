@@ -34,5 +34,6 @@ describe('one chat, no modes', () => {
     expect(prompt).toContain('больше 2%')
     expect(prompt).toContain('1.5')
     expect(prompt).toContain('«Пускаю»')
+    expect(prompt).toContain('обязательно в конце прогноз [DRAW:PATH')
   })
 })
