@@ -20,6 +20,7 @@ import { parseLesson, useLesson } from '../agent/lesson';
 import { clearBoardForLesson } from '../agent/components/LessonOverlay';
 import { buildAgentPrompt, buildPersonalContext } from '../agent/prompt';
 import { MemoryPanel } from './ai/MemoryPanel';
+import { examPrompt } from '../agent/exam';
 import { ReceiptList } from '../agent/components/ReceiptList';
 import { JournalView } from '../agent/components/JournalView';
 import { AlertsView } from '../agent/components/AlertsView';
@@ -1004,6 +1005,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
             <div className="mt-2 flex items-center justify-between px-1 text-[12px] text-white/35">
               <div className="flex gap-4">
                 <button type="button" data-sfx="none" disabled={isProcessing} onClick={() => handleSend(LESSON_PROMPT)} className="text-[var(--tb-accent)] hover:brightness-125 disabled:opacity-40">Урок</button>
+                <button type="button" data-sfx="none" disabled={isProcessing} onClick={() => handleSend(examPrompt(currentSymbol, currentTimeframe, currentPrice))} className="hover:text-white/80 disabled:opacity-40">Экзамен</button>
                 <button type="button" data-sfx="none" disabled={isProcessing} onClick={() => handleSend('Быстрый разбор: тренд и два-три ключевых уровня на графике.')} className="hover:text-white/80 disabled:opacity-40">Разобрать</button>
                 <button type="button" data-sfx="none" disabled={isProcessing} onClick={() => handleSend('Разбери структуру Smart Money: ордер-блоки, FVG, ликвидность. Нарисуй ключевые зоны.')} className="hover:text-white/80 disabled:opacity-40">Зоны</button>
               </div>

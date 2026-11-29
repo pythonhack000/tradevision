@@ -3,6 +3,7 @@ import { useJournal } from '../journal'
 import { formatPrice } from '../format'
 import { RichText } from './RichText'
 import { tradeReviewPrompt } from '../tradeReview'
+import { EntryGate } from './EntryGate'
 
 type Props = { symbol: string; timeframe: string; price: number; onAsk: (prompt: string) => void }
 
@@ -22,6 +23,7 @@ export function JournalView({ symbol, timeframe, price, onAsk }: Props) {
   const removeNote = useJournal((s) => s.remove)
   const [draft, setDraft] = useState('')
   const [isAllSymbols, setIsAllSymbols] = useState(false)
+  const [isGateOpen, setIsGateOpen] = useState(false)
 
   const shownNotes = useMemo(
     () => (isAllSymbols ? notes : notes.filter((n) => n.symbol === symbol)),
@@ -37,6 +39,14 @@ export function JournalView({ symbol, timeframe, price, onAsk }: Props) {
 
   return (
     <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5 scrollbar-thin text-[13px]">
+      {isGateOpen ? (
+        <EntryGate symbol={symbol} timeframe={timeframe} price={price} onAsk={onAsk} onClose={() => setIsGateOpen(false)} />
+      ) : (
+        <button type="button" onClick={() => setIsGateOpen(true)}
+          className="w-full rounded-lg bg-white py-2 text-[12px] font-medium text-black">
+          Хочу войти: пусть Лилит проверит
+        </button>
+      )}
       <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); save() }}>
         <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} aria-label="Новая запись"
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save() } }}
