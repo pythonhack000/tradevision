@@ -11,7 +11,8 @@ const SIMILAR_PERSONAL = 8
 const RECENT_PERSONAL = 5
 const SIMILAR_KNOWLEDGE = 5
 const LIST_LIMIT = 200
-const NEW_NOTES_PER_SYNC = 100
+/** The edge worker's CPU budget fits about seven embeddings per call; stay under it. */
+const NEW_NOTES_PER_SYNC = 5
 const STYLE_SOURCE = 'style'
 
 export async function touchDevice(keyHash: string): Promise<void> {

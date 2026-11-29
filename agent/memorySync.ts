@@ -3,7 +3,8 @@ import { postCloud } from '../services/cloudAI'
 import { useJournal, type JournalNote } from './journal'
 
 const SYNC_DEBOUNCE_MS = 2_000
-const MAX_CATCH_UP_ROUNDS = 5
+/** The server embeds 5 new notes per call, so a full 500-note journal needs up to 100 rounds. */
+const MAX_CATCH_UP_ROUNDS = 100
 
 export type MemoryKind = 'note' | 'fact' | 'conclusion' | 'lesson' | 'style' | 'knowledge'
 export type MemoryItem = { id: string; kind: MemoryKind; text: string; symbol: string | null; created_at: string }
