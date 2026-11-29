@@ -108,3 +108,15 @@ export function buildDrawing(command: DrawCommand, candles: readonly CandleData[
     }
   }
 }
+
+/** Lowest and highest price among the AI's drawings, so the chart can scale to show all of them. */
+export function aiPriceRange(drawings: readonly DrawingObject[]): { min: number; max: number } | null {
+  const prices = drawings.filter(isAiDrawing).flatMap((d) => [
+    d.start.price,
+    d.end.price,
+    ...(d.points ?? []).map((p) => p.price),
+    ...[d.value, d.entryPrice, d.stopLoss, d.takeProfit].filter((p): p is number => typeof p === 'number'),
+  ]).filter((p) => Number.isFinite(p) && p > 0)
+  if (!prices.length) return null
+  return { min: Math.min(...prices), max: Math.max(...prices) }
+}

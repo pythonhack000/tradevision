@@ -13,7 +13,8 @@ import {
     LineData,
     Time,
     HistogramSeries,
-    Coordinate
+    Coordinate,
+    type AutoscaleInfo
 } from 'lightweight-charts';
 import { CandleData, DrawingObject, DrawingTool, PurchaseInfo, ChartType, PriceAlert, Indicator, DrawingStyle, ChartIndicatorSettings, ChartPosition } from '../types';
 import { calculateSMA, calculateEMA, calculateRSI } from '../utils/indicators';
@@ -22,7 +23,7 @@ import DrawingSettingsPopup from './DrawingSettingsPopup';
 import { accentHex, accentRgba } from '../portfolio/accent';
 import { strokeFreehand } from '../utils/freehand';
 import { indexAtTime, timeAtIndex } from '../utils/chartTime';
-import { hasPoints, isAiDrawing } from '../agent/drawings';
+import { aiPriceRange, hasPoints, isAiDrawing } from '../agent/drawings';
 import { drawChalkCircle, drawChalkPolyline, drawProjection, drawTag, labelAlpha, stackLabels, TAG_GAP, type Pt } from '../utils/aiShapes';
 
 interface ChartProps {
@@ -192,6 +193,10 @@ const Chart: React.FC<ChartProps> = ({
       if (!range || !width || range.to === range.from) return null;
       return ((index - range.from) / (range.to - range.from)) * width;
   };
+
+  /** Latest drawings for callbacks the chart library keeps, like autoscale. */
+  const drawingsRef = useRef(drawings);
+  drawingsRef.current = drawings;
 
   /** Bar times, built once per data change: freehand strokes map hundreds of points every frame. */
   const barTimes = useMemo(() => data.map(c => c.time), [data]);
@@ -436,6 +441,16 @@ const Chart: React.FC<ChartProps> = ({
     else newSeries = chartRef.current.addSeries(CandlestickSeries, { upColor: '#ffffff', downColor: '#666666', borderUpColor: '#ffffff', borderDownColor: '#666666', wickUpColor: '#ffffff', wickDownColor: '#666666' });
     
     seriesRef.current = newSeries;
+    // Autoscale covers the AI's levels and targets too: a support under the candles or a projection
+    // target above them used to fall off the screen.
+    newSeries.applyOptions({
+        autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
+            const base = original();
+            const ai = aiPriceRange(drawingsRef.current);
+            if (!base?.priceRange || !ai) return base;
+            return { ...base, priceRange: { minValue: Math.min(base.priceRange.minValue, ai.min), maxValue: Math.max(base.priceRange.maxValue, ai.max) } };
+        },
+    });
     
     chartRef.current.subscribeCrosshairMove((param) => {
         try {
@@ -1081,13 +1096,17 @@ const Chart: React.FC<ChartProps> = ({
       return () => window.removeEventListener('mouseup', up);
   }, [dragState, isDrawing]);
 
-  // A fresh AI scenario points into the future: bring the right edge into view so its arrow is seen.
+  // Fresh AI shapes must be seen: fit the price scale to them, and bring the future into view for a path.
   const shownProjection = useRef<string | null>(null);
   useEffect(() => {
-      const fresh = drawings.find(d => d.tool === 'aiPath' && d.animate && d.createdAt && Date.now() - d.createdAt < FRESH_PROJECTION_MS);
+      const fresh = drawings.find(d => isAiDrawing(d) && d.animate && d.createdAt && Date.now() - d.createdAt < FRESH_PROJECTION_MS);
       if (!fresh || shownProjection.current === fresh.id) return;
       shownProjection.current = fresh.id;
-      chartRef.current?.timeScale().scrollToRealTime();
+      // New AI shapes: refit the price scale so all of them are on screen, and show the future for a path.
+      chartRef.current?.priceScale('right').applyOptions({ autoScale: true });
+      if (drawings.some(d => d.tool === 'aiPath' && d.createdAt && Date.now() - d.createdAt < FRESH_PROJECTION_MS)) {
+          chartRef.current?.timeScale().scrollToRealTime();
+      }
   }, [drawings]);
 
   // A drawing tool owns the mouse: the chart must not pan, zoom or coast under the pen.
