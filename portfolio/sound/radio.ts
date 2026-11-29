@@ -1,4 +1,5 @@
 import { soundUrl } from './sfx'
+import { createSynthRadio, type SynthRadio } from './synthRadio'
 
 export const STATIONS = [
   { id: 'theme', label: 'Тема', file: 'radio-theme.mp3' },
@@ -38,7 +39,13 @@ function readSaved(): Pick<RadioState, 'station' | 'volume'> {
 let state: RadioState = { ...readSaved(), isPlaying: false, error: null }
 const listeners = new Set<() => void>()
 let audio: HTMLAudioElement | null = null
+let audioCtx: AudioContext | null = null
 let analyser: AnalyserNode | null = null
+let elementWired = false
+/** Built-in station: plays when the station file is not deployed (it is gitignored). */
+let synth: SynthRadio | null = null
+let synthGain: GainNode | null = null
+const fileAvailable = new Map<string, boolean>()
 let bins: Uint8Array<ArrayBuffer> | null = null
 const ducks = new Set<DuckReason>()
 
@@ -65,6 +72,7 @@ function applyVolume() {
     if (t < 1) fadeFrame = requestAnimationFrame(step)
   }
   fadeFrame = requestAnimationFrame(step)
+  if (synthGain && audioCtx) synthGain.gain.setTargetAtTime(to, audioCtx.currentTime, FADE_MS / 3000)
 }
 
 function setState(next: Partial<RadioState>) {
@@ -86,18 +94,31 @@ export function getRadioState(): RadioState {
   return state
 }
 
-/** Connects the element to an analyser once, so the equalizer can read real levels. */
-function ensureAnalyser(el: HTMLAudioElement) {
-  if (analyser) return
+/** One audio graph for both sources, so the equalizer reads whichever one is playing. */
+function ensureGraph(): AudioContext | null {
+  if (audioCtx) return audioCtx
   try {
-    const ctx = new AudioContext()
-    const source = ctx.createMediaElementSource(el)
-    analyser = ctx.createAnalyser()
+    audioCtx = new AudioContext()
+    analyser = audioCtx.createAnalyser()
     analyser.fftSize = BINS * 2
     analyser.smoothingTimeConstant = 0.75
-    source.connect(analyser)
-    analyser.connect(ctx.destination)
+    analyser.connect(audioCtx.destination)
     bins = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount))
+    synthGain = audioCtx.createGain()
+    synthGain.gain.value = effectiveVolume()
+    synthGain.connect(analyser)
+    synth = createSynthRadio(audioCtx, synthGain)
+  } catch (error) {
+    console.warn('Audio graph unavailable', error)
+  }
+  return audioCtx
+}
+
+function wireElement(el: HTMLAudioElement) {
+  if (elementWired || !audioCtx || !analyser) return
+  try {
+    audioCtx.createMediaElementSource(el).connect(analyser)
+    elementWired = true
   } catch (error) {
     console.warn('Equalizer unavailable, playing without it', error)
   }
@@ -108,18 +129,46 @@ function element(): HTMLAudioElement {
     audio = new Audio()
     audio.loop = true
     audio.crossOrigin = 'anonymous'
-    audio.addEventListener('error', () => setState({ isPlaying: false, error: 'Файл станции не найден в public/sounds' }))
   }
   return audio
 }
 
+/** Station files are local only; the deployed site has none and falls back to the built-in station. */
+async function hasFile(file: string): Promise<boolean> {
+  const known = fileAvailable.get(file)
+  if (known !== undefined) return known
+  try {
+    const res = await fetch(soundUrl(file), { method: 'HEAD' })
+    const ok = res.ok && (res.headers.get('content-type') ?? '').startsWith('audio')
+    fileAvailable.set(file, ok)
+    return ok
+  } catch {
+    fileAvailable.set(file, false)
+    return false
+  }
+}
+
 async function startCurrent() {
-  const el = element()
+  const ctx = ensureGraph()
+  if (ctx?.state === 'suspended') await ctx.resume().catch(() => undefined)
   const file = STATIONS[state.station].file
+  if (!(await hasFile(file))) {
+    audio?.pause()
+    if (!synth) {
+      setState({ isPlaying: false, error: 'Браузер не умеет играть звук' })
+      return
+    }
+    synth.start(state.station)
+    applyVolume()
+    setState({ isPlaying: true, error: null })
+    return
+  }
+  synth?.stop()
+  const el = element()
   const url = soundUrl(file)
   if (!el.src.endsWith(url)) el.src = url
   el.volume = effectiveVolume()
-  ensureAnalyser(el)
+  wireElement(el)
   try {
     await el.play()
     setState({ isPlaying: true, error: null })
@@ -132,7 +181,8 @@ async function startCurrent() {
 export const radio = {
   toggle: async () => {
     if (state.isPlaying) {
-      element().pause()
+      audio?.pause()
+      synth?.stop()
       setState({ isPlaying: false })
       return
     }

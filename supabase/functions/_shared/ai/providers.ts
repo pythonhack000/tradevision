@@ -29,8 +29,8 @@ export type ProviderSpec = {
  * from them is expected and just moves the race on.
  */
 export const PROVIDERS: readonly ProviderSpec[] = [
-  { id: 'groq', baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', envKey: 'GROQ_API_KEY', modelEnv: 'GROQ_MODEL', trainsOnData: false },
-  { id: 'cerebras', baseUrl: 'https://api.cerebras.ai/v1', model: 'gpt-oss-120b', envKey: 'CEREBRAS_API_KEY', modelEnv: 'CEREBRAS_MODEL', trainsOnData: false },
+  { id: 'groq', baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', envKey: 'GROQ_API_KEY', modelEnv: 'GROQ_MODEL', trainsOnData: false, extraBody: { reasoning_effort: 'low' } },
+  { id: 'cerebras', baseUrl: 'https://api.cerebras.ai/v1', model: 'gpt-oss-120b', envKey: 'CEREBRAS_API_KEY', modelEnv: 'CEREBRAS_MODEL', trainsOnData: false, extraBody: { reasoning_effort: 'low' } },
   // Same key, separate quota, and far less often overloaded than the full Flash.
   { id: 'gemini_lite', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-lite-latest', envKey: 'GEMINI_API_KEY', modelEnv: 'GEMINI_LITE_MODEL', trainsOnData: true, extraBody: { reasoning_effort: 'low' } },
   { id: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-latest', envKey: 'GEMINI_API_KEY', modelEnv: 'GEMINI_MODEL', trainsOnData: true, extraBody: { reasoning_effort: 'low' } },

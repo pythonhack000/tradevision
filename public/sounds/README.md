@@ -17,4 +17,5 @@ Radio stations (the "Радио" button on the Capital screen):
 | store-hum.mp3     | 24/7    |
 
 HUD font: put `pricedown.ttf` into `public/fonts/` and the capital counter switches to it.
-Missing files fall back to the built-in synth and the Anton font.
+Missing files fall back to the built-in synth and the Anton font. A missing radio station plays a built-in
+original lo-fi loop instead (portfolio/sound/synthRadio.ts), so the deployed site always has music.
