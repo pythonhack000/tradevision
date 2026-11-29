@@ -24,6 +24,7 @@ import { accentHex, accentRgba } from '../portfolio/accent';
 import { strokeFreehand } from '../utils/freehand';
 import { indexAtTime, timeAtIndex } from '../utils/chartTime';
 import { prependedCount } from '../services/history';
+import { axisCountdown } from '../utils/countdown';
 import { aiPriceRange, hasPoints, isAiDrawing } from '../agent/drawings';
 import { drawChalkCircle, drawChalkPolyline, drawProjection, drawTag, labelAlpha, stackLabels, TAG_GAP, type Pt } from '../utils/aiShapes';
 
@@ -328,6 +329,9 @@ const Chart: React.FC<ChartProps> = ({
   /** Size of the chalk ring the AI draws around a candle, px. */
   const AI_CIRCLE_RX = 16;
   const AI_CIRCLE_RY = 22;
+  /** The countdown box sits this far below the live price line, clear of the price label, px. */
+  const COUNTDOWN_OFFSET_PX = 10;
+  const COUNTDOWN_HEIGHT_PX = 18;
   /** AI shapes count for autoscale only within this factor of the candle range. */
   const AI_RANGE_MAX_RATIO = 1.5;
   /** A projection younger than this was just drawn by the AI and should be scrolled into view. */
@@ -1686,6 +1690,24 @@ const Chart: React.FC<ChartProps> = ({
       ctx.restore();
       axisMarks.forEach(mark => mark());
 
+      // Candle countdown right under the live price on the axis, so price and time-to-close read together.
+      const lastCandle = data[data.length - 1];
+      const priceY = lastCandle && seriesRef.current ? seriesRef.current.priceToCoordinate(lastCandle.close) : null;
+      if (priceY !== null && priceY !== undefined && rightGutter > 0) {
+          const top = priceY + COUNTDOWN_OFFSET_PX;
+          if (top + COUNTDOWN_HEIGHT_PX < view.height - bottomGutter) {
+              ctx.save();
+              ctx.fillStyle = boardColor('--bg-panel', '#151515');
+              ctx.fillRect(view.width - rightGutter, top, rightGutter, COUNTDOWN_HEIGHT_PX);
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+              ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(axisCountdown(timeLeft), view.width - rightGutter / 2, top + COUNTDOWN_HEIGHT_PX / 2 + 0.5);
+              ctx.restore();
+          }
+      }
+
       // Draw entry marker if present
       if (entryMarker && entryMarker.symbol === symbol && seriesRef.current) {
           const y = seriesRef.current.priceToCoordinate(entryMarker.price);
@@ -1833,7 +1855,7 @@ const Chart: React.FC<ChartProps> = ({
           ctx.restore();
       }
 
-  }, [drawings, selectedDrawingId, hoveredDrawingId, isDrawing, activeTool, alerts, entryMarker, symbol, chartIndicatorSettings, data]);
+  }, [drawings, selectedDrawingId, hoveredDrawingId, isDrawing, activeTool, alerts, entryMarker, symbol, chartIndicatorSettings, data, timeLeft]);
 
   useEffect(() => {
       let rafId: number;

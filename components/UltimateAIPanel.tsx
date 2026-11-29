@@ -26,6 +26,7 @@ import { AlertsView } from '../agent/components/AlertsView';
 import { RichText } from '../agent/components/RichText';
 import { MarketStrip } from '../agent/components/MarketStrip';
 import { followUps } from '../agent/followUps';
+import { stripEmoji } from '../agent/cleanText';
 import { useAlerts } from '../agent/alerts';
 import { radio } from '../portfolio/sound/radio';
 
@@ -797,9 +798,9 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
 
       const response = await aiService.chat(aiMessages, aiContext, false, buildPersonalContext());
 
-      const lessonSteps = parseLesson(response.text);
+      const lessonSteps = parseLesson(stripEmoji(response.text));
       const assistantMsg: AIChatMessage = {
-        id: crypto.randomUUID(), role: 'assistant', content: response.text, timestamp: Date.now(),
+        id: crypto.randomUUID(), role: 'assistant', content: stripEmoji(response.text), timestamp: Date.now(),
         provider: response.provider, model: response.model, latency: response.latency,
         receipts: [],
         analysisData: analysis ? { type: 'full', confidence: analysis.confidence, summary: analysis.summary, details: { trend: analysis.trend, signals: analysis.signals } } : null,
@@ -936,9 +937,9 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
               return (
                 <article key={msg.id} className="text-[13px] leading-relaxed text-white/80">
                   {animatedMessageIds.current.has(msg.id) ? (
-                    <RichText text={stripCommands(msg.content)} />
+                    <RichText text={stripEmoji(stripCommands(msg.content))} />
                   ) : (
-                    <AnimatedTyping text={msg.content}
+                    <AnimatedTyping text={stripEmoji(msg.content)}
                       onCommand={autoDrawOnChart && msg.receipts ? (parsed) => void runAgentCommand(msg.id, parsed) : undefined}
                       onComplete={() => { animatedMessageIds.current.add(msg.id); setTypingId((id) => (id === msg.id ? null : id)); }} />
                   )}
