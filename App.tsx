@@ -13,7 +13,8 @@ import ConnectionStatusIndicator from './components/ConnectionStatus';
 import { MobileDrawingToolbar } from './components/MobileChartControls';
 import { ChartSkeleton } from './components/LoadingSkeleton';
 import { ChartMode, Timeframe, DrawingTool, CandleData, DrawingObject, ChartType, Indicator, ChartIndicatorSettings } from './types';
-import { fetchHistoricalData, subscribeToLiveTicker, getSecondsInTimeframe, DataSource } from './services/dataService';
+import { fetchHistoricalData, fetchOlderHistory, subscribeToLiveTicker, getSecondsInTimeframe, DataSource } from './services/dataService';
+import { mergeOlder } from './services/history';
 import { clearIndicatorCaches } from './utils/indicators';
 import { exportChartWithMetadata } from './utils/chartExport';
 import FloatingDrawingToolbar, { DEFAULT_FAVORITES, FavoriteDrawingTool } from './components/FloatingDrawingToolbar';
@@ -316,6 +317,27 @@ const App: React.FC = () => {
 
     const displayData = liveData;
 
+    // Scrolling to the left edge pages in older candles, like TradingView. One request at a time;
+    // an empty page means the exchange has no older history for this symbol.
+    const olderState = useRef({ key: '', isLoading: false, isExhausted: false });
+    const loadOlder = useCallback(async () => {
+        const key = `${symbol}|${timeframe}`;
+        if (olderState.current.key !== key) olderState.current = { key, isLoading: false, isExhausted: false };
+        const first = liveData[0];
+        if (dataSource !== 'live' || !first || olderState.current.isLoading || olderState.current.isExhausted) return;
+        olderState.current.isLoading = true;
+        try {
+            const older = await fetchOlderHistory(symbol, timeframe, first.time);
+            if (olderState.current.key !== key) return;
+            if (!older.length) { olderState.current.isExhausted = true; return; }
+            setLiveData(prev => mergeOlder(older, prev));
+        } catch (error) {
+            console.warn('Older history not loaded', error);
+        } finally {
+            if (olderState.current.key === key) olderState.current.isLoading = false;
+        }
+    }, [symbol, timeframe, liveData, dataSource]);
+
     // Current price - derived from display data
     const currentPrice = displayData.length > 0 ? displayData[displayData.length - 1].close : 0;
 
@@ -539,6 +561,7 @@ const App: React.FC = () => {
                             activeTool={activeTool}
                             onAddDrawing={handleAddDrawing}
                             onUpdateDrawing={handleUpdateDrawing}
+                            onNeedOlder={loadOlder}
                             onDeleteDrawing={handleDeleteDrawing}
                             onDrawingComplete={() => setActiveTool('cursor')}
                             drawings={drawings}

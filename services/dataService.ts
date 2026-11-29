@@ -1,3 +1,4 @@
+import { fetchOlderCandles, KLINES_PAGE, parseKlines } from './history';
 
 import { CandleData, Timeframe, WatchlistItem } from '../types';
 
@@ -123,7 +124,7 @@ export const fetchHistoricalData = async (symbol: string, timeframe: Timeframe):
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
             const response = await fetch(
-                `https://api.binance.com/api/v3/klines?symbol=${binanceSymbol}&interval=${interval}&limit=500`,
+                `https://api.binance.com/api/v3/klines?symbol=${binanceSymbol}&interval=${interval}&limit=${KLINES_PAGE}`,
                 { signal: controller.signal }
             );
             clearTimeout(timeoutId);
@@ -143,16 +144,8 @@ export const fetchHistoricalData = async (symbol: string, timeframe: Timeframe):
                 };
             }
             
-            // Binance Format: [Open Time, Open, High, Low, Close, Volume, Close Time, ...]
-            const data = rawData.map((d: any) => ({
-                time: d[0] / 1000, // Convert ms to seconds
-                open: parseFloat(d[1]),
-                high: parseFloat(d[2]),
-                low: parseFloat(d[3]),
-                close: parseFloat(d[4]),
-                volume: parseFloat(d[5])
-            }));
-            
+            const data = parseKlines(rawData);
+
             console.log(`✓ Fetched ${data.length} candles for ${symbol} (attempt ${attempt})`);
             return { data, source: 'live' };
             
@@ -310,3 +303,7 @@ export const subscribeToMultiTicker = (
         if (fallbackInterval) clearInterval(fallbackInterval);
     };
 };
+
+/** The page of candles just before `beforeTime`, for scrolling back through history. Live symbols only. */
+export const fetchOlderHistory = (symbol: string, timeframe: Timeframe, beforeTime: number): Promise<CandleData[]> =>
+    fetchOlderCandles(getBinanceSymbol(symbol), binanceTimeframeMap[timeframe], beforeTime);

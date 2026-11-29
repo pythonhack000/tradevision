@@ -23,6 +23,7 @@ import DrawingSettingsPopup from './DrawingSettingsPopup';
 import { accentHex, accentRgba } from '../portfolio/accent';
 import { strokeFreehand } from '../utils/freehand';
 import { indexAtTime, timeAtIndex } from '../utils/chartTime';
+import { prependedCount } from '../services/history';
 import { aiPriceRange, hasPoints, isAiDrawing } from '../agent/drawings';
 import { drawChalkCircle, drawChalkPolyline, drawProjection, drawTag, labelAlpha, stackLabels, TAG_GAP, type Pt } from '../utils/aiShapes';
 
@@ -35,6 +36,8 @@ interface ChartProps {
   onDeleteDrawing: (id: string) => void;
   onDrawingComplete?: () => void;
   drawings: DrawingObject[];
+  /** Called when the view nears the oldest loaded candle, to page in older history. */
+  onNeedOlder?: () => void;
   purchaseMarkers?: PurchaseInfo[];
   chartType: ChartType;
   timeLeft: string; 
@@ -73,6 +76,7 @@ const Chart: React.FC<ChartProps> = ({
   onDeleteDrawing,
   onDrawingComplete,
   drawings, 
+  onNeedOlder,
   purchaseMarkers,
   chartType,
   timeLeft,
@@ -194,6 +198,11 @@ const Chart: React.FC<ChartProps> = ({
       return ((index - range.from) / (range.to - range.from)) * width;
   };
 
+  const onNeedOlderRef = useRef(onNeedOlder);
+  onNeedOlderRef.current = onNeedOlder;
+  /** First candle time of the last data set, to keep the view still when older candles are prepended. */
+  const firstTimeRef = useRef<number | undefined>(undefined);
+
   /** Latest drawings for callbacks the chart library keeps, like autoscale. */
   const drawingsRef = useRef(drawings);
   drawingsRef.current = drawings;
@@ -313,6 +322,8 @@ const Chart: React.FC<ChartProps> = ({
   const AI_CIRCLE_RY = 22;
   /** A projection younger than this was just drawn by the AI and should be scrolled into view. */
   const FRESH_PROJECTION_MS = 5000;
+  /** Older history starts loading once the view is this close to the first loaded candle. */
+  const OLDER_EDGE_BARS = 60;
   const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 
   // Hand-drawn "chalk" stroke: three jittered, increasingly-opaque passes
@@ -487,7 +498,12 @@ const Chart: React.FC<ChartProps> = ({
                 : data.filter(d => d.time != null && d.close != null).map(d => ({time: d.time as Time, value: d.close}));
             
             if (d.length > 0) {
+                const added = symbolChanged ? 0 : prependedCount(firstTimeRef.current, data);
+                const range = added ? chartRef.current?.timeScale().getVisibleLogicalRange() : null;
                 seriesRef.current.setData(d);
+                firstTimeRef.current = data[0]?.time;
+                // Older candles went in front: shift the view by as many bars so nothing jumps.
+                if (range && chartRef.current) chartRef.current.timeScale().setVisibleLogicalRange({ from: range.from + added, to: range.to + added });
                 
                 // When symbol changes, reset view
                 if (symbolChanged && chartRef.current) {
@@ -1108,6 +1124,17 @@ const Chart: React.FC<ChartProps> = ({
           chartRef.current?.timeScale().scrollToRealTime();
       }
   }, [drawings]);
+
+  // Near the left edge of the loaded history: ask for the page before it.
+  useEffect(() => {
+      const ts = chartRef.current?.timeScale();
+      if (!ts) return;
+      const onRange = (range: { from: number; to: number } | null) => {
+          if (range && range.from < OLDER_EDGE_BARS) onNeedOlderRef.current?.();
+      };
+      ts.subscribeVisibleLogicalRangeChange(onRange);
+      return () => ts.unsubscribeVisibleLogicalRangeChange(onRange);
+  }, []);
 
   // A drawing tool owns the mouse: the chart must not pan, zoom or coast under the pen.
   useEffect(() => {
