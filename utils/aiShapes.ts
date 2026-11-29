@@ -164,12 +164,15 @@ export function drawTag(ctx: CanvasRenderingContext2D, text: string, x: number, 
   ctx.restore()
 }
 
-/** Scenario path: a soft cone of likely prices, a glowing line, a dot on every target and the arrow. */
+/** Scenario path: a soft cone of likely prices, a bold line, a dot on every target and the arrow. */
 export function drawProjection(ctx: CanvasRenderingContext2D, pts: readonly Pt[], progress: number, color: string, width: number) {
   if (pts.length < 2) return
   const visible = partialPolyline(pts, progress)
   const spread = Math.min(40, Math.max(10, Math.abs(pts[pts.length - 1].y - pts[0].y) * 0.25))
   ctx.save()
+  // No glow anywhere on the projection: a shadow on the translucent cone reads as a box around it.
+  ctx.shadowBlur = 0
+  ctx.shadowColor = 'transparent'
   ctx.globalAlpha = Math.min(1, progress)
   const cone = projectionCone(pts, spread)
   ctx.beginPath()
@@ -180,13 +183,13 @@ export function drawProjection(ctx: CanvasRenderingContext2D, pts: readonly Pt[]
   ctx.restore()
 
   ctx.save()
-  ctx.shadowColor = color
-  ctx.shadowBlur = 12
+  ctx.shadowBlur = 0
   drawChalkPolyline(ctx, visible, color, width)
   ctx.restore()
 
   const reached = visible.length
   ctx.save()
+  ctx.shadowBlur = 0
   for (let i = 1; i < Math.min(reached, pts.length); i += 1) {
     ctx.beginPath()
     ctx.arc(pts[i].x, pts[i].y, 3.5, 0, Math.PI * 2)

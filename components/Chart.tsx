@@ -1278,7 +1278,8 @@ const Chart: React.FC<ChartProps> = ({
           ctx.lineWidth = style.lineWidth;
           ctx.setLineDash(style.lineStyle === 1 ? [5, 5] : style.lineStyle === 2 ? [2, 2] : []);
 
-          if (isSelected || isHovered) {
+          // The projection shows selection by its corner handles; a glow boxed its translucent cone.
+          if ((isSelected || isHovered) && d.tool !== 'aiPath') {
               ctx.shadowColor = style.lineColor;
               ctx.shadowBlur = 10;
           }
