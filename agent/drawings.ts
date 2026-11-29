@@ -39,6 +39,11 @@ export function nearestExtreme(candles: readonly CandleData[], price: number): C
   }, recent[0])
 }
 
+/** Shapes whose geometry lives in `points`: start/end only mirror the first and last point. */
+export function hasPoints(d: DrawingObject): boolean {
+  return d.tool === 'aiPath' || d.tool === 'brush'
+}
+
 export function isAiDrawing(d: DrawingObject): boolean {
   return d.id.startsWith(AI_DRAWING_PREFIX)
 }

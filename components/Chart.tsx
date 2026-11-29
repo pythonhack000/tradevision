@@ -22,7 +22,7 @@ import DrawingSettingsPopup from './DrawingSettingsPopup';
 import { accentHex, accentRgba } from '../portfolio/accent';
 import { strokeFreehand } from '../utils/freehand';
 import { indexAtTime, timeAtIndex } from '../utils/chartTime';
-import { isAiDrawing } from '../agent/drawings';
+import { hasPoints, isAiDrawing } from '../agent/drawings';
 import { drawChalkCircle, drawChalkPolyline, drawProjection, drawTag, labelAlpha, stackLabels, TAG_GAP, type Pt } from '../utils/aiShapes';
 
 interface ChartProps {
@@ -136,7 +136,9 @@ const Chart: React.FC<ChartProps> = ({
   const [isDrawing, setIsDrawing] = useState(false);
   const [dragState, setDragState] = useState<{
       id: string; 
-      part: 'start' | 'end' | 'body' | 'tp' | 'sl' | 'entry'; 
+      part: 'start' | 'end' | 'body' | 'tp' | 'sl' | 'entry' | 'point';
+      /** For part 'point': which corner of an AI scenario path is being dragged. */
+      pointIndex?: number;
       startMouse: { x: number, y: number };
       initialStart: { time: number, price: number };
       initialEnd: { time: number, price: number };
@@ -740,7 +742,17 @@ const Chart: React.FC<ChartProps> = ({
   const hitTest = (x: number, y: number) => {
       if (selectedDrawingId) {
           const d = drawings.find(dr => dr.id === selectedDrawingId);
-          if (d) {
+          // Shapes kept as a list of points have no start/end handles of their own: a scenario path
+          // exposes each corner, a freehand stroke only moves as a whole.
+          if (d && hasPoints(d)) {
+              if (d.tool === 'aiPath') {
+                  const corner = (d.points ?? []).findIndex(pt => {
+                      const px = toExactPixel(pt.time, pt.price);
+                      return px !== null && isNearPoint({x, y}, px);
+                  });
+                  if (corner >= 0) return { id: d.id, part: 'point' as const, pointIndex: corner };
+              }
+          } else if (d) {
               const startPx = toPixel(d.start.time, d.start.price);
               const endPx = toPixel(d.end.time, d.end.price);
               if (startPx && isNearPoint({x, y}, startPx)) return { id: d.id, part: 'start' as const };
@@ -851,6 +863,7 @@ const Chart: React.FC<ChartProps> = ({
               setDragState({
                   id: hit.id,
                   part: hit.part,
+                  pointIndex: 'pointIndex' in hit ? hit.pointIndex : undefined,
                   startMouse: { x, y },
                   initialStart: { ...d.start },
                   initialEnd: { ...d.end },
@@ -946,6 +959,13 @@ const Chart: React.FC<ChartProps> = ({
                       if (dragState.initialTP != null) updates.takeProfit = dragState.initialTP + dp;
                   }
                   onUpdateDrawing(drawing.id, updates);
+              } else if (dragState.part === 'point') {
+                  const at = toExactLogic(x, y);
+                  const index = dragState.pointIndex ?? -1;
+                  if (at && dragState.initialPoints && index >= 0) {
+                      const points = dragState.initialPoints.map((pt, i) => (i === index ? at : pt));
+                      onUpdateDrawing(drawing.id, { points, start: points[0], end: points[points.length - 1] });
+                  }
               } else if (dragState.part === 'tp') {
                   // Drag TP handle — only update takeProfit price
                   onUpdateDrawing(drawing.id, { takeProfit: logic.price });
@@ -1546,8 +1566,15 @@ const Chart: React.FC<ChartProps> = ({
                   ctx.fillStyle = 'white'; ctx.strokeStyle = accentHex(); ctx.lineWidth = 2;
                   ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
               };
-              drawAnchor(p1.x, p1.y);
-              drawAnchor(p2.x, p2.y);
+              if (d.tool === 'aiPath') {
+                  (d.points ?? []).forEach(pt => {
+                      const px = toExactPixel(pt.time, pt.price);
+                      if (px) drawAnchor(px.x, px.y);
+                  });
+              } else if (!hasPoints(d)) {
+                  drawAnchor(p1.x, p1.y);
+                  drawAnchor(p2.x, p2.y);
+              }
           }
       });
 
