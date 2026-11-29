@@ -11,10 +11,14 @@ export type GateAnswers = {
   hasWrittenPlan: boolean
   isAfterRecentLoss: boolean
   isWithTrend: boolean
+  /** Minutes until the next high-impact release for this symbol's currencies, if one is coming. */
+  minutesToNews?: number | null
+  /** The news flow points the other way from the trade. */
+  isAgainstNews?: boolean
 }
 
-export type GateBlock = 'bad_numbers' | 'no_plan' | 'bad_stop' | 'too_much_risk' | 'revenge'
-export type GateWarning = 'counter_trend' | 'weak_reward'
+export type GateBlock = 'bad_numbers' | 'no_plan' | 'bad_stop' | 'too_much_risk' | 'revenge' | 'news_soon'
+export type GateWarning = 'counter_trend' | 'weak_reward' | 'news_today' | 'against_news'
 
 export type GateVerdict = {
   verdict: 'go' | 'no_go'
@@ -27,6 +31,8 @@ export type GateVerdict = {
 
 export const MAX_RISK_PCT = 2
 export const MIN_REWARD_RISK = 1.5
+/** No entries this close to high-impact news: the spike takes the stop before the idea plays out. */
+export const NEWS_BLOCK_MINUTES = 30
 
 const isPositive = (n: number) => Number.isFinite(n) && n > 0
 
@@ -49,6 +55,8 @@ export function gateVerdict(a: GateAnswers): GateVerdict {
   const riskPct = (riskUsd / a.deposit) * 100
   if (riskPct > MAX_RISK_PCT) blocks.push('too_much_risk')
   if (a.isAfterRecentLoss) blocks.push('revenge')
+  const minutes = a.minutesToNews ?? null
+  if (minutes !== null && minutes <= NEWS_BLOCK_MINUTES) blocks.push('news_soon')
 
   const hasTake = isPositive(a.take) && (a.side === 'long' ? a.take > a.entry : a.take < a.entry)
   const rewardRisk = hasStop && hasTake ? Math.abs(a.take - a.entry) / Math.abs(a.entry - a.stop) : null
@@ -56,6 +64,8 @@ export function gateVerdict(a: GateAnswers): GateVerdict {
   const warnings: GateWarning[] = []
   if (!a.isWithTrend) warnings.push('counter_trend')
   if (rewardRisk !== null && rewardRisk < MIN_REWARD_RISK) warnings.push('weak_reward')
+  if (minutes !== null && minutes > NEWS_BLOCK_MINUTES) warnings.push('news_today')
+  if (a.isAgainstNews) warnings.push('against_news')
 
   return { verdict: blocks.length ? 'no_go' : 'go', blocks, warnings, riskUsd, riskPct, rewardRisk }
 }
@@ -68,5 +78,8 @@ export const GATE_LINES: Record<GateBlock | GateWarning, string> = {
   too_much_risk: `Риск больше ${MAX_RISK_PCT}% депозита. Режь позицию, герой, серия из пяти стопов тебя обнулит.`,
   revenge: 'Только что словил убыток и уже лезешь обратно? Это отыгрыш. Час перерыва, потом поговорим.',
   counter_trend: 'Против старшего тренда. Можно, но размер меньше и стоп короче, не геройствуй.',
+  news_soon: `Меньше ${NEWS_BLOCK_MINUTES} минут до сильной новости. Входить перед цифрами это лотерея: шпилька снесёт стоп раньше, чем сработает идея. Жди выхода и первой реакции.`,
+  news_today: 'Сегодня сильная новость по этой валюте. Либо закрой до неё, либо стоп с запасом на шпильку.',
+  against_news: 'Новостной фон против твоей стороны. Не запрет, но ты плывёшь против толпы, размер поменьше.',
   weak_reward: `Тейк близко: прибыль меньше ${MIN_REWARD_RISK} риска. Подумай, стоит ли оно того.`,
 }

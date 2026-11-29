@@ -58,3 +58,19 @@ describe('crypto mood', () => {
     expect(parseFearGreed({ data: [] })).toBeNull()
   })
 })
+
+describe('news score', () => {
+  it('judges a call by where BTC went a day later, under 1% either way is sideways', async () => {
+    const { actualDirection, isHit, isCallDue, newsScore, CALL_HORIZON_MS } = await import('./score')
+    expect(actualDirection(100, 101.5)).toBe('up')
+    expect(actualDirection(100, 98)).toBe('down')
+    expect(actualDirection(100, 100.9)).toBe('flat')
+    expect(isHit('down', 60000, 58000)).toBe(true)
+    expect(isHit('up', 60000, 60300)).toBe(false)
+    expect(isCallDue(null, 0)).toBe(true)
+    expect(isCallDue(0, 5 * 3600_000)).toBe(false)
+    expect(isCallDue(0, 6 * 3600_000)).toBe(true)
+    expect(newsScore([{ madeAt: 0, outcome: 'hit' }, { madeAt: 1, outcome: 'miss' }, { madeAt: 10, outcome: null }]))
+      .toEqual({ hits: 1, total: 2, nextCheckAt: 10 + CALL_HORIZON_MS })
+  })
+})

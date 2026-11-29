@@ -55,3 +55,17 @@ describe('gateVerdict', () => {
     expect(gateVerdict({ ...good, entry: Number.NaN }).blocks).toContain('bad_numbers')
   })
 })
+
+describe('gateVerdict and the news', () => {
+  it('blocks an entry 30 minutes or less before high-impact news', () => {
+    expect(gateVerdict({ ...good, minutesToNews: 18 }).blocks).toContain('news_soon')
+    expect(gateVerdict({ ...good, minutesToNews: 30 }).verdict).toBe('no_go')
+  })
+
+  it('only warns when the news is later today or the news flow is against the trade', () => {
+    const v = gateVerdict({ ...good, minutesToNews: 120, isAgainstNews: true })
+    expect(v.verdict).toBe('go')
+    expect(v.warnings).toEqual(expect.arrayContaining(['news_today', 'against_news']))
+    expect(gateVerdict(good).warnings).toEqual([])
+  })
+})

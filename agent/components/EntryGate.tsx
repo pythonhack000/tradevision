@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { GATE_LINES, gateVerdict, type GateAnswers } from '../entryGate'
 import { formatPrice } from '../format'
 import { useJournal } from '../journal'
 import { read, write } from '../deviceKey'
 import { useTrading } from '../../portfolio/trading/tradingStore'
+import { loadNews, newsForEntry, type EntryNews, type News } from '../../services/news'
 
 type Props = { symbol: string; timeframe: string; price: number; onAsk: (prompt: string) => void; onClose: () => void }
 
@@ -11,12 +12,20 @@ const DEPOSIT_STORAGE = 'tb.gate.deposit'
 
 const toNumber = (text: string) => Number(text.replace(',', '.').replace(/\s/g, ''))
 
-function gatePrompt(symbol: string, a: GateAnswers): string {
+function newsFacts(n: EntryNews): string[] {
+  return [
+    n.event && n.minutesToEvent !== null ? `Через ${n.minutesToEvent} мин сильная новость: ${n.event.currency} ${n.event.title}.` : '',
+    n.moodLine ? `${n.moodLine}${n.isAgainstMood ? ' Это против моей стороны.' : ''}` : '',
+  ].filter(Boolean)
+}
+
+function gatePrompt(symbol: string, a: GateAnswers, news: EntryNews): string {
   return [
     `Хочу войти в ${a.side === 'long' ? 'лонг' : 'шорт'} по ${symbol}: вход ${a.entry}, стоп ${a.stop || 'нет'}, тейк ${a.take || 'нет'},`,
     `депозит ${a.deposit}$, позиция ${a.positionUsd}$. План записан: ${a.hasWrittenPlan ? 'да' : 'нет'}.`,
     `Недавно был убыток: ${a.isAfterRecentLoss ? 'да' : 'нет'}. По тренду старшего таймфрейма: ${a.isWithTrend ? 'да' : 'нет'}.`,
-    'Проверь меня перед входом: что не так, как исправить и пускаешь ли ты меня. Нарисуй вход, стоп и тейк, если сделка нормальная.',
+    ...newsFacts(news),
+    'Проверь меня перед входом: что не так, как исправить и пускаешь ли ты меня. Учти новости. Нарисуй вход, стоп и тейк, если сделка нормальная.',
   ].join('\n')
 }
 
@@ -54,10 +63,20 @@ export function EntryGate({ symbol, timeframe, price, onAsk, onClose }: Props) {
   const [hasWrittenPlan, setHasWrittenPlan] = useState(false)
   const [isAfterRecentLoss, setIsAfterRecentLoss] = useState(false)
   const [isWithTrend, setIsWithTrend] = useState(true)
+  const [news, setNews] = useState<News | null>(null)
+
+  useEffect(() => {
+    let isActive = true
+    // Without news the gate still works on the chart rules alone.
+    loadNews().then((n) => { if (isActive) setNews(n) }).catch((error: unknown) => console.warn('Gate news unavailable', error))
+    return () => { isActive = false }
+  }, [])
+  const entryNews = newsForEntry(news, symbol, side, Date.now())
 
   const answers: GateAnswers = {
     side, entry: toNumber(entry), stop: toNumber(stop) || 0, take: toNumber(take) || 0,
     deposit: toNumber(deposit), positionUsd: toNumber(positionUsd), hasWrittenPlan, isAfterRecentLoss, isWithTrend,
+    minutesToNews: entryNews.minutesToEvent, isAgainstNews: entryNews.isAgainstMood,
   }
   const verdict = gateVerdict(answers)
   const isFilled = Boolean(entry && deposit && positionUsd)
@@ -120,6 +139,9 @@ export function EntryGate({ symbol, timeframe, price, onAsk, onClose }: Props) {
           <p className="text-[12px] tabular-nums text-white/50">
             Риск {verdict.riskUsd.toFixed(2)}$ ({verdict.riskPct.toFixed(1)}%){verdict.rewardRisk ? `, R:R 1:${verdict.rewardRisk.toFixed(1)}` : ''}
           </p>
+          {newsFacts(entryNews).map((line) => (
+            <p key={line} className="text-[12px] leading-snug text-white/55">{line}</p>
+          ))}
           {[...verdict.blocks, ...verdict.warnings].map((key) => (
             <p key={key} className={`text-[12px] leading-snug ${(verdict.blocks as string[]).includes(key) ? 'text-white/90' : 'text-white/55'}`}>
               <span className="text-white/35">Лилит: </span>{GATE_LINES[key]}
@@ -155,7 +177,7 @@ export function EntryGate({ symbol, timeframe, price, onAsk, onClose }: Props) {
           {!accounts.length && (
             <p className="text-[11px] leading-snug text-white/40">Создай торговый счёт в «Мой капитал», и вход откроется там сделкой, которая сама закроется по стопу или тейку.</p>
           )}
-          <button type="button" onClick={() => onAsk(gatePrompt(symbol, answers))}
+          <button type="button" onClick={() => onAsk(gatePrompt(symbol, answers, entryNews))}
             className="w-full rounded-md border border-white/[0.08] py-2 text-[12px] text-white/65 hover:border-white/25 hover:text-white">
             Пусть Лилит разберёт подробно
           </button>

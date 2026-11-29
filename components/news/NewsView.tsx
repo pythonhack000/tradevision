@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useTrading } from '../../portfolio/trading/tradingStore'
 import {
-  calendarDays, currenciesFor, DIRECTION_LABEL, fearGreedLabel, fetchNews, nextImportant, untilText,
+  calendarDays, currenciesFor, DIRECTION_LABEL, fearGreedLabel, loadNews, nextImportant, scoreText, untilText,
   type CalendarEvent, type Direction, type News,
 } from '../../services/news'
 
@@ -90,6 +90,7 @@ function CalendarTab({ events, watched, now }: { events: CalendarEvent[]; watche
 function CryptoTab({ news, now, onAskLilith }: { news: News['crypto']; now: number; onAskLilith: NewsViewProps['onAskLilith'] }) {
   if (!news) return <p className="text-sm text-[var(--text-secondary)]">Ленты сейчас молчат. Загляни через пару минут.</p>
   const { mood, fearGreed } = news
+  const score = scoreText(news.score, now)
   const ask = () => onAskLilith(mood
     ? `Ты написала по крипто-новостям: «${mood.summary}». Разбери, как это бьёт по графику, который у меня открыт, и стоит ли сейчас что-то делать.`
     : 'Разбери свежие крипто-новости и скажи, куда клонит рынок.')
@@ -108,6 +109,7 @@ function CryptoTab({ news, now, onAskLilith }: { news: News['crypto']; now: numb
             </p>
           )}
         </div>
+        {score && <p className="mt-2 text-[13px] text-[var(--text-secondary)]">{score}</p>}
         {mood ? (
           <>
             <p className="mt-4 max-w-2xl whitespace-pre-line text-[15px] leading-relaxed">{mood.summary}</p>
@@ -155,7 +157,7 @@ export function NewsView({ currentSymbol, onAskLilith }: NewsViewProps) {
 
   useEffect(() => {
     let isActive = true
-    const load = () => fetchNews()
+    const load = () => loadNews()
       .then((n) => { if (isActive) { setNews(n); setError(null) } })
       .catch((e: unknown) => {
         console.warn('News load failed', e)

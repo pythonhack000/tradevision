@@ -1,6 +1,8 @@
 // News screen data: this week's economic calendar and the crypto feed with Lilith's read of it,
 // both from the tv-news function (it caches the sources, so the browser never hits them).
 
+import { marketTicker } from './markets'
+
 const NEWS_URL = import.meta.env.VITE_TV_NEWS_URL ?? 'https://fzxsjayanbuteheazmxe.supabase.co/functions/v1/tv-news'
 
 export type Impact = 'High' | 'Medium' | 'Low'
@@ -11,9 +13,12 @@ export type CryptoNews = {
   headlines: Headline[]
   fearGreed: { value: number; label: string } | null
   mood: { direction: Direction; summary: string; coins: { symbol: string; direction: Direction; why: string }[] } | null
+  /** Lilith's news calls graded against BTC a day later. */
+  score: NewsScore | null
   sources: string[]
   updatedAt: number
 }
+export type NewsScore = { hits: number; total: number; nextCheckAt: number | null }
 export type News = { calendar: CalendarEvent[]; crypto: CryptoNews | null }
 
 const IMPACTS: readonly Impact[] = ['High', 'Medium', 'Low']
@@ -38,6 +43,7 @@ export function parseNews(raw: unknown): News {
         headlines: c.headlines.filter(isHeadline),
         fearGreed: c.fearGreed && typeof c.fearGreed.value === 'number' ? c.fearGreed : null,
         mood: c.mood && typeof c.mood.summary === 'string' ? { ...c.mood, coins: Array.isArray(c.mood.coins) ? c.mood.coins : [] } : null,
+        score: c.score && typeof c.score.hits === 'number' && typeof c.score.total === 'number' ? c.score : null,
         sources: Array.isArray(c.sources) ? c.sources : [],
         updatedAt: typeof c.updatedAt === 'number' ? c.updatedAt : Date.now(),
       }
@@ -97,3 +103,58 @@ export function fearGreedLabel(label: string): string {
 }
 
 export const DIRECTION_LABEL: Record<Direction, string> = { up: 'вверх', down: 'вниз', flat: 'боком' }
+
+const NEWS_CACHE_MS = 5 * 60_000
+let cache: { at: number; promise: Promise<News> } | null = null
+
+/** One shared fetch for every screen; refetched after five minutes or after a failure. */
+export function loadNews(now = Date.now()): Promise<News> {
+  if (cache && now - cache.at < NEWS_CACHE_MS) return cache.promise
+  const promise = fetchNews().catch((error: unknown) => {
+    cache = null
+    throw error
+  })
+  cache = { at: now, promise }
+  return promise
+}
+
+/** Strong news this close to an entry blocks it; within the look-ahead it is a warning. */
+export const NEWS_BLOCK_MIN = 30
+export const NEWS_LOOKAHEAD_MIN = 240
+
+export type EntryNews = {
+  event: CalendarEvent | null
+  minutesToEvent: number | null
+  /** The crypto news flow points the other way from the trade. */
+  isAgainstMood: boolean
+  moodLine: string | null
+}
+
+const isCryptoSymbol = (symbol: string) => !FX.test(symbol) && marketTicker(symbol) === null
+
+/** What the news says about entering `symbol` on `side` right now. */
+export function newsForEntry(news: News | null, symbol: string, side: 'long' | 'short', now: number): EntryNews {
+  const empty: EntryNews = { event: null, minutesToEvent: null, isAgainstMood: false, moodLine: null }
+  if (!news) return empty
+  const currencies = currenciesFor(symbol)
+  const event = news.calendar
+    .filter((e) => e.impact === 'High' && currencies.includes(e.currency) && e.at > now && e.at - now <= NEWS_LOOKAHEAD_MIN * 60_000)
+    .sort((a, b) => a.at - b.at)[0] ?? null
+  const minutesToEvent = event ? Math.max(1, Math.round((event.at - now) / 60_000)) : null
+  const mood = isCryptoSymbol(symbol) ? news.crypto?.mood ?? null : null
+  if (!mood) return { ...empty, event, minutesToEvent }
+  const coin = mood.coins.find((c) => symbol.startsWith(c.symbol))
+  const direction = coin?.direction ?? mood.direction
+  const isAgainstMood = (side === 'long' && direction === 'down') || (side === 'short' && direction === 'up')
+  const moodLine = coin ? `${coin.symbol} по новостям ${DIRECTION_LABEL[direction]}: ${coin.why}` : `Крипто-фон ${DIRECTION_LABEL[direction]}: ${mood.summary}`
+  return { event, minutesToEvent, isAgainstMood, moodLine }
+}
+
+/** «Права 7 из 12 (58%)», or when the next call gets checked while nothing is graded yet. */
+export function scoreText(score: NewsScore | null, now: number): string | null {
+  if (!score) return null
+  if (score.total > 0) {
+    return `По новостям Лилит права ${score.hits} из ${score.total} (${Math.round((score.hits / score.total) * 100)}%), проверка по BTC через сутки.`
+  }
+  return score.nextCheckAt ? `Счёт только копится: первый вывод проверю по BTC ${untilText(score.nextCheckAt, now)}.` : null
+}
