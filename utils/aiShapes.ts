@@ -1,6 +1,6 @@
 /**
  * Canvas drawing for the AI's chalkboard annotations: scenario projections, hand-drawn circles
- * and readable label tags. Pure geometry is exported for tests.
+ * and handwritten labels. Pure geometry is exported for tests.
  */
 
 export type Pt = { x: number; y: number }
@@ -107,14 +107,15 @@ export function labelAlpha(progress: number): number {
   return Math.max(0, Math.min(1, (progress - 0.5) * 2))
 }
 
-/** Clean UI font for tags: handwriting was pretty but hard to read over candles. */
-const TAG_FONT = '600 12px Inter, system-ui, sans-serif'
-const TAG_PAD_X = 7
-const TAG_HEIGHT = 20
-const TAG_RADIUS = 4
-const TAG_BG = 'rgba(10, 10, 10, 0.9)'
-/** Vertical room one tag needs so neighbours never overlap. */
-export const TAG_GAP = TAG_HEIGHT + 4
+/** The coach's handwriting: chalk script with no box, as if written on the board over the candles. */
+const HAND_FONT = '700 21px Caveat, "Segoe Print", cursive'
+/** Board colour stroked behind letters so the script reads over busy candles. */
+const BOARD_HALO = 'rgba(10, 10, 10, 0.92)'
+const HALO_WIDTH = 6
+/** Radians; a slight upward slant like chalk on a wall. */
+const HAND_TILT = -0.03
+/** Vertical room one handwritten line needs so neighbours never overlap. */
+export const TAG_GAP = 24
 
 /**
  * Moves label centres apart so none are closer than `gap`, keeping each one as near its anchor as
@@ -144,25 +145,22 @@ export function projectionCone(pts: readonly Pt[], spread: number): Pt[] {
   return [...upper, ...lower]
 }
 
-/** A readable tag: dark pill with a border in the shape's colour. Anchored left or right at x, centred on y. */
+/** Handwritten label, no box: chalk-coloured script with a board-coloured halo. Anchored left or right at x, centred on y. */
 export function drawTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, alpha = 1, align: 'left' | 'right' = 'left') {
   if (!text || alpha <= 0) return
   ctx.save()
   ctx.globalAlpha = Math.min(1, alpha)
-  ctx.font = TAG_FONT
-  const width = ctx.measureText(text).width + TAG_PAD_X * 2
-  const left = align === 'left' ? x : x - width
-  ctx.beginPath()
-  ctx.roundRect(left, y - TAG_HEIGHT / 2, width, TAG_HEIGHT, TAG_RADIUS)
-  ctx.fillStyle = TAG_BG
-  ctx.fill()
-  ctx.lineWidth = 1
-  ctx.strokeStyle = withAlpha(color, 0.7)
-  ctx.stroke()
-  ctx.fillStyle = color
+  ctx.font = HAND_FONT
   ctx.textBaseline = 'middle'
-  ctx.textAlign = 'left'
-  ctx.fillText(text, left + TAG_PAD_X, y + 0.5)
+  ctx.textAlign = align
+  ctx.translate(x, y)
+  ctx.rotate(HAND_TILT)
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = HALO_WIDTH
+  ctx.strokeStyle = BOARD_HALO
+  ctx.strokeText(text, 0, 0)
+  ctx.fillStyle = color
+  ctx.fillText(text, 0, 0)
   ctx.restore()
 }
 

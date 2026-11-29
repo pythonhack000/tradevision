@@ -1564,7 +1564,7 @@ const Chart: React.FC<ChartProps> = ({
           const color = d.style?.lineColor ?? '#ffffff';
           const text = d.label ?? '';
           if (d.tool === 'horizontal') {
-              tags.push({ text: `${text} · ${formatAxisPrice(d.start.price)}`, x: view.width - 8, y: p1.y, color, alpha, align: 'right' });
+              tags.push({ text: `${text} · ${formatAxisPrice(d.start.price)}`, x: view.width - 10, y: p1.y - 14, color, alpha, align: 'right' });
           } else if (d.tool === 'rectangle') {
               tags.push({ text, x: Math.min(p1.x, p2.x) + 6, y: Math.min(p1.y, p2.y) + 14, color: '#ffffff', alpha, align: 'left' });
           } else if (d.tool === 'aiCircle') {
