@@ -1,6 +1,7 @@
 // Adds what the AI knows (knowledge base) and, for trusted providers, what it knows about the person.
 import type { ChatMessage } from './chain.ts'
 import type { MemoryKind } from './remember.ts'
+import { PERSONA } from './persona.ts'
 
 export type MemoryRow = { kind: MemoryKind; text: string; symbol: string | null }
 
@@ -46,7 +47,7 @@ function personalBlock(input: PromptInput): string | null {
 }
 
 export function assemblePrompt(input: PromptInput): ChatMessage[] {
-  const blocks: string[] = []
+  const blocks: string[] = [PERSONA]
   if (input.knowledge.length) blocks.push(['Твои знания:', ...input.knowledge.map((k) => `- ${k.text}`)].join('\n'))
   const personal = input.includePersonal ? personalBlock(input) : null
   if (personal) blocks.push(personal)

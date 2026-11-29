@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseChatRequest } from './request.ts'
+import { parseChatRequest, parseJournalNotes } from './request.ts'
 
 const user = (content: string) => ({ role: 'user', content })
 
@@ -44,5 +44,22 @@ describe('parseChatRequest', () => {
     const res = parseChatRequest({ messages: [user('q'.repeat(3_000))], symbol: 'btc/usd' })
     expect(res?.symbol).toBeNull()
     expect(res?.query).toHaveLength(2_000)
+  })
+})
+
+describe('parseJournalNotes', () => {
+  it('keeps valid notes, cuts text to 1000 and nulls bad symbols', () => {
+    const res = parseJournalNotes([{ id: 'n1', text: 'x'.repeat(1200), symbol: 'BTCUSDT' }, { id: 'n2', text: 'план', symbol: 'btc' }])
+    expect(res).toEqual([{ id: 'n1', text: 'x'.repeat(1000), symbol: 'BTCUSDT' }, { id: 'n2', text: 'план', symbol: null }])
+  })
+
+  it('skips notes with empty text and dedupes ids', () => {
+    expect(parseJournalNotes([{ id: 'a', text: '  ' }, { id: 'b', text: 'ok' }, { id: 'b', text: 'dup' }])).toEqual([{ id: 'b', text: 'ok', symbol: null }])
+  })
+
+  it('rejects more than 500 notes, non-arrays and bad ids', () => {
+    expect(parseJournalNotes(Array.from({ length: 501 }, (_, i) => ({ id: `n${i}`, text: 't' })))).toBeNull()
+    expect(parseJournalNotes('x')).toBeNull()
+    expect(parseJournalNotes([{ id: 'x'.repeat(101), text: 't' }])).toBeNull()
   })
 })

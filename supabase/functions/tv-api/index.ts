@@ -1,12 +1,11 @@
 // Browser-facing API: sync alerts, link Telegram, unlink. Auth is a random per-browser device key.
 import { json, sql } from '../_shared/db.ts'
+import { cors, DEVICE_KEY, sha256 } from '../_shared/http.ts'
 import { botUsername, ensureWebhook, isBotConfigured } from '../_shared/telegram.ts'
 
-const ALLOWED_ORIGINS = ['https://pythonhack000.github.io', 'http://localhost:3000', 'http://127.0.0.1:3000']
 const MAX_ALERTS = 100
 const LINK_CODE_TTL_MIN = 15
 const RECENT_TRIGGER_DAYS = 7
-const DEVICE_KEY = /^[A-Za-z0-9_-]{32,128}$/
 const SYMBOL = /^[A-Z0-9]{3,15}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -15,21 +14,6 @@ const NOTE_MAX = 200
 type AlertIn = {
   id: string; symbol: string; targetPrice: number; condition: 'above' | 'below'; isActive: boolean
   note: string | null; basePrice: number | null
-}
-
-function cors(origin: string | null): Record<string, string> {
-  const allowed = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
-  return {
-    'Access-Control-Allow-Origin': allowed,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'content-type',
-    Vary: 'Origin',
-  }
-}
-
-async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 function parseAlerts(raw: unknown): AlertIn[] | null {

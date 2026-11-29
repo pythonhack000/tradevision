@@ -55,3 +55,13 @@ describe('assemblePrompt', () => {
     expect(system).not.toContain('Что ты знаешь об этом человеке')
   })
 })
+
+describe('Lilith persona', () => {
+  it('is in the system prompt for every provider, before the knowledge', () => {
+    for (const includePersonal of [true, false]) {
+      const system = assemblePrompt({ ...base, includePersonal })[0].content
+      expect(system).toContain('Лилит')
+      expect(system.indexOf('Лилит')).toBeLessThan(system.indexOf('Твои знания:'))
+    }
+  })
+})
