@@ -13,7 +13,8 @@
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:run": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "knowledge": "node scripts/buildKnowledge.ts"
   },
   "dependencies": {
     "idb": "^8.0.3",
