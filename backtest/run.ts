@@ -85,6 +85,12 @@ async function main() {
   const far = forecast(allCalls.filter((c) => c.atrMultiple >= MIN_ATR))
   const multiples = allCalls.map((c) => c.atrMultiple).sort((a, b) => a - b)
   const medianAtr = multiples[Math.floor(multiples.length / 2)]
+  /** Calls per quarter-ATR bucket of target distance; the last bucket holds everything from 3 ATR up. */
+  const atrHistogram = Array.from({ length: 13 }, (_, i) => ({
+    from: i * 0.25,
+    to: i === 12 ? null : (i + 1) * 0.25,
+    calls: multiples.filter((m) => m >= i * 0.25 && (i === 12 || m < (i + 1) * 0.25)).length,
+  }))
   const shareNear = allCalls.filter((c) => c.atrMultiple < MIN_ATR).length / allCalls.length
   const byTrend = (['bullish', 'bearish', 'ranging'] as const).map((t) => ({ trend: t, ...forecast(rows.flatMap((r) => r.calls.filter((c) => c.trend === t))) }))
 
@@ -140,10 +146,13 @@ async function main() {
 
   mkdirSync(OUT_DIR, { recursive: true })
   writeFileSync(join(OUT_DIR, 'report.md'), md)
-  writeFileSync(join(OUT_DIR, 'results.json'), JSON.stringify({
-    from: FROM, to: TO, window: WINDOW, horizonBars: HORIZON_BARS, fee: FEE, slippage: SLIPPAGE, minAtr: MIN_ATR, medianAtr, shareNear, all, far, byTrend,
+  const results = JSON.stringify({
+    from: FROM, to: TO, window: WINDOW, horizonBars: HORIZON_BARS, fee: FEE, slippage: SLIPPAGE, minAtr: MIN_ATR, medianAtr, shareNear, atrHistogram, all, far, byTrend,
     series: rows.map(({ series: s, gaps, fc, far: f, ls, lo, wide }) => ({ symbol: s.symbol, interval: s.interval, bars: s.candles.length, sha256: s.sha256, gaps, forecast: fc, forecastFar: f, longShort: ls, longOnly: lo, farOnly: wide })),
-  }, null, 2))
+  }, null, 2)
+  writeFileSync(join(OUT_DIR, 'results.json'), results)
+  // The public results page on the site reads the same file.
+  writeFileSync(join(process.cwd(), 'public', 'backtest-results.json'), results)
   process.stdout.write(`\n${md}\n`)
 }
 

@@ -87,8 +87,11 @@ forecasts should not be traded.
 
 ## Prior work and AI assistance
 
+The app's interface and the teacher speak Russian; the results page above is in English.
+
+
 - TradeBoard existed before this event: charts, the AI teacher, replay and alerts were built in November 2026.
-- Built for this event (from 2026-12-09): the backtest, its tests and report, the honesty note on the chart and
+- Built for this event (from 2026-12-09): the backtest, its tests and report, the English results page, the honesty note on the chart and
   in the breakdown, and the hourly forward record of the LLM's calls.
 - Code was written with help from Claude (Anthropic) as a coding assistant. Every number in this write-up comes
   from `npm run backtest` on the committed data.
@@ -97,6 +100,7 @@ forecasts should not be traded.
 
 ## Try it
 
+- Results page (English): https://pythonhack000.github.io/tradevision/backtest.html
 - Live app: https://pythonhack000.github.io/tradevision/
 - Code: https://github.com/pythonhack000/tradevision
 - Reproduce the numbers: `npm install && npm run backtest` (no keys, no network needed).

@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TradeBoard Backtest</title>
+<meta name="description" content="An honest backtest of TradeBoard's chart analyzer on public data: 2,675 calls, no edge.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Anton&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0b0b0b; --surface: #141413; --line: rgba(238,237,230,.09); --grid: rgba(238,237,230,.07);
+  --ink: #eeede6; --ink2: #a9a79f; --ink3: #6b6a65; --accent: #ff6a2b; --neutral: #4a4945;
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--bg); color: var(--ink); font: 15px/1.55 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { background: var(--bg); padding: 40px 16px 64px; }
+main { max-width: 860px; margin: 0 auto; display: grid; gap: 56px; }
+a { color: var(--ink); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.brand { font-family: Anton, Impact, sans-serif; letter-spacing: .02em; font-size: 18px; }
+header { display: grid; gap: 20px; }
+h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.1; font-weight: 600; letter-spacing: -.02em; max-width: 18ch; }
+h2 { font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+.lede { color: var(--ink2); max-width: 62ch; }
+.hero { display: grid; grid-template-columns: auto 1fr; gap: 8px 28px; align-items: end; border-top: 1px solid var(--line); padding-top: 24px; }
+.hero .big { font-family: Anton, Impact, sans-serif; font-size: clamp(64px, 14vw, 120px); line-height: .9; font-variant-numeric: tabular-nums; }
+.hero .chalk { font-family: Caveat, cursive; font-size: 30px; color: var(--accent); line-height: 1; }
+.hero p { color: var(--ink2); font-size: 14px; }
+section { display: grid; gap: 16px; }
+section > p, li { color: var(--ink2); max-width: 66ch; }
+ul { padding-left: 18px; display: grid; gap: 6px; }
+figure { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; position: relative; }
+figcaption { color: var(--ink3); font-size: 13px; margin-top: 12px; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { font: 12px Inter, sans-serif; fill: var(--ink2); font-variant-numeric: tabular-nums; }
+svg .muted { fill: var(--ink3); }
+.tip { position: absolute; pointer-events: none; background: #1d1d1b; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; color: var(--ink); white-space: nowrap; opacity: 0; transition: opacity .12s; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+.tip b { font-weight: 600; }
+.tip span { color: var(--ink2); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--ink2); margin-bottom: 12px; }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--ink3); font-weight: 500; }
+td { color: var(--ink2); }
+td.neg { color: var(--ink); }
+.shot { border-radius: 10px; width: 100%; height: auto; display: block; border: 1px solid var(--line); }
+.note { border-left: 2px solid var(--accent); padding-left: 14px; }
+footer { color: var(--ink3); font-size: 13px; border-top: 1px solid var(--line); padding-top: 20px; display: grid; gap: 6px; }
+.err { color: var(--ink2); }
+@media (max-width: 560px) { .hero { grid-template-columns: 1fr; } figure { padding: 14px; } }
+@media (prefers-reduced-motion: reduce) { .tip { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a class="brand" href="./">TRADEBOARD</a>
+    <h1>Does our chart analyzer predict anything?</h1>
+    <p class="lede">TradeBoard's AI teacher draws a scenario path with a target on the chart. We tested those targets on four years of public crypto candles, with no look-ahead, the app's own grading rule and a coin flip to beat.</p>
+    <div class="hero" aria-live="polite">
+      <div class="big" id="heroRate">…</div>
+      <div>
+        <div class="chalk">a coin flip</div>
+        <p id="heroSub">Loading results…</p>
+      </div>
+    </div>
+  </header>
+
+  <section>
+    <h2>Hit rate by market, with 95% intervals</h2>
+    <p>A hit is the target before an equal move the other way, within 48 bars. With the stop as far as the target, a forecaster with no skill is right half the time. Every interval crosses 50%.</p>
+    <figure>
+      <div class="legend"><span><i class="key" style="background:var(--ink)"></i>Hit rate, settled calls</span><span><i class="key" style="background:var(--accent)"></i>All markets</span><span><i class="key" style="background:var(--ink3);height:2px;vertical-align:3px"></i>Coin flip, 50%</span></div>
+      <svg id="rates" role="img" aria-label="Hit rate per market with 95% confidence intervals against the 50% coin-flip line"></svg>
+      <div class="tip" id="tip1"></div>
+      <figcaption id="ratesCap"></figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Most targets sit inside one candle</h2>
+    <p id="atrText">The distance to each target, measured in ATR(14): the range an ordinary candle covers.</p>
+    <figure>
+      <div class="legend"><span><i class="key" style="background:var(--accent)"></i>Closer than 1 ATR: inside one candle's noise</span><span><i class="key" style="background:var(--neutral)"></i>1 ATR or more</span></div>
+      <svg id="atr" role="img" aria-label="Histogram of target distance in ATR units"></svg>
+      <div class="tip" id="tip2"></div>
+      <figcaption>Calls taken every 48 bars on BTC, ETH and SOL, 1h and 4h. The 1 ATR line was fixed before the run.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Trading every call, after costs</h2>
+    <p>Next-bar entry, 0.10% fee and 0.05% slippage per side, one position at a time, no leverage. The average trade loses about what the round trip costs: small targets get eaten by fees.</p>
+    <div class="tablewrap"><table id="trades"><thead><tr><th>Market</th><th>Trades</th><th>Win rate</th><th>Avg trade</th><th>Total</th><th>Buy and hold</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>What we changed in the app</h2>
+    <p class="note">When a scenario target is closer than one ATR, the chart now writes under it, in the teacher's chalk: <em>"inside one candle's noise · backtest: 49%, a coin flip"</em>. The written breakdown says the same. The drawings stay, because they teach how to read a chart; they just stop looking like signals.</p>
+    <img class="shot" src="backtest-note.png" alt="TradeBoard chart with a scenario target and the handwritten note under it: inside one candle's noise, backtest 49%, a coin flip" width="1160" height="400" loading="lazy">
+  </section>
+
+  <section>
+    <h2>How it was tested</h2>
+    <ul>
+      <li>Binance spot candles, BTC, ETH and SOL, 1h and 4h, 2022-01-01 to 2026-12-01. The files are in the repo with SHA-256 hashes, so the numbers reproduce offline.</li>
+      <li>Each call is rebuilt from the 500 candles up to that bar only. A test swaps every later candle and checks the call does not change.</li>
+      <li>One call every 48 bars, so no two calls share a candle; Wilson intervals and an exact binomial test against 50%.</li>
+      <li>A bar that touches both the target and the stop is counted apart as ambiguous (<span id="amb">…</span> calls): bar data cannot tell which came first.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Limits</h2>
+    <ul>
+      <li>We did not backtest the language model on history: it was trained on these years, so the test would measure memory. Its live BTC news calls are now recorded every 6 hours and graded 24 hours later; that record is still too young to judge.</li>
+      <li>Shorts assume a perpetual future with funding ignored. Three liquid crypto pairs and two timeframes only.</li>
+      <li>TradeBoard is educational software, not financial advice. This page shows its forecasts should not be traded.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>Reproduce: <code>npm install &amp;&amp; npm run backtest</code> in <a href="https://github.com/pythonhack000/tradevision">github.com/pythonhack000/tradevision</a>. Full tables in <a href="https://github.com/pythonhack000/tradevision/blob/main/backtest/results/report.md">backtest/results/report.md</a>.</span>
+    <span>Market data: Binance public API.</span>
+  </footer>
+</main>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg'
+const pct = (x, d = 1) => `${(x * 100).toFixed(d)}%`
+const el = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); parent && parent.appendChild(n); return n }
+const txt = (s, attrs, parent) => { const n = el('text', attrs, parent); n.textContent = s; return n }
+
+function tooltip(fig, tip, target, html) {
+  const show = (ev) => {
+    tip.innerHTML = html
+    const box = fig.getBoundingClientRect()
+    const x = Math.min(ev.clientX - box.left + 14, box.width - tip.offsetWidth - 8)
+    tip.style.left = `${Math.max(8, x)}px`
+    tip.style.top = `${ev.clientY - box.top - tip.offsetHeight - 10}px`
+    tip.style.opacity = 1
+  }
+  target.addEventListener('pointermove', show)
+  target.addEventListener('pointerleave', () => { tip.style.opacity = 0 })
+}
+
+function rates(data) {
+  const svg = document.getElementById('rates')
+  const rows = [...data.series.map((s) => ({ name: `${s.symbol.replace('USDT', '')} ${s.interval}`, f: s.forecast })), { name: 'All markets', f: data.all, all: true }]
+  svg.replaceChildren()
+  const W = Math.max(300, svg.getBoundingClientRect().width), narrow = W < 520
+  const rowH = 34, left = narrow ? 76 : 110, right = narrow ? 52 : 70, top = 8, H = top + rows.length * rowH + 30
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
+  const lo = 0.3, hi = 0.7, x = (v) => left + ((v - lo) / (hi - lo)) * (W - left - right)
+  for (const g of narrow ? [0.3, 0.5, 0.7] : [0.3, 0.4, 0.5, 0.6, 0.7]) {
+    el('line', { x1: x(g), x2: x(g), y1: top, y2: H - 24, stroke: g === 0.5 ? 'var(--ink3)' : 'var(--grid)', 'stroke-width': g === 0.5 ? 2 : 1, 'stroke-dasharray': g === 0.5 ? '4 4' : '' }, svg)
+    txt(pct(g, 0), { x: x(g), y: H - 6, 'text-anchor': 'middle', class: 'muted' }, svg)
+  }
+  const fig = svg.parentElement, tip = document.getElementById('tip1')
+  rows.forEach((r, i) => {
+    const y = top + i * rowH + rowH / 2
+    const color = r.all ? 'var(--accent)' : 'var(--ink)'
+    txt(r.name, { x: 0, y: y + 4, fill: r.all ? 'var(--ink)' : 'var(--ink2)', 'font-weight': r.all ? 600 : 400 }, svg)
+    el('line', { x1: x(r.f.ci.low), x2: x(r.f.ci.high), y1: y, y2: y, stroke: color, 'stroke-width': 2, 'stroke-linecap': 'round', opacity: 0.55 }, svg)
+    el('circle', { cx: x(r.f.hitRate), cy: y, r: 5, fill: color, stroke: 'var(--surface)', 'stroke-width': 2 }, svg)
+    txt(pct(r.f.hitRate), { x: W - right + 12, y: y + 4, fill: 'var(--ink)' }, svg)
+    const hit = el('rect', { x: 0, y: y - rowH / 2, width: W, height: rowH, fill: 'transparent' }, svg)
+    tooltip(fig, tip, hit, `<b>${r.name}</b><br><span>Hit rate</span> ${pct(r.f.hitRate)} <span>of</span> ${r.f.byPrice} <span>settled</span><br><span>95% CI</span> ${pct(r.f.ci.low)} to ${pct(r.f.ci.high)}<br><span>p vs 50%</span> ${r.f.pValue.toFixed(3)}`)
+  })
+  document.getElementById('ratesCap').textContent = `Coin-flip test p = ${data.all.pValue.toFixed(2)} across all ${data.all.byPrice.toLocaleString('en-US')} settled calls. Calls at least 1 ATR away: ${pct(data.far.hitRate)} (p = ${data.far.pValue.toFixed(2)}).`
+}
+
+function atr(data) {
+  const svg = document.getElementById('atr')
+  const bins = data.atrHistogram
+  svg.replaceChildren()
+  const W = Math.max(300, svg.getBoundingClientRect().width), narrow = W < 520
+  const H = narrow ? 220 : 260, left = 40, bottom = 30, top = 10
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
+  const max = Math.max(...bins.map((b) => b.calls))
+  const step = Math.ceil(max / 4 / 50) * 50
+  const y = (v) => H - bottom - (v / (step * 4)) * (H - bottom - top)
+  const bw = (W - left) / bins.length
+  for (let g = 0; g <= 4; g++) {
+    el('line', { x1: left, x2: W, y1: y(g * step), y2: y(g * step), stroke: g ? 'var(--grid)' : 'var(--line)' }, svg)
+    txt(String(g * step), { x: left - 8, y: y(g * step) + 4, 'text-anchor': 'end', class: 'muted' }, svg)
+  }
+  const fig = svg.parentElement, tip = document.getElementById('tip2')
+  bins.forEach((b, i) => {
+    const x0 = left + i * bw + 1, w = bw - 2, near = b.to !== null && b.to <= data.minAtr
+    const h = Math.max(0, y(0) - y(b.calls))
+    const r = Math.min(4, w / 2, h)
+    // Rounded top only, anchored square on the baseline.
+    el('path', { d: `M${x0},${y(0)} V${y(0) - h + r} Q${x0},${y(0) - h} ${x0 + r},${y(0) - h} H${x0 + w - r} Q${x0 + w},${y(0) - h} ${x0 + w},${y(0) - h + r} V${y(0)} Z`, fill: near ? 'var(--accent)' : 'var(--neutral)' }, svg)
+    if (i % (narrow ? 4 : 2) === 0) txt(b.to === null ? `${b.from}+` : String(b.from), { x: left + i * bw, y: H - 10, 'text-anchor': 'middle', class: 'muted' }, svg)
+    const hit = el('rect', { x: left + i * bw, y: top, width: bw, height: H - bottom - top, fill: 'transparent' }, svg)
+    tooltip(fig, tip, hit, `<b>${b.to === null ? `${b.from} ATR and more` : `${b.from} to ${b.to} ATR`}</b><br>${b.calls} <span>calls</span>`)
+  })
+  const xl = left + (data.minAtr / 0.25) * bw
+  el('line', { x1: xl, x2: xl, y1: top, y2: y(0), stroke: 'var(--ink)', 'stroke-width': 1.5, 'stroke-dasharray': '4 4' }, svg)
+  txt('1 ATR', { x: xl + 6, y: top + 12, fill: 'var(--ink)' }, svg)
+  if (!narrow) txt('ATR', { x: W, y: H - 10, 'text-anchor': 'end', class: 'muted' }, svg)
+  document.getElementById('atrText').textContent = `The distance to each target, measured in ATR(14), the range an ordinary candle covers. The median target is ${data.medianAtr.toFixed(2)} ATR away, and ${pct(data.shareNear, 0)} of targets are closer than one ATR.`
+}
+
+function trades(data) {
+  const body = document.querySelector('#trades tbody')
+  body.innerHTML = data.series.map((s) => {
+    const t = s.longShort
+    return `<tr><td>${s.symbol.replace('USDT', '')} ${s.interval}</td><td>${t.trades.toLocaleString('en-US')}</td><td>${pct(t.winRate)}</td><td class="neg">${pct(t.avg, 2)}</td><td class="neg">${pct(t.total)}</td><td>${pct(t.buyHold)}</td></tr>`
+  }).join('')
+}
+
+fetch('backtest-results.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json() }).then((data) => {
+  document.getElementById('heroRate').textContent = pct(data.all.hitRate)
+  document.getElementById('heroSub').textContent = `of ${data.all.byPrice.toLocaleString('en-US')} settled calls hit their target (95% CI ${pct(data.all.ci.low)} to ${pct(data.all.ci.high)}, p = ${data.all.pValue.toFixed(2)} against 50%). The analyzer has no measurable edge.`
+  document.getElementById('amb').textContent = data.all.ambiguous.toLocaleString('en-US')
+  rates(data); atr(data); trades(data)
+  // Charts are drawn at the real width so their text stays 12px on a phone; redraw when that changes.
+  let lastWidth = document.getElementById('rates').getBoundingClientRect().width
+  new ResizeObserver(() => {
+    const w = document.getElementById('rates').getBoundingClientRect().width
+    if (Math.abs(w - lastWidth) < 1) return
+    lastWidth = w
+    rates(data); atr(data)
+  }).observe(document.querySelector('main'))
+}).catch(() => {
+  document.getElementById('heroSub').innerHTML = '<span class="err">Could not load the results file. The full report is in the repo: backtest/results/report.md.</span>'
+})
+</script>
+</body>
+</html>

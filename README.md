@@ -85,7 +85,7 @@ checks those calls honestly on public data, and every number in the report comes
 
 **Result: the analyzer has no edge.** On 2,675 settled calls it is right 48.8% of the time (95% CI 46.9% to
 50.7%, p = 0.23 against a coin flip). Most targets sit closer than one ATR, inside a single bar's noise, and
-trading the calls loses everything to costs on every series. Full tables: [`backtest/results/report.md`](backtest/results/report.md).
+trading the calls loses everything to costs on every series. Full tables: [`backtest/results/report.md`](backtest/results/report.md). Results page: https://pythonhack000.github.io/tradevision/backtest.html
 
 What this means for users: TradeBoard's drawings are a way to learn to read a chart, not signals to trade.
 This is educational software, not financial advice.

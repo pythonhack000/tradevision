@@ -8,6 +8,73 @@
   "minAtr": 1,
   "medianAtr": 0.6466796875000019,
   "shareNear": 0.6862329803328291,
+  "atrHistogram": [
+    {
+      "from": 0,
+      "to": 0.25,
+      "calls": 676
+    },
+    {
+      "from": 0.25,
+      "to": 0.5,
+      "calls": 656
+    },
+    {
+      "from": 0.5,
+      "to": 0.75,
+      "calls": 523
+    },
+    {
+      "from": 0.75,
+      "to": 1,
+      "calls": 413
+    },
+    {
+      "from": 1,
+      "to": 1.25,
+      "calls": 306
+    },
+    {
+      "from": 1.25,
+      "to": 1.5,
+      "calls": 183
+    },
+    {
+      "from": 1.5,
+      "to": 1.75,
+      "calls": 140
+    },
+    {
+      "from": 1.75,
+      "to": 2,
+      "calls": 103
+    },
+    {
+      "from": 2,
+      "to": 2.25,
+      "calls": 66
+    },
+    {
+      "from": 2.25,
+      "to": 2.5,
+      "calls": 51
+    },
+    {
+      "from": 2.5,
+      "to": 2.75,
+      "calls": 42
+    },
+    {
+      "from": 2.75,
+      "to": 3,
+      "calls": 27
+    },
+    {
+      "from": 3,
+      "to": null,
+      "calls": 119
+    }
+  ],
   "all": {
     "n": 3305,
     "hits": 1306,
