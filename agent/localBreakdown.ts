@@ -19,7 +19,7 @@ function touches(n: number): string {
   return n > 1 ? `${n} касания` : 'одно касание'
 }
 
-type Plan = {
+export type Plan = {
   price: number
   dir: 'bullish' | 'bearish' | 'ranging'
   strength: number
@@ -30,8 +30,8 @@ type Plan = {
   breaks: { condition: 'above' | 'below'; price: number; text: string }
 }
 
-/** The read of the chart both the breakdown and the lesson are written from. */
-function plan(candles: readonly CandleData[]): Plan | null {
+/** The read of the chart both the breakdown and the lesson are written from. Exported for the backtest. */
+export function plan(candles: readonly CandleData[]): Plan | null {
   if (candles.length < MIN_CANDLES_FOR_BREAKDOWN) return null
   const a = analyzeChart([...candles])
   const price = candles[candles.length - 1].close

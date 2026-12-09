@@ -69,6 +69,27 @@ Visit [http://localhost:3000](http://localhost:3000)
 
 ---
 
+## Does the analyzer actually work? (backtest)
+
+TradeBoard draws a scenario path on the chart: the trend, the nearest levels and a target. `npm run backtest`
+checks those calls honestly on public data, and every number in the report comes from that one command.
+
+- **Data:** Binance spot candles for BTC, ETH and SOL, 1h and 4h, 2022-01-01 to 2026-12-01, saved in
+  `backtest/data` with SHA-256 hashes in the report (`npm run backtest -- --refresh` downloads them again).
+- **No look-ahead:** each call is made from the 500 candles up to that bar only; a test replaces every later
+  candle and checks the call does not change.
+- **Grading:** the app's own replay judge. A hit is the target before an equal move the other way, within 48
+  bars. Calls are taken every 48 bars, so no two share a candle. A bar that touched both levels is counted apart
+  as ambiguous, because bar data cannot say which came first.
+- **Trading test:** next-bar entry, 0.10% fee and 0.05% slippage per side, one position at a time.
+
+**Result: the analyzer has no edge.** On 2,675 settled calls it is right 48.8% of the time (95% CI 46.9% to
+50.7%, p = 0.23 against a coin flip). Most targets sit closer than one ATR, inside a single bar's noise, and
+trading the calls loses everything to costs on every series. Full tables: [`backtest/results/report.md`](backtest/results/report.md).
+
+What this means for users: TradeBoard's drawings are a way to learn to read a chart, not signals to trade.
+This is educational software, not financial advice.
+
 ## 🚢 Deploy
 
 This project auto-deploys to GitHub Pages on every push to `main`:
