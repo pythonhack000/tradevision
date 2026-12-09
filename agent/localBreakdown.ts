@@ -1,6 +1,7 @@
 import type { CandleData } from '../types'
 import { analyzeChart } from '../services/chartAnalysis'
 import { formatPrice } from './format'
+import { isWithinNoise } from './noise'
 
 /** Candles needed before the built-in analyzer draws anything. */
 export const MIN_CANDLES_FOR_BREAKDOWN = 30
@@ -70,6 +71,9 @@ export function localBreakdown(candles: readonly CandleData[], symbol: string, t
     '',
     `**Сценарий**: ${p.path.text}.`,
     `**Что его ломает**: ${p.breaks.text}.`,
+    ...(isWithinNoise(candles, p.price, p.path.prices[p.path.prices.length - 1])
+      ? ['', '**Честно**: цель ближе одного ATR, это ход внутри обычной свечи. В бэктесте такие прогнозы попадают в 49%, как монетка. Это урок чтения графика, не сигнал.']
+      : []),
     '',
     `[DRAW:HORIZONTAL:${fx(p.res.price)}:сопротивление, ${touches(p.res.touches)}]`,
     `[DRAW:HORIZONTAL:${fx(p.sup.price)}:поддержка, ${touches(p.sup.touches)}]`,

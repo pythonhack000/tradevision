@@ -26,6 +26,10 @@ import { indexAtTime, timeAtIndex } from '../utils/chartTime';
 import { prependedCount } from '../services/history';
 import { axisCountdown } from '../utils/countdown';
 import { aiPriceRange, hasPoints, isAiDrawing } from '../agent/drawings';
+import { NOISE_NOTE } from '../agent/noise';
+
+/** Muted chalk for the noise note, so it reads as a caveat under the target, not a second target. */
+const NOISE_NOTE_COLOR = 'rgba(238,237,230,0.6)';
 import { drawChalkCircle, drawChalkPolyline, drawProjection, drawTag, labelAlpha, stackLabels, TAG_GAP, type Pt } from '../utils/aiShapes';
 
 interface ChartProps {
@@ -1682,6 +1686,8 @@ const Chart: React.FC<ChartProps> = ({
               const end = toExactPixel(d.end.time, d.end.price) ?? p2;
               const isRightEdge = end.x > plotRight - 220;
               tags.push({ text: `${text ? `${text} · ` : ''}${formatAxisPrice(target)} (${move})`, x: isRightEdge ? end.x - 12 : end.x + 12, y: end.y, color, alpha, align: isRightEdge ? 'right' : 'left' });
+              // Honest by default: a target inside one candle's range is a coin flip, per the backtest.
+              if (d.withinNoise) tags.push({ text: NOISE_NOTE, x: isRightEdge ? end.x - 12 : end.x + 12, y: end.y + TAG_GAP, color: NOISE_NOTE_COLOR, alpha, align: isRightEdge ? 'right' : 'left' });
           } else {
               const isRightEdge = p2.x > plotRight - 180;
               tags.push({ text, x: isRightEdge ? p2.x - 10 : p2.x + 10, y: p2.y - 14, color, alpha, align: isRightEdge ? 'right' : 'left' });

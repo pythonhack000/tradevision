@@ -3,6 +3,7 @@ import type { CandleData } from '../types'
 import { plan, type Plan } from '../agent/localBreakdown'
 import { PROJECTION_BARS } from '../agent/drawings'
 import { HORIZON_MULTIPLIER, judgeProjection, type Verdict } from '../agent/replay'
+import { atr } from '../agent/noise'
 
 /** Candles the analyzer sees at each step, like the chart window in the app. */
 export const WINDOW = 500
@@ -22,20 +23,7 @@ export type Call = {
   atrMultiple: number
 }
 
-/** ATR period, the usual 14 bars. */
-const ATR_BARS = 14
-
-/** Average true range of the last ATR_BARS bars, using only the candles given. */
-export function atr(known: readonly CandleData[]): number {
-  const bars = known.slice(-(ATR_BARS + 1))
-  let sum = 0
-  for (let i = 1; i < bars.length; i += 1) {
-    const c = bars[i]
-    const prev = bars[i - 1].close
-    sum += Math.max(c.high - c.low, Math.abs(c.high - prev), Math.abs(c.low - prev))
-  }
-  return bars.length > 1 ? sum / (bars.length - 1) : 0
-}
+export { atr } from '../agent/noise'
 
 export type GradedCall = Call & {
   verdict: Extract<Verdict, { status: 'hit' | 'miss' }>

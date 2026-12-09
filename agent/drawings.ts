@@ -1,6 +1,7 @@
 import type { CandleData, DrawingObject, DrawingStyle } from '../types'
 import type { AgentCommand } from './commands'
 import { accentHex } from '../portfolio/accent'
+import { isWithinNoise } from './noise'
 
 /** AI shapes span the last N candles so they sit where the user is looking. */
 const SPAN_CANDLES = 30
@@ -89,6 +90,7 @@ export function buildDrawing(command: DrawCommand, candles: readonly CandleData[
         id: newId('s'), tool: 'aiPath', points, ...anim, ...label,
         style: { ...BASE_STYLE, lineColor: accent, fillColor: accent, lineWidth: PATH_LINE_WIDTH },
         start: points[0], end: points[points.length - 1],
+        withinNoise: isWithinNoise(candles, command.prices[0], command.prices[command.prices.length - 1]),
       }
     }
     case 'CIRCLE': {

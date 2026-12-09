@@ -59,6 +59,8 @@ export interface DrawingObject {
     points?: { time: number; price: number }[];
     /** Short text the AI writes next to its shape ("why this level matters"). */
     label?: string;
+    /** AI scenario path whose target is closer than one ATR: the chart notes it sits in one candle's noise. */
+    withinNoise?: boolean;
 }
 
 export interface ChartPosition {
