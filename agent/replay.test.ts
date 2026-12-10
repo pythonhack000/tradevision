@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cutCandles, judgeProjection, nextCandleTime, snapToCandle, useReplay } from './replay'
+import { cutCandles, judgeProjection, nextCandleTime, previousCandleTime, snapToCandle, useReplay } from './replay'
 
 const bar = 60
 const candle = (i: number, low: number, high: number) => ({ time: i * bar, open: low, high, low, close: high, volume: 1 })
@@ -14,6 +14,11 @@ describe('replay cut', () => {
   it('steps to the next candle and stops at the present', () => {
     expect(nextCandleTime(series, 2 * bar)).toBe(3 * bar)
     expect(nextCandleTime(series, 4 * bar)).toBeNull()
+  })
+
+  it('steps back and stops at the start of the history', () => {
+    expect(previousCandleTime(series, 2 * bar)).toBe(bar)
+    expect(previousCandleTime(series, 0)).toBeNull()
   })
 
   it('snaps a clicked time to the nearest candle', () => {

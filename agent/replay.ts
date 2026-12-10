@@ -58,6 +58,11 @@ export function nextCandleTime(candles: readonly CandleData[], cutTime: number):
   return candles.find((c) => c.time > cutTime)?.time ?? null
 }
 
+/** Time of the candle before the cut, or null at the start of the history. */
+export function previousCandleTime(candles: readonly CandleData[], cutTime: number): number | null {
+  return candles.filter((c) => c.time < cutTime).at(-1)?.time ?? null
+}
+
 /** The candle time closest to a clicked time, so a pick always lands on a real candle. */
 export function snapToCandle(candles: readonly CandleData[], time: number): number | null {
   if (!candles.length) return null

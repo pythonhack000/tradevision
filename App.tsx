@@ -51,6 +51,8 @@ import { AnimatePresence } from 'motion/react';
 const ALERT_DUCK_MS = 2500;
 /** Matches Tailwind's `sm` breakpoint: below it the AI panel is full screen. */
 const MOBILE_MAX_PX = 640;
+/** How far back a replay begins. */
+const REPLAY_START_BARS = 60;
 const WALLET_REFRESH_MS = 2 * 60 * 1000;
 /** The student's replay target line; removed when the replay ends. */
 const STUDENT_DRAWING_PREFIX = 'student_';
@@ -496,6 +498,14 @@ const App: React.FC = () => {
         commitDrawings(symbol, [...others, drawing]);
     };
 
+    /** Straight into the past, a screen back; the slider and the chart move it from there. */
+    const startReplay = () => {
+        const from = liveData[Math.max(0, liveData.length - 1 - REPLAY_START_BARS)];
+        if (!from) return;
+        setMode((m) => (m === 'ai' ? m : 'standard'));
+        replay.pick(from.time);
+    };
+
     const commitDrawingsRef = useRef(commitDrawings);
     commitDrawingsRef.current = commitDrawings;
 
@@ -563,10 +573,8 @@ const App: React.FC = () => {
                 onScreenshot={handleScreenshot}
                 onSymbolSearch={() => setIsSymbolSearchOpen(true)}
                 isChartVisible={mode === 'standard' || mode === 'ai'}
-                isTeacherOpen={mode === 'ai'}
-                onToggleTeacher={() => setMode(mode === 'ai' ? 'standard' : 'ai')}
                 isReplay={replay.mode !== 'off'}
-                onReplay={() => (replay.mode === 'off' ? replay.startPicking() : replay.stop())}
+                onReplay={() => (replay.mode === 'off' ? startReplay() : replay.stop())}
             />
             <div className="flex flex-1 overflow-hidden relative min-h-0 sm:pb-0 pb-[calc(4rem+max(0.5rem,env(safe-area-inset-bottom)))]">
                 {/* Sidebar - hidden on mobile */}

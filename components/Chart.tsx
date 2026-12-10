@@ -1150,6 +1150,13 @@ const Chart: React.FC<ChartProps> = ({
       return () => window.removeEventListener('mouseup', up);
   }, [dragState, isDrawing]);
 
+  // A replay cuts the future off: bring its last candle into view instead of leaving an empty chart.
+  const shownLength = useRef(data.length);
+  useEffect(() => {
+      if (data.length > 0 && data.length < shownLength.current - 1) chartRef.current?.timeScale().scrollToRealTime();
+      shownLength.current = data.length;
+  }, [data.length]);
+
   // Fresh AI shapes must be seen: fit the price scale to them, and bring the future into view for a path.
   const shownProjection = useRef<string | null>(null);
   useEffect(() => {
