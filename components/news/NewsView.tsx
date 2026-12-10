@@ -21,7 +21,7 @@ interface NewsViewProps {
 }
 
 const DIRECTION_COLOR: Record<Direction, string> = {
-  up: 'text-[var(--tb-money)]', down: 'text-[var(--accent-red)]', flat: 'text-[var(--text-secondary)]',
+  up: 'text-[var(--accent-green)]', down: 'text-[var(--accent-red)]', flat: 'text-[var(--text-secondary)]',
 }
 
 const time = (at: number) => new Date(at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })

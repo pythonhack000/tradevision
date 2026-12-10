@@ -12,13 +12,9 @@ import { sfx } from '../sound/sfx'
 import { AssetForm } from './AssetForm'
 import { assetDayChange } from '../domain/dayChange'
 import { WalletCard } from './WalletCard'
-import { WalletStrip } from './WalletStrip'
 import type { CryptoAsset } from '../data/types'
 
 const COPIED_MS = 1500
-
-/** Group tints for the allocation bar: the accent leads, the rest step down in white. */
-const SHADES = ['var(--tb-accent)', 'rgba(238,237,230,0.75)', 'rgba(238,237,230,0.5)', 'rgba(238,237,230,0.32)', 'rgba(238,237,230,0.2)']
 
 function describe(asset: Asset): string {
   switch (asset.kind) {
@@ -45,7 +41,9 @@ function Row({ asset, valueUsd, primary, rates, onOpenWallet }: RowProps) {
   const save = usePortfolio((s) => s.saveAsset)
   const remove = usePortfolio((s) => s.removeAsset)
   const [mode, setMode] = useState<'view' | 'edit' | 'confirm'>('view')
+  const [isOpen, setIsOpen] = useState(false)
   const [isCopied, setIsCopied] = useState(false)
+  const move = usePortfolio((s) => s.walletMoves.find((m) => m.id === asset.id))
   const wallet = asset.kind === 'crypto' && asset.address && asset.chain ? { address: asset.address, chain: asset.chain } : null
   const copyAddress = async () => {
     if (!wallet) return
@@ -70,31 +68,31 @@ function Row({ asset, valueUsd, primary, rates, onOpenWallet }: RowProps) {
     )
   }
   return (
-    <li className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 py-4">
-      <div className="min-w-0">
-        {wallet ? (
-          <button type="button" onClick={onOpenWallet} className="max-w-full truncate text-left text-[15px] text-white underline decoration-white/20 underline-offset-4 hover:decoration-[var(--tb-accent)]">
+    <li className="border-b border-line">
+      <button type="button" data-sfx="move" aria-expanded={isOpen} onClick={() => { setIsOpen(!isOpen); setMode('view') }}
+        className="grid w-full grid-cols-[1fr_auto] gap-x-6 py-4 text-left transition-colors hover:bg-white/[0.025]">
+        <span className="min-w-0">
+          <span className="block truncate text-[16px] text-white">
             {asset.name}
-          </button>
-        ) : (
-          <p className="truncate text-[15px] text-white">{asset.name}</p>
-        )}
-        <p data-money className="mt-0.5 truncate text-[12px] text-mute tabular-nums">{describe(asset)}</p>
-      </div>
-      <div className="text-right">
-        <p data-money className={`text-[15px] tabular-nums ${valueUsd < 0 ? 'text-down' : 'text-white'}`}>{valueUsd === 0 && asset.kind === 'crypto' ? tr('нет цены') : money(valueUsd)}</p>
-        {day && Math.abs(day.pct) >= 0.0005 && (
-          <p className={`mt-0.5 text-[12px] tabular-nums ${day.usd >= 0 ? 'text-up' : 'text-down'}`}>
-            {day.pct >= 0 ? '+' : '−'}{Math.abs(day.pct * 100).toFixed(1)}{tr('% за сутки')}
-          </p>
-        )}
-        {gain && (
-          <p data-money className={`mt-0.5 text-[12px] tabular-nums ${gain.usd >= 0 ? 'text-up' : 'text-down'}`}>
-            {gain.usd >= 0 ? '+' : '−'}{money(Math.abs(gain.usd))}, {gain.pct >= 0 ? '+' : '−'}{Math.abs(gain.pct * 100).toFixed(1)}%
-          </p>
-        )}
-      </div>
-      <div className="col-span-2 flex gap-4 text-[12px]">
+            {move && <span data-money className="ml-3 text-[13px] text-[var(--tb-accent)]">{move.delta > 0 ? '+' : '−'}{Math.abs(move.delta).toLocaleString(LOCALE, { maximumFractionDigits: 6 })} {move.symbol}</span>}
+          </span>
+          <span data-money className="mt-0.5 block truncate text-[12px] text-mute tabular-nums">{describe(asset)}</span>
+        </span>
+        <span className="text-right">
+          <span data-money className={`block text-[16px] tabular-nums ${valueUsd < 0 ? 'text-down' : 'text-white'}`}>{valueUsd === 0 && asset.kind === 'crypto' ? tr('нет цены') : money(valueUsd)}</span>
+          {gain ? (
+            <span data-money className={`mt-0.5 block text-[12px] tabular-nums ${gain.usd >= 0 ? 'text-mute' : 'text-down'}`}>
+              {gain.usd >= 0 ? '+' : '−'}{money(Math.abs(gain.usd))}, {gain.pct >= 0 ? '+' : '−'}{Math.abs(gain.pct * 100).toFixed(1)}%
+            </span>
+          ) : day && Math.abs(day.pct) >= 0.0005 ? (
+            <span className={`mt-0.5 block text-[12px] tabular-nums ${day.usd >= 0 ? 'text-mute' : 'text-down'}`}>
+              {day.pct >= 0 ? '+' : '−'}{Math.abs(day.pct * 100).toFixed(1)}{tr('% за сутки')}
+            </span>
+          ) : null}
+        </span>
+      </button>
+      {isOpen && (
+      <div className="animate-fade-in flex flex-wrap gap-x-5 gap-y-2 pb-4 text-[13px]">
         {mode === 'confirm' ? (
           <>
             <span className="text-mute">{tr('Убрать «')}{asset.name}»?</span>
@@ -103,6 +101,7 @@ function Row({ asset, valueUsd, primary, rates, onOpenWallet }: RowProps) {
           </>
         ) : (
           <>
+            {wallet && <button type="button" data-sfx="open" onClick={onOpenWallet} className="text-white hover:text-[var(--tb-accent)]">{tr('Открыть кошелёк')}</button>}
             <button type="button" onClick={() => setMode('edit')} className="text-mute hover:text-fg">{gain ? tr('Изменить') : tr('Изменить, указать «Вложил»')}</button>
             {wallet && (
               <>
@@ -114,11 +113,12 @@ function Row({ asset, valueUsd, primary, rates, onOpenWallet }: RowProps) {
           </>
         )}
       </div>
+      )}
     </li>
   )
 }
 
-/** Every holding in one list, grouped by kind, with a slim allocation bar instead of a ring. */
+/** Every holding in one list, grouped by kind. Tap a row for what can be done with it. */
 export function HoldingsList({ onAddWallet }: { onAddWallet: () => void }) {
   const assets = usePortfolio((s) => s.assets)
   const primary = usePortfolio((s) => s.primaryCcy)
@@ -130,7 +130,6 @@ export function HoldingsList({ onAddWallet }: { onAddWallet: () => void }) {
   const openWallet = assets.find((a): a is CryptoAsset => a.id === openWalletId && a.kind === 'crypto') ?? null
   const shares = allocationShares(byKind)
   const groups = KINDS.filter((k) => assets.some((a) => a.kind === k)).sort((a, b) => byKind[b] - byKind[a])
-  const bar = groups.filter((k) => shares[k] > 0)
   const hasWallets = assets.some((a) => a.kind === 'crypto' && a.address)
 
   const refresh = async () => {
@@ -141,25 +140,25 @@ export function HoldingsList({ onAddWallet }: { onAddWallet: () => void }) {
 
   return (
     <section aria-label={tr('Активы')}>
-      <WalletStrip onOpen={setOpenWalletId} onAdd={onAddWallet} />
-
       {groups.map((kind: Kind) => (
-        <div key={kind} id={`group-${kind}`} className="mt-8 scroll-mt-6">
-          <div className="flex items-baseline justify-between gap-4 border-b border-line pb-2">
-            <h3 className="flex items-baseline gap-2 text-[13px] text-mute">
-              <span className="inline-block h-2 w-2 rounded-full" style={{ background: shares[kind] > 0 ? SHADES[Math.min(bar.indexOf(kind), SHADES.length - 1)] : 'transparent' }} aria-hidden="true" />
-              {KIND_LABEL[kind]}
+        <div key={kind} id={`group-${kind}`} className="mt-10 scroll-mt-6">
+          <div className="flex items-baseline justify-between gap-4 border-b border-line pb-1">
+            <h3 className="flex items-baseline gap-4">
+              <span className="tb-hand text-[28px] leading-none text-white">{KIND_LABEL[kind]}</span>
               {kind === 'crypto' && hasWallets && (
-                <button type="button" onClick={() => void refresh()} disabled={isRefreshing} className="ml-2 text-[12px] hover:text-fg disabled:opacity-40">
+                <button type="button" onClick={() => void refresh()} disabled={isRefreshing} className="text-[12px] text-mute hover:text-fg disabled:opacity-40">
                   {isRefreshing ? tr('обновляю…') : tr('обновить кошельки')}
                 </button>
+              )}
+              {kind === 'crypto' && (
+                <button type="button" data-sfx="open" onClick={onAddWallet} className="text-[12px] text-mute hover:text-fg">{tr('Кошелёк по адресу')}</button>
               )}
             </h3>
             <span data-money className="text-[13px] tabular-nums text-mute">
               {formatMoney(convert(byKind[kind], 'USD', primary, rates), primary)}{shares[kind] > 0 ? `, ${Math.round(shares[kind] * 100)}%` : ''}
             </span>
           </div>
-          <ul className="divide-y divide-line">
+          <ul>
             {assets.filter((a) => a.kind === kind).map((a) => (
               <Row key={a.id} asset={a} valueUsd={valueAsset(a, prices, rates)} primary={primary} rates={rates} onOpenWallet={() => setOpenWalletId(a.id)} />
             ))}

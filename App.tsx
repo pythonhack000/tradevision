@@ -29,7 +29,6 @@ import { CapitalView } from './portfolio/components/CapitalView';
 import { GraduationCap, Wallet, Newspaper } from './components/Icons';
 import { NewsView } from './components/news/NewsView';
 import { sfx, type SfxEvent } from './portfolio/sound/sfx';
-import { radio } from './portfolio/sound/radio';
 import type { AgentHost } from './agent/executor';
 import type { AgentIndicator } from './agent/commands';
 import { useAlerts, type AgentAlert } from './agent/alerts';
@@ -47,8 +46,6 @@ import { useLesson } from './agent/lesson';
 import { usePortfolio } from './portfolio/store';
 import { AnimatePresence } from 'motion/react';
 
-/** How long the radio stays ducked under an alert sound. */
-const ALERT_DUCK_MS = 2500;
 /** Matches Tailwind's `sm` breakpoint: below it the AI panel is full screen. */
 const MOBILE_MAX_PX = 640;
 /** How far back a replay begins. */
@@ -469,8 +466,6 @@ const App: React.FC = () => {
         const first = fired[0];
         const level = tr('{0} {1} {2}, сейчас {3}', first.symbol, first.condition === 'above' ? tr('выше') : tr('ниже'), formatPrice(first.targetPrice), formatPrice(price));
         const message = first.note ? `${level}. ${first.note}` : level;
-        radio.duck('alert', true);
-        setTimeout(() => radio.duck('alert', false), ALERT_DUCK_MS);
         setToast({ type: 'alert', title: tr('Сработал алерт'), sound: 'alert', message: fired.length > 1 ? tr('{0} и ещё {1}', message, fired.length - 1) : message });
         haptics.notification('warning');
         notifyInBackground(tr('TRADEBOARD: сработал алерт'), message);

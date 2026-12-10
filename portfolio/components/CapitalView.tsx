@@ -1,29 +1,35 @@
-import { tr } from '../../utils/i18n'
-import React, { useCallback, useEffect, useState } from 'react'
-import { AnimatePresence } from 'motion/react'
+import { LOCALE, tr } from '../../utils/i18n'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { convert, formatMoney } from '../domain/money'
 import { MILESTONE_STEP_USD, milestoneFloor, takeNewMilestone } from '../domain/milestones'
-import { isStale } from '../data/priceService'
-import { METALS } from '../data/types'
+import { portfolioProfit } from '../domain/profit'
+import { portfolioDayChange } from '../domain/dayChange'
 import { METAL_LABEL } from '../domain/gold'
+import { isStale } from '../data/priceService'
+import { METALS, type Kind } from '../data/types'
 import { KIND_LABEL, timeAgo } from '../labels'
 import { readSnapshots, recordSnapshot, usePortfolio, type Snapshot } from '../store'
 import { useNetWorth } from '../useNetWorth'
-import { sfx } from '../sound/sfx'
-import { MoneyHud } from './MoneyHud'
-import { HeatStars } from './HeatStars'
-import { CapitalChart } from './CapitalChart'
-import { NewHighCard } from './NewHighCard'
-import { ProfitSummary } from './ProfitSummary'
-import { HoldingsList } from './HoldingsList'
-import { CapitalGauge } from './CapitalGauge'
-import { portfolioDayChange } from '../domain/dayChange'
 import { usePrivacy } from '../privacy'
+import { sliceHistory } from '../board/scene'
+import { sfx } from '../sound/sfx'
 import { AddAssetSheet } from './AddAssetSheet'
+import { BoardScene } from './BoardScene'
+import { ChalkTotal } from './ChalkTotal'
+import { HoldingsList } from './HoldingsList'
 import { TradingSection } from './TradingSection'
 
 const LOSS_ALERT_PCT = 0.03
 const LOSS_KEY = 'tb.portfolio.lossDay'
+const RANGES = [
+  { days: 7, label: tr('7 дней'), moved: tr('за неделю') },
+  { days: 30, label: tr('Месяц'), moved: tr('за месяц') },
+  { days: 90, label: tr('3 месяца'), moved: tr('за 3 месяца') },
+  { days: 0, label: tr('Всё'), moved: tr('за всё время') },
+] as const
+/** What an empty board dreams of, in relative sizes. */
+const DREAM = { realEstate: 100, metals: 46, crypto: 70, vehicle: 34, cash: 22, stocks: 0, forex: 0, business: 0, other: 0, debt: 0 } satisfies Record<Kind, number>
+const NO_DAYS: readonly Snapshot[] = []
 
 /** Plays the "loss" sound once per day when capital is down 3%+ against the previous snapshot. */
 function maybeAnnounceLoss(history: Snapshot[]) {
@@ -39,25 +45,22 @@ function maybeAnnounceLoss(history: Snapshot[]) {
   sfx.play('loss')
 }
 
+function dayLabel(day: string): string {
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' })
+}
+const sign = (n: number) => (n >= 0 ? '+' : '−')
+const pctText = (share: number) => `${sign(share)}${Math.abs(share * 100).toFixed(1)}%`
+
 export function CapitalView() {
-  const { totalUsd, byKind, rates, heat, missing } = useNetWorth()
-  const init = usePortfolio((s) => s.init)
-  const isLoading = usePortfolio((s) => s.isLoading)
-  const assetsCount = usePortfolio((s) => s.assets.length)
-  const error = usePortfolio((s) => s.error)
-  const metals = usePortfolio((s) => s.metals)
-  const fx = usePortfolio((s) => s.rates)
-  const primaryCcy = usePortfolio((s) => s.primaryCcy)
+  const { totalUsd, byKind, rates, prices, heat, missing } = useNetWorth()
+  const { init, isLoading, error, assets, crypto, primaryCcy, setPrimaryCcy } = usePortfolio()
   const isHidden = usePrivacy((s) => s.isHidden)
-  const setPrimaryCcy = usePortfolio((s) => s.setPrimaryCcy)
   const togglePrivacy = usePrivacy((s) => s.toggle)
-  const allAssets = usePortfolio((s) => s.assets)
-  const cryptoQuotes = usePortfolio((s) => s.crypto)
-  // Live: crypto moves against the price a day ago, not the once-a-day snapshot.
-  const dayChange = portfolioDayChange(allAssets, cryptoQuotes)
   const [history, setHistory] = useState<Snapshot[]>(readSnapshots)
-  const [milestone, setMilestone] = useState<number | null>(null)
-  const closeMilestone = useCallback(() => setMilestone(null), [])
+  const [record, setRecord] = useState<number | null>(null)
+  const forgetRecord = useCallback(() => setRecord(null), [])
+  const [range, setRange] = useState<number>(30)
+  const [day, setDay] = useState<number | null>(null)
   const [isAdding, setIsAdding] = useState(false)
   const [addChoice, setAddChoice] = useState<'wallet' | null>(null)
   const openAdding = (choice: 'wallet' | null = null) => {
@@ -65,122 +68,151 @@ export function CapitalView() {
     setIsAdding(true)
   }
   const closeAdding = useCallback(() => setIsAdding(false), [])
-  // The next $10k mark, as a goal to watch fill up.
-  const nextMark = milestoneFloor(totalUsd) + MILESTONE_STEP_USD
-  const markProgress = Math.min(1, Math.max(0, (totalUsd - milestoneFloor(totalUsd)) / MILESTONE_STEP_USD))
 
-  useEffect(() => {
-    void init()
-  }, [init])
+  const today = new Date().toISOString().slice(0, 10)
+  const days = useMemo(() => sliceHistory(history, range, today), [history, range, today])
+  const hasAssets = assets.length > 0
+  const money = (usd: number) => formatMoney(convert(usd, 'USD', primaryCcy, rates), primaryCcy)
+  const signed = (usd: number) => `${sign(usd)}${money(Math.abs(usd))}`
+  const past = day === null ? null : days[day] ?? null
 
+  useEffect(() => { void init() }, [init])
   useEffect(() => {
-    if (isLoading || assetsCount === 0) return
+    if (isLoading || !hasAssets) return
     const next = recordSnapshot(totalUsd)
     setHistory(next)
     maybeAnnounceLoss(next)
     const crossed = takeNewMilestone(totalUsd)
-    if (crossed !== null) setMilestone(crossed)
-  }, [isLoading, assetsCount, totalUsd])
+    if (crossed !== null) setRecord(crossed)
+  }, [isLoading, hasAssets, totalUsd])
+
+  const pickKind = (kind: Kind) => document.getElementById(`group-${kind}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
+  const moved = days.length > 1 ? days[days.length - 1].usd - days[0].usd : null
+  const dayMove = portfolioDayChange(assets, crypto)
+  const profit = portfolioProfit(assets, prices, rates)
+  const nextMark = milestoneFloor(totalUsd) + MILESTONE_STEP_USD
 
   return (
     <div className={`h-full w-full overflow-y-auto bg-[var(--bg-primary)] ${isHidden ? 'tb-private' : ''}`}>
-      {error && (
-        <p role="alert" className="border-b border-[var(--accent-red)]/40 bg-[var(--accent-red)]/10 px-6 py-3 text-sm text-[var(--accent-red)]">
-          {error}
-        </p>
-      )}
-      <div className="animate-fade-in mx-auto max-w-4xl px-4 pb-28 pt-8 sm:px-8">
-        <header className="flex flex-wrap items-start justify-between gap-6">
-          <div>
-            <p className="text-sm text-[var(--text-secondary)]">{tr('Мой капитал')}</p>
-            <span data-money className="block">
-              <MoneyHud amount={convert(totalUsd, 'USD', primaryCcy, rates)} prefix={primaryCcy === 'TJS' ? 'SM' : '$'} className="mt-2 block text-[clamp(48px,8vw,104px)]" />
-            </span>
-            <p data-money className="mt-3 text-sm tabular-nums text-[var(--text-secondary)]">
-              {primaryCcy === 'TJS' ? tr('≈ {0} в долларах', formatMoney(totalUsd, 'USD')) : tr('≈ {0} в сомони', formatMoney(convert(totalUsd, 'USD', 'TJS', rates), 'TJS'))}
-              {dayChange && Math.abs(dayChange.usd) >= 1 && (
-                <span className={`ml-3 ${dayChange.usd >= 0 ? 'text-[var(--tb-money)]' : 'text-[var(--accent-red)]'}`}>
-                  {dayChange.usd >= 0 ? '+' : '−'}{formatMoney(Math.abs(dayChange.usd), 'USD')}{tr(' за сутки, ')}{dayChange.pct >= 0 ? '+' : '−'}{Math.abs(dayChange.pct * 100).toFixed(1)}%
-                </span>
-              )}
-            </p>
-            {assetsCount > 0 && totalUsd > 0 && (
-              <div data-money className="mt-4 max-w-[360px]">
-                <div className="flex justify-between text-[12px] text-[var(--text-secondary)] tabular-nums">
-                  <span>{tr('до ')}{formatMoney(nextMark, 'USD')}</span>
-                  <span>{tr('осталось ')}{formatMoney(nextMark - totalUsd, 'USD')}</span>
-                </div>
-                <div className="mt-1.5 h-[3px] rounded-full bg-white/[0.08]" role="progressbar" aria-label={tr('До следующей отметки')}
-                  aria-valuenow={Math.round(markProgress * 100)} aria-valuemin={0} aria-valuemax={100}>
-                  <div className="h-full rounded-full bg-[var(--tb-money)] transition-[width] duration-700" style={{ width: `${markProgress * 100}%` }} />
-                </div>
-              </div>
-            )}
-            {missing.length > 0 && (
-              <p role="status" className="mt-2 text-xs text-[var(--accent-red)]">
-                {tr('Итог неполный: нет живой цены для ')}{missing.map((k) => KIND_LABEL[k].toLowerCase()).join(', ')}.
-              </p>
-            )}
-          </div>
-          <div className="flex w-full flex-wrap items-center justify-between gap-x-5 gap-y-4 sm:w-auto sm:flex-col sm:items-end sm:gap-5">
-            <HeatStars level={heat} />
-            <div role="radiogroup" aria-label={tr('Валюта капитала')} className="flex gap-3 text-[13px]">
-              {(['USD', 'TJS'] as const).map((c) => (
-                <button key={c} type="button" role="radio" aria-checked={primaryCcy === c} onClick={() => setPrimaryCcy(c)}
-                  className={`relative pb-0.5 ${primaryCcy === c ? 'text-white' : 'text-[var(--text-secondary)] hover:text-white'}`}>
-                  {c === 'USD' ? tr('Доллары') : tr('Сомони')}
-                  {primaryCcy === c && <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[var(--tb-accent)]" aria-hidden="true" />}
-                </button>
-              ))}
-            </div>
-            <button type="button" onClick={togglePrivacy} aria-pressed={isHidden} className="text-[13px] text-[var(--text-secondary)] hover:text-white">
+      {error && <p role="alert" className="border-b border-[var(--accent-red)]/40 px-6 py-3 text-sm text-[var(--accent-red)]">{error}</p>}
+
+      <div className="mx-auto max-w-5xl px-4 pt-6 sm:px-8 sm:pt-8">
+        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <h1 className="hidden text-sm text-mute sm:block">{tr('Мой капитал')}</h1>
+          <div className="flex flex-1 items-center gap-x-5 text-[13px] sm:flex-none">
+            <button type="button" data-sfx="toggle" onClick={() => setPrimaryCcy(primaryCcy === 'USD' ? 'TJS' : 'USD')} className="text-mute hover:text-fg">
+              {primaryCcy === 'USD' ? tr('В сомони') : tr('В долларах')}
+            </button>
+            <button type="button" data-sfx="toggle" onClick={togglePrivacy} aria-pressed={isHidden} className="text-mute hover:text-fg">
               {isHidden ? tr('Показать суммы') : tr('Скрыть суммы')}
             </button>
-            <button type="button" data-sfx="open" onClick={() => openAdding()}
-              className="rounded-xl bg-white px-5 py-3 text-[14px] font-semibold text-black hover:bg-white/90">
+            {hasAssets && <button type="button" data-sfx="open" onClick={() => openAdding()} className="ml-auto rounded-xl bg-white px-4 py-2 text-[13px] font-semibold text-black hover:bg-white/90">
               {tr('Добавить')}
-            </button>
+            </button>}
           </div>
         </header>
 
-        {assetsCount > 0 && <ProfitSummary history={history} primary={primaryCcy} />}
+        <div className="sm:-mt-2">
+          <ChalkTotal amount={convert(past?.usd ?? totalUsd, 'USD', primaryCcy, rates)} ccy={primaryCcy} record={record} onRecordSeen={forgetRecord} />
+        </div>
 
-        {!isLoading && assetsCount === 0 && (
-          <section className="mt-12 max-w-lg">
-            <p className="text-[17px] leading-relaxed text-white">{tr('Тут будет всё, чем ты владеешь, в одной цифре.')}</p>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-              {tr('Проще всего начать с кошелька: вставь адрес USDT в сети TRON или биткоина, и баланс подтянется сам. Наличные, золото, квартиру и долги добавишь так же.')}
-            </p>
-            <button type="button" onClick={() => openAdding()} className="tb-keep-border mt-5 rounded-xl border border-[var(--tb-accent)] px-5 py-2.5 text-[14px] text-[var(--tb-accent)] hover:bg-[var(--tb-accent)] hover:text-black">
+        {!hasAssets && !isLoading && (
+          <section className="flex flex-wrap items-end justify-between gap-6">
+            <div className="max-w-xl">
+              <p className="tb-hand text-[30px] leading-tight text-white">{tr('Тут будет всё, чем ты владеешь, в одной цифре.')}</p>
+              <p className="mt-2 text-sm leading-relaxed text-mute">
+                {tr('Проще всего начать с кошелька: вставь адрес USDT в сети TRON или биткоина, и баланс подтянется сам. Наличные, золото, квартиру и долги добавишь так же.')}
+              </p>
+            </div>
+            <button type="button" data-sfx="open" onClick={() => openAdding()} className="rounded-xl bg-[var(--tb-accent)] px-5 py-2.5 text-[14px] font-medium text-black hover:brightness-110">
               {tr('Добавить первый актив')}
             </button>
           </section>
         )}
+        {hasAssets && (
+          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3">
+            <p className="text-[15px] tabular-nums text-fg/90">
+              {past ? dayLabel(past.day) : (
+                <>
+                  {moved !== null && (
+                    <span data-money className={moved < 0 ? 'text-down' : 'text-white'}>
+                      {signed(moved)} {RANGES.find((r) => r.days === range)!.moved}
+                      {days[0].usd > 0 && <span className="text-mute">, {pctText(moved / days[0].usd)}</span>}
+                    </span>
+                  )}
+                  {dayMove && Math.abs(dayMove.usd) >= 1 && (
+                    <span data-money className="ml-4 text-mute first:ml-0">{signed(dayMove.usd)}{tr(' за сутки')}</span>
+                  )}
+                  {moved === null && !dayMove && <span className="text-mute">{tr('Завтра за этими вещами начнут расти горы: это будет история твоих денег.')}</span>}
+                </>
+              )}
+            </p>
+            {history.length > 2 && (
+              <div role="tablist" aria-label={tr('Период графика')} className="flex gap-4 text-[13px]">
+                {RANGES.map((r) => (
+                  <button key={r.days} type="button" role="tab" aria-selected={range === r.days} onClick={() => { setDay(null); setRange(r.days) }}
+                    className={range === r.days ? 'text-[var(--tb-accent)]' : 'text-mute hover:text-fg'}>
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
-        {assetsCount > 0 && <CapitalGauge />}
-        {assetsCount > 0 && <HoldingsList onAddWallet={() => openAdding('wallet')} />}
+      <div className="mx-auto mt-2 max-w-5xl sm:px-8">
+        {hasAssets && <BoardScene byKind={byKind} days={days} day={day} onDay={setDay} money={money} onPick={pickKind} />}
+        {!hasAssets && !isLoading && (
+          <div className="tb-dream">
+            <BoardScene byKind={DREAM} days={NO_DAYS} day={null} onDay={() => {}} money={() => ''} onPick={(k) => openAdding(k === 'crypto' ? 'wallet' : null)} />
+          </div>
+        )}
+      </div>
 
-        <TradingSection />
-
-        {history.length > 1 && (
-          <section className="mt-12" aria-label={tr('История капитала')}>
-            <p className="mb-3 text-sm text-[var(--text-secondary)]">{tr('Как менялся капитал')}</p>
-            <CapitalChart history={history} />
+      <div className="mx-auto max-w-5xl px-4 pb-28 sm:px-8">
+        {hasAssets && (
+          <section aria-label={tr('Прибыль')} className="mt-6 space-y-1 text-[15px] leading-relaxed text-mute">
+            {profit.tracked > 0 ? (
+              <p data-money className="tabular-nums">
+                {tr('Вложил ')}{money(profit.investedUsd)}{tr(', сейчас это ')}{money(profit.worthUsd)}:{' '}
+                <span className={profit.gainUsd < 0 ? 'text-down' : 'text-white'}>{signed(profit.gainUsd)}, {pctText(profit.pct)}</span>
+                {profit.tracked < profit.total && tr('. Учтено {0} из {1} активов: у остальных не указано «Вложил»', profit.tracked, profit.total)}
+              </p>
+            ) : (
+              <p>{tr('Чтобы видеть, сколько ты поднял, укажи у активов, сколько в них вложил: кнопка «Изменить» у каждого актива ниже.')}</p>
+            )}
+            {totalUsd > 0 && (
+              <p data-money className="tabular-nums">
+                {tr('До {0} осталось {1}', formatMoney(nextMark, 'USD'), formatMoney(nextMark - totalUsd, 'USD'))}{'. '}
+                {heat === 0 ? tr('Риск спокойный') : tr('Риск портфеля {0} из 5', heat)}
+              </p>
+            )}
+            {missing.length > 0 && (
+              <p role="status" className="text-down">{tr('Итог неполный: нет живой цены для ')}{missing.map((k) => KIND_LABEL[k].toLowerCase()).join(', ')}.</p>
+            )}
           </section>
         )}
 
-        <footer className="mt-12 flex flex-wrap gap-x-8 gap-y-1 text-[11px] text-[var(--text-secondary)]">
-          <PriceSource
-            label={METALS.map((m) => `${METAL_LABEL[m]} ${metals?.prices[m] ? formatMoney(metals.prices[m] ?? 0, 'USD') : tr('нет цены')}`).join(', ') + tr(' за унцию')}
-            source={metals?.source ?? tr('нет связи')}
-            asOf={metals?.asOf ?? 0}
-          />
-          <PriceSource label={tr('Курс сомони {0} за доллар', fx.rates.TJS.toFixed(2))} source={fx.source} asOf={fx.asOf} />
-        </footer>
+        {hasAssets && <HoldingsList onAddWallet={() => openAdding('wallet')} />}
+        <TradingSection />
+        <PriceFooter />
       </div>
       <AddAssetSheet isOpen={isAdding} onClose={closeAdding} initialChoice={addChoice} />
-      <AnimatePresence>{milestone !== null && <NewHighCard amountUsd={milestone} onDone={closeMilestone} />}</AnimatePresence>
     </div>
+  )
+}
+
+function PriceFooter() {
+  const metals = usePortfolio((s) => s.metals)
+  const fx = usePortfolio((s) => s.rates)
+  const metalPrices = METALS.map((m) => `${METAL_LABEL[m]} ${metals?.prices[m] ? formatMoney(metals.prices[m] ?? 0, 'USD') : tr('нет цены')}`).join(', ')
+  return (
+    <footer className="mt-12 flex flex-wrap gap-x-8 gap-y-1 text-[11px] text-mute">
+      <PriceSource label={metalPrices + tr(' за унцию')} source={metals?.source ?? tr('нет связи')} asOf={metals?.asOf ?? 0} />
+      <PriceSource label={tr('Курс сомони {0} за доллар', fx.rates.TJS.toFixed(2))} source={fx.source} asOf={fx.asOf} />
+    </footer>
   )
 }
 
@@ -188,7 +220,7 @@ function PriceSource({ label, source, asOf }: { label: string; source: string; a
   return (
     <span>
       {label}, {source}, {timeAgo(asOf)}
-      {isStale({ asOf }) && <span className="ml-2 text-[var(--accent-red)]">{tr('устарело')}</span>}
+      {isStale({ asOf }) && <span className="ml-2 text-down">{tr('устарело')}</span>}
     </span>
   )
 }

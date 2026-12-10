@@ -25,7 +25,7 @@ function Sparkline({ curve }: { curve: AccountStats['curve'] }) {
   return (
     <svg viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} className="h-12 w-full max-w-[240px]" aria-hidden="true" preserveAspectRatio="none">
       <polyline points={points} fill="none" strokeWidth="2" vectorEffect="non-scaling-stroke"
-        stroke={isUp ? 'var(--tb-money)' : 'var(--accent-red)'} />
+        stroke={isUp ? 'var(--chalk)' : 'var(--accent-red)'} />
     </svg>
   )
 }
@@ -66,7 +66,7 @@ function AccountBlock({ account, movements }: { account: TradingAccount; movemen
         <div>
           <p className="text-sm text-[var(--text-secondary)]">{account.name} · {MARKET_LABEL[account.market]}</p>
           <p data-money className="mt-1 text-[32px] font-semibold tabular-nums text-white">{formatMoney(stats.balance, 'USD', 2)}</p>
-          <p data-money className={`text-sm tabular-nums ${stats.pnl >= 0 ? 'text-[var(--tb-money)]' : 'text-[var(--accent-red)]'}`}>
+          <p data-money className={`text-sm tabular-nums ${stats.pnl >= 0 ? 'text-white' : 'text-[var(--accent-red)]'}`}>
             {signed(stats.pnl)}{tr(' торговлей')}{stats.pnlPct !== null ? `, ${stats.pnl >= 0 ? '+' : '−'}${Math.abs(stats.pnlPct * 100).toFixed(1)}%` : ''}
           </p>
         </div>
@@ -84,8 +84,8 @@ function AccountBlock({ account, movements }: { account: TradingAccount; movemen
 
       {(followed.withLilith.trades > 0 || followed.againstLilith.trades > 0) && (
         <p data-money className="mt-2 text-[13px] tabular-nums text-[var(--text-secondary)]">
-          {tr('С Лилит: ')}{followed.withLilith.trades}{tr(' сделок, ')}<span className={followed.withLilith.pnl >= 0 ? 'text-[var(--tb-money)]' : 'text-[var(--accent-red)]'}>{signed(followed.withLilith.pnl)}</span>
-          {' · '}{tr('Против неё: ')}{followed.againstLilith.trades}, <span className={followed.againstLilith.pnl >= 0 ? 'text-[var(--tb-money)]' : 'text-[var(--accent-red)]'}>{signed(followed.againstLilith.pnl)}</span>
+          {tr('С Лилит: ')}{followed.withLilith.trades}{tr(' сделок, ')}<span className={followed.withLilith.pnl >= 0 ? 'text-white' : 'text-[var(--accent-red)]'}>{signed(followed.withLilith.pnl)}</span>
+          {' · '}{tr('Против неё: ')}{followed.againstLilith.trades}, <span className={followed.againstLilith.pnl >= 0 ? 'text-white' : 'text-[var(--accent-red)]'}>{signed(followed.againstLilith.pnl)}</span>
         </p>
       )}
 
@@ -172,7 +172,7 @@ function AccountBlock({ account, movements }: { account: TradingAccount; movemen
               <span className="flex-1 text-white/80">
                 {m.kind === 'trade' ? `${m.symbol} ${m.side === 'long' ? tr('лонг') : tr('шорт')}${m.note ? ` · ${m.note}` : ''}` : m.kind === 'deposit' ? tr('Пополнение') : tr('Вывод')}
               </span>
-              <span data-money className={`tabular-nums ${m.kind === 'trade' ? (m.pnl >= 0 ? 'text-[var(--tb-money)]' : 'text-[var(--accent-red)]') : 'text-white/70'}`}>
+              <span data-money className={`tabular-nums ${m.kind === 'trade' ? (m.pnl >= 0 ? 'text-white' : 'text-[var(--accent-red)]') : 'text-white/70'}`}>
                 {m.kind === 'trade' ? signed(m.pnl) : m.kind === 'deposit' ? `+${formatMoney(m.amount, 'USD', 2)}` : `−${formatMoney(m.amount, 'USD', 2)}`}
               </span>
               <button type="button" onClick={() => removeMovement(m.id)} aria-label={tr('Удалить запись')}
@@ -207,7 +207,7 @@ export function TradingSection() {
     <section className="mt-14" aria-label={tr('Трейдинг')}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-[var(--text-secondary)]">{tr('Трейдинг')}</p>
+          <h2 className="tb-hand text-[28px] leading-none text-white">{tr('Трейдинг')}</h2>
           {accounts.length > 0 && <p data-money className="mt-1 text-[22px] font-semibold tabular-nums text-white">{formatMoney(total, 'USD', 2)}</p>}
         </div>
         {!isAdding && (

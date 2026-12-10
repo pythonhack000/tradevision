@@ -2,7 +2,6 @@ import { tr } from '../../utils/i18n'
 import { useEffect, useRef, type RefObject } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASE, ENTER } from '../../portfolio/motion'
-import { radio } from '../../portfolio/sound/radio'
 import { sfx } from '../../portfolio/sound/sfx'
 import { runCommand, type AgentHost } from '../executor'
 import { appendReceipt } from '../messages'
@@ -29,11 +28,6 @@ export function LessonOverlay({ hostRef }: { hostRef: RefObject<AgentHost> }) {
   const played = useRef(new Set<string>())
   const isLast = index >= steps.length - 1
   const step = steps[index]
-
-  useEffect(() => {
-    radio.duck('voice', messageId !== null)
-    return () => radio.duck('voice', false)
-  }, [messageId])
 
   // Draw the current step once, stroke by stroke.
   useEffect(() => {

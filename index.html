@@ -22,7 +22,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Anton&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
     <script>
         tailwind.config = {
             theme: {
@@ -41,56 +41,34 @@
         };
     </script>
     <style>
-        /* Owner-supplied HUD font: drop pricedown.ttf into public/fonts. Falls back to Anton. */
-        @font-face {
-            font-family: 'Pricedown';
-            src: url('fonts/pricedown.ttf') format('truetype');
-            font-display: swap;
-        }
-
         :root {
             --tb-accent: #ff6a2b;
-            --tb-money: #3fae49;
             --color-accent: var(--tb-accent);
             --color-fg: var(--text-primary);
             --color-line: var(--border-color);
         }
 
-        .tb-hud-money {
-            font-family: 'Pricedown', 'Anton', Impact, sans-serif;
-            color: var(--tb-money);
-            letter-spacing: 0.02em;
-            line-height: 1;
-            font-variant-numeric: tabular-nums;
-        }
-        /* Wallet cards lean toward the pointer, with a glare where the light hits. */
-        .tb-wallet-tile { transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 120ms ease-out, border-color 150ms ease; will-change: transform; }
-        .tb-wallet-glare { background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255,255,255,0.13), transparent 55%); }
-        .tb-wallet-flash { animation: tb-wallet-flash 2.2s var(--tb-ease, ease-out); }
-        @keyframes tb-wallet-flash { 0% { box-shadow: 0 0 0 0 var(--tb-money); } 15% { box-shadow: 0 0 0 3px var(--tb-money), 0 0 28px var(--tb-money); } 100% { box-shadow: 0 0 0 0 transparent; } }
-        @media (prefers-reduced-motion: reduce) { .tb-wallet-tile { transform: none; } .tb-wallet-flash { animation: none; } }
+        /* Capital screen: the board in chalk. */
+        .tb-hand { font-family: 'Caveat', cursive; font-weight: 700; }
+        .tb-chalk-total { font-family: 'Caveat', cursive; font-weight: 700; font-size: clamp(76px, 15vw, 176px); line-height: 0.95; --number-flow-mask-height: 0.14em; color: var(--chalk); letter-spacing: -0.01em; }
+        .tb-doodle { color: var(--chalk); cursor: pointer; outline: none; transition: color var(--tb-fast) ease, opacity var(--tb-menu) ease; }
+        .tb-doodle:hover, .tb-doodle:focus-visible { color: var(--tb-accent); }
+        .tb-doodle[data-dim] { opacity: 0.3; }
+        .tb-doodle-name, .tb-doodle-sum { font-family: 'Caveat', cursive; font-weight: 700; fill: currentColor; }
+        .tb-doodle-name { font-size: 20px; opacity: 0.7; }
+        .tb-doodle-sum { font-size: 22px; }
+        .tb-doodle-sum.is-debt { fill: var(--accent-red); }
+        .tb-dream .tb-doodle:not(:hover):not(:focus-visible) { opacity: 0.4; }
         /* "Скрыть суммы" on the capital screen: blur every amount, unblur under the pointer. */
         .tb-private [data-money] { filter: blur(9px); transition: filter var(--tb-fast, 150ms) ease; }
         .tb-private [data-money]:hover { filter: none; }
-        .tb-hud-money.is-negative { color: var(--accent-red); }
         .num { font-variant-numeric: tabular-nums; }
-
-        .tb-mission-title {
-            font-family: 'Pricedown', 'Anton', Impact, sans-serif;
-            color: var(--tb-accent);
-            font-size: clamp(28px, 4vw, 52px);
-        }
-
-        .tb-star path { fill: transparent; stroke: var(--text-secondary); stroke-width: 1.4; }
-        .tb-star.is-on path { fill: var(--tb-accent); stroke: #000; stroke-width: 1.2; }
-        .tb-star.is-on { animation: tb-star-pop 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
-        @keyframes tb-star-pop { 0% { transform: scale(0.4); } 60% { transform: scale(1.3); } 100% { transform: scale(1); } }
 
         .tb-live-dot { animation: tb-live 1.4s ease-in-out infinite; }
         @keyframes tb-live { 50% { opacity: 0.3; } }
 
         @media (prefers-reduced-motion: reduce) {
-            .tb-star.is-on, .tb-live-dot { animation: none; }
+            .tb-live-dot { animation: none; }
         }
 
         /* Dark theme (default): a black board. The AI writes on it in chalk. */

@@ -19,6 +19,7 @@
     "backtest:rules": "esbuild backtest/rules.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/rules.mjs --log-level=warning && node node_modules/.cache/rules.mjs"
   },
   "dependencies": {
+    "@number-flow/react": "^0.6.2",
     "idb": "^8.0.3",
     "lightweight-charts": "^5.0.9",
     "lucide-react": "^0.554.0",
@@ -26,6 +27,7 @@
     "qrcode-generator": "1.4.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "roughjs": "^4.6.6",
     "web-vitals": "^5.1.0",
     "zustand": "^5.0.9"
   },

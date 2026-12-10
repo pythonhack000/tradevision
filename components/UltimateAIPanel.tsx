@@ -32,7 +32,6 @@ import { MarketStrip } from '../agent/components/MarketStrip';
 import { followUps } from '../agent/followUps';
 import { stripEmoji } from '../agent/cleanText';
 import { useAlerts } from '../agent/alerts';
-import { radio } from '../portfolio/sound/radio';
 
 // ============================================================================
 // PROPS & TYPES
@@ -720,13 +719,6 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
 
-
-  // Music steps back while the agent talks, like a radio host over a track.
-  const isSpeaking = isProcessing || typingId !== null;
-  useEffect(() => {
-    radio.duck('voice', isSpeaking);
-    return () => radio.duck('voice', false);
-  }, [isSpeaking]);
 
   const runAgentCommand = useCallback(async (messageId: string, parsed: ParsedCommand) => {
     const startedKey = `${messageId}|${parsed.key}`;
