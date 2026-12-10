@@ -399,13 +399,13 @@ const Chart: React.FC<ChartProps> = ({
           color: 'rgba(255, 255, 255, 0.4)',
           width: 1,
           style: 2,
-          labelBackgroundColor: accentHex(),
+          labelBackgroundColor: '#333333',
         },
         horzLine: {
           color: 'rgba(255, 255, 255, 0.4)',
           width: 1,
           style: 2,
-          labelBackgroundColor: accentHex(),
+          labelBackgroundColor: '#333333',
         },
       },
       handleScale: { 
@@ -1149,7 +1149,9 @@ const Chart: React.FC<ChartProps> = ({
   // Fresh AI shapes must be seen: fit the price scale to them, and bring the future into view for a path.
   const shownProjection = useRef<string | null>(null);
   useEffect(() => {
-      const fresh = drawings.find(d => isAiDrawing(d) && d.animate && d.createdAt && Date.now() - d.createdAt < FRESH_PROJECTION_MS);
+      const isFresh = (d: DrawingObject) => isAiDrawing(d) && d.animate && d.createdAt && Date.now() - d.createdAt < FRESH_PROJECTION_MS;
+      // The path usually lands last, after the levels were already shown: it counts as news of its own.
+      const fresh = drawings.find(d => d.tool === 'aiPath' && isFresh(d)) ?? drawings.find(isFresh);
       if (!fresh || shownProjection.current === fresh.id) return;
       shownProjection.current = fresh.id;
       // New AI shapes: refit the price scale so all of them are on screen, and show the future for a path.

@@ -9,7 +9,7 @@ import { indexAtTime } from './chartTime'
 /**
  * Everything Lilith puts on the chart, drawn by the chart itself. It shares the candles' frame and
  * clip, so shapes cannot lag, flicker or drift while the chart moves; lines go under the candles and
- * words over them. Prices sit on the price scale, where nothing covers them.
+ * words over them.
  */
 
 type Alert = { targetPrice: number; condition: 'above' | 'below'; isActive: boolean }
@@ -24,6 +24,9 @@ const DOT_RADIUS = 3.5
 /** Room between a label and the edge of the plot. */
 const EDGE = 12
 const LABEL_LIFT = 14
+/** Between the last candle and the words beside it. */
+const LABEL_GAP = 16
+const ALERT_BACK = '#333333'
 /** Levels further from the candles than this ratio belong to a mistake: never squash the chart for them. */
 const MAX_PRICE_RATIO = 1.5
 
@@ -69,17 +72,14 @@ export class AiLayer implements ISeriesPrimitive<Time> {
     ]
   }
 
+  /** Only alerts mark the price scale, in grey: a bell is not part of the drawing. */
   priceAxisViews(): readonly ISeriesPrimitiveAxisView[] {
-    const mark = (price: number, text: string, isAlert: boolean): ISeriesPrimitiveAxisView => ({
-      coordinate: () => this.y(price) ?? -100,
-      text: () => text,
-      textColor: () => (isAlert ? '#0a0a0a' : accentHex()),
-      backColor: () => (isAlert ? accentHex() : '#2a1a12'),
-    })
-    return [
-      ...this.drawings.flatMap((d) => (d.tool === 'horizontal' ? [mark(d.start.price, this.format(d.start.price), false)] : [])),
-      ...this.alerts.map((a) => mark(a.targetPrice, `${a.condition === 'above' ? '▲' : '▼'} ${this.format(a.targetPrice)}`, true)),
-    ]
+    return this.alerts.map((a) => ({
+      coordinate: () => this.y(a.targetPrice) ?? -100,
+      text: () => `${a.condition === 'above' ? '▲' : '▼'} ${this.format(a.targetPrice)}`,
+      textColor: () => CHALK,
+      backColor: () => ALERT_BACK,
+    }))
   }
 
   /** While the last candle is on screen the scale also holds her levels; in the past it follows the candles alone. */
@@ -168,33 +168,34 @@ export class AiLayer implements ISeriesPrimitive<Time> {
 
   private paintWords(ctx: CanvasRenderingContext2D, size: Size): void {
     const now = Date.now()
-    const right = size.width - EDGE
     const tags = this.drawings.flatMap((d) => {
       const tag = this.wordsOf(d, size)
       return tag ? [{ ...tag, alpha: labelAlpha(progressOf(d, now)) }] : []
     })
     const ys = stackLabels(tags.map((t) => t.y), TAG_GAP)
-    tags.forEach((t, i) => {
-      drawTag(ctx, t.text, right, Math.min(size.height - EDGE, ys[i]), t.color, t.alpha, 'right')
-    })
+    tags.forEach((t, i) => drawTag(ctx, t.text, t.x, Math.min(size.height - EDGE, ys[i]), t.color, t.alpha, 'left', size.width - EDGE))
     const forecast = this.drawings.find((d) => d.tool === 'aiPath')
     if (forecast) this.paintNote(ctx, forecast.withinNoise ? NOISE_NOTE : COIN_NOTE, size)
   }
 
-  /** The words for one shape, or null when they would only clutter. A level out of sight keeps an arrow and its price. */
-  private wordsOf(d: DrawingObject, size: Size): { text: string; y: number; color: string } | null {
+  /**
+   * The words for one shape, written beside it in the empty space after the last candle, so they ride
+   * along with the chart. A level out of sight keeps an arrow.
+   */
+  private wordsOf(d: DrawingObject, size: Size): { text: string; x: number; y: number; color: string } | null {
     if (!d.label || d.tool === 'aiCircle') return null
-    const isPath = d.tool === 'aiPath'
-    const price = isPath ? d.end.price : d.tool === 'rectangle' ? Math.max(d.start.price, d.end.price) : d.end.price
+    const lastCandle = this.x(this.times[this.times.length - 1] ?? 0)
+    const price = d.tool === 'rectangle' ? Math.max(d.start.price, d.end.price) : d.end.price
     const y = this.y(price)
-    if (y === null) return null
-    if (isPath) {
+    if (y === null || lastCandle === null) return null
+    const x = Math.max(EDGE, lastCandle + LABEL_GAP)
+    if (d.tool === 'aiPath') {
       const from = d.points?.[0]?.price ?? d.start.price
       const move = ((price - from) / from) * 100
-      return { text: `${d.label} ${move >= 0 ? '+' : '−'}${Math.abs(move).toFixed(1)}%`, y: this.keepInside(y + LABEL_LIFT, size), color: accentHex() }
+      return { text: `${d.label} ${move >= 0 ? '+' : '−'}${Math.abs(move).toFixed(1)}%`, x, y: this.keepInside(y + LABEL_LIFT, size), color: accentHex() }
     }
-    const away = y < 0 ? '↑' : y > size.height ? '↓' : null
-    return { text: away ? `${d.label} ${away} ${this.format(price)}` : d.label, y: this.keepInside(y - LABEL_LIFT, size), color: CHALK }
+    const away = y < 0 ? '↑ ' : y > size.height ? '↓ ' : ''
+    return { text: `${away}${d.label} · ${this.format(price)}`, x, y: this.keepInside(y - LABEL_LIFT, size), color: CHALK }
   }
 
   private keepInside(y: number, size: Size): number {
