@@ -185,7 +185,7 @@ const Chart: React.FC<ChartProps> = ({
     if (saved) {
       try { return JSON.parse(saved); } catch (e) { /* ignore */ }
     }
-    return { lineColor: accentHex(), lineWidth: 2, lineStyle: 0, fillColor: accentHex(), fillOpacity: 0.2, fillEnabled: true, showLabel: false, fontSize: 12 };
+    return { lineColor: accentHex(), lineWidth: 2, lineStyle: 0, fillColor: '#ffffff', fillOpacity: 0.06, fillEnabled: true, showLabel: false, fontSize: 12 };
   }, []);
 
   // Save drawing settings to localStorage
@@ -1281,7 +1281,6 @@ const Chart: React.FC<ChartProps> = ({
           if (!p1 || !p2) return;
 
           const isSelected = d.id === selectedDrawingId;
-          const isHovered = d.id === hoveredDrawingId;
           // Fallback defaults if style is missing
           const style = d.style || { lineColor: '#fff', lineWidth: 1, lineStyle: 0, fillColor: '#fff', fillOpacity: 0.1, fillEnabled: true, showLabel: false, fontSize: 12 };
 
@@ -1297,11 +1296,6 @@ const Chart: React.FC<ChartProps> = ({
           ctx.strokeStyle = style.lineColor;
           ctx.lineWidth = style.lineWidth;
           ctx.setLineDash(style.lineStyle === 1 ? [5, 5] : style.lineStyle === 2 ? [2, 2] : []);
-
-          if (isSelected || isHovered) {
-              ctx.shadowColor = style.lineColor;
-              ctx.shadowBlur = 10;
-          }
 
           ctx.beginPath();
           if (d.tool === 'trendline' || d.tool === 'arrow') {
@@ -1542,7 +1536,7 @@ const Chart: React.FC<ChartProps> = ({
 
           // Draw price labels on right side (price scale) for selected drawing or while drawing
           if (isSelected || d.id === 'temp') {
-              const labelColor = accentHex();
+              const labelColor = '#333333';
               
               const drawPriceLabel = (price: number, y: number) => axisMarks.push(() => {
                   ctx.save();
@@ -1576,43 +1570,16 @@ const Chart: React.FC<ChartProps> = ({
                   ctx.restore();
               });
               
-              // Draw range highlight between two prices
-              const drawPriceRange = (y1: number, y2: number) => axisMarks.push(() => {
-                  ctx.save();
-                  const rangeWidth = 85; // Wider range
-                  const rangeX = view.width - rangeWidth - 3;
-                  const top = Math.min(y1, y2);
-                  const bottom = Math.max(y1, y2);
-                  const height = bottom - top;
-                  
-                  // Draw range background
-                  ctx.fillStyle = accentRgba(0.12);
-                  ctx.fillRect(rangeX, top, rangeWidth, height);
-                  
-                  // Draw range border
-                  ctx.strokeStyle = labelColor;
-                  ctx.lineWidth = 1;
-                  ctx.setLineDash([]);
-                  ctx.strokeRect(rangeX, top, rangeWidth, height);
-                  ctx.restore();
-              });
-              
               // Draw labels based on tool type
               if (d.tool === 'horizontal') {
                   drawPriceLabel(d.start.price, p1.y);
               } else if (['trendline', 'arrow', 'rectangle', 'ellipse', 'triangle', 'ray', 'extendedLine', 'measure'].includes(d.tool)) {
-                  // Draw range highlight first (below labels)
-                  if (Math.abs(p1.y - p2.y) > 10) {
-                      drawPriceRange(p1.y, p2.y);
-                  }
                   // Show both start and end prices
                   drawPriceLabel(d.start.price, p1.y);
                   if (Math.abs(p1.y - p2.y) > 25) { // Only show second if not too close
                       drawPriceLabel(d.end.price, p2.y);
                   }
               } else if (d.tool === 'fibonacci') {
-                  // Draw range for fib
-                  drawPriceRange(p1.y, p2.y);
                   // Show fib levels prices
                   const levels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
                   const priceRange = d.end.price - d.start.price;

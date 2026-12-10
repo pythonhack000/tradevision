@@ -6,8 +6,6 @@
 export type Pt = { x: number; y: number }
 
 const ARROW_SIZE = 16
-/** Chalk passes per stroke; later passes are more opaque and thinner. */
-const CHALK_PASSES = 3
 /** A hand-drawn circle overshoots its start a little before lifting the chalk. */
 const CIRCLE_OVERSHOOT = 1.12
 
@@ -44,33 +42,23 @@ function jitter(seed: number): number {
   return (s - Math.floor(s) - 0.5) * 1.6
 }
 
-function withAlpha(hex: string, alpha: number): string {
-  const h = hex.replace('#', '')
-  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h.slice(0, 6)
-  const n = parseInt(full, 16)
-  if (Number.isNaN(n)) return hex
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`
-}
-
-/** A polyline drawn like chalk: a few slightly offset passes instead of one clean line. */
+/** A polyline in an unsteady hand. One crisp stroke: layered translucent passes looked like a glow. */
 export function drawChalkPolyline(ctx: CanvasRenderingContext2D, pts: readonly Pt[], color: string, width: number) {
   if (pts.length < 2) return
   ctx.save()
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   ctx.setLineDash([])
-  for (let pass = 0; pass < CHALK_PASSES; pass += 1) {
-    ctx.beginPath()
-    pts.forEach((p, i) => {
-      const x = p.x + jitter(i * 7 + pass * 31)
-      const y = p.y + jitter(i * 13 + pass * 17)
-      if (i === 0) ctx.moveTo(x, y)
-      else ctx.lineTo(x, y)
-    })
-    ctx.strokeStyle = withAlpha(color, Math.min(1, 0.45 + pass * 0.3))
-    ctx.lineWidth = Math.max(0.8, width + 0.6 - pass * 0.6)
-    ctx.stroke()
-  }
+  ctx.beginPath()
+  pts.forEach((p, i) => {
+    const x = p.x + jitter(i * 7)
+    const y = p.y + jitter(i * 13)
+    if (i === 0) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  })
+  ctx.strokeStyle = color
+  ctx.lineWidth = width
+  ctx.stroke()
   ctx.restore()
 }
 

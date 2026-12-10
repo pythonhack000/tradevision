@@ -2,7 +2,7 @@ import type { AutoscaleInfo, IPrimitivePaneView, ISeriesPrimitive, ISeriesPrimit
 import { hasPoints, isAiDrawing } from '../agent/drawings'
 import { COIN_NOTE, NOISE_NOTE } from '../agent/noise'
 import type { DrawingObject } from '../types'
-import { accentHex, accentRgba } from '../portfolio/accent'
+import { accentHex } from '../portfolio/accent'
 import { drawChalkCircle, drawChalkPolyline, drawProjection, drawTag, labelAlpha, stackLabels, TAG_GAP, type Pt } from './aiShapes'
 import { indexAtTime } from './chartTime'
 
@@ -27,6 +27,8 @@ const LABEL_LIFT = 14
 /** Between the last candle and the words beside it. */
 const LABEL_GAP = 16
 const ALERT_BACK = '#333333'
+/** The level before its first touch: there, but not in colour. */
+const HINT = 'rgba(238, 237, 230, 0.2)'
 /** Levels further from the candles than this ratio belong to a mistake: never squash the chart for them. */
 const MAX_PRICE_RATIO = 1.5
 
@@ -126,8 +128,8 @@ export class AiLayer implements ISeriesPrimitive<Time> {
       if (!start || !end) continue
       if (d.tool === 'horizontal') this.paintLevel(ctx, d, start, size, progress, color)
       else if (d.tool === 'rectangle') {
-        ctx.fillStyle = accentRgba((d.style.fillOpacity ?? 0.15) * progress)
-        ctx.fillRect(start.x, start.y, size.width - start.x, end.y - start.y)
+        // Two plain edges: a coloured fill reads as a glow on the black board.
+        this.paintEdges(ctx, start, end, size, progress, color)
       } else if (d.tool === 'trendline') {
         const tip = { x: start.x + (end.x - start.x) * progress, y: start.y + (end.y - start.y) * progress }
         drawChalkPolyline(ctx, [start, tip], color, 2)
@@ -138,11 +140,23 @@ export class AiLayer implements ISeriesPrimitive<Time> {
     if (isMoving) requestAnimationFrame(() => this.host?.requestUpdate())
   }
 
+  private paintEdges(ctx: CanvasRenderingContext2D, start: Pt, end: Pt, size: Size, progress: number, color: string): void {
+    ctx.strokeStyle = color
+    ctx.lineWidth = 1.5
+    const to = start.x + (size.width - start.x) * progress
+    for (const y of [start.y, end.y]) {
+      ctx.beginPath()
+      ctx.moveTo(start.x, y)
+      ctx.lineTo(to, y)
+      ctx.stroke()
+    }
+  }
+
   /** Solid from the first touch on, a hint before it, a dot on every touch. */
   private paintLevel(ctx: CanvasRenderingContext2D, d: DrawingObject, start: Pt, size: Size, progress: number, color: string): void {
     const from = Math.min(size.width, Math.max(0, start.x))
     const to = from + (size.width - from) * progress
-    ctx.strokeStyle = accentRgba(0.4)
+    ctx.strokeStyle = HINT
     ctx.lineWidth = 1
     ctx.setLineDash([3, 5])
     ctx.beginPath()
