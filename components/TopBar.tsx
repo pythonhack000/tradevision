@@ -163,7 +163,7 @@ const TopBar: React.FC<TopBarProps> = ({
 
       <div className="flex items-center space-x-1 sm:space-x-2">
         <RadioPlayer />
-        <span className="hidden xl:inline text-xs text-[var(--text-secondary)] mx-2">{tr('Обучение, не совет')}</span>
+        <span className="hidden 2xl:inline whitespace-nowrap text-xs text-[var(--text-secondary)] mx-2">{tr('Обучение, не совет')}</span>
         {isChartVisible && (
           <>
             <button onClick={onScreenshot} className="p-2 rounded hover:bg-[#252525] text-[var(--text-secondary)] hover:text-white hidden sm:block" title={tr('Скриншот (Ctrl+Shift+S)')}><Camera className="h-5 w-5" /></button>
@@ -174,7 +174,7 @@ const TopBar: React.FC<TopBarProps> = ({
           onClick={onToggleTeacher}
           data-sfx="open"
           aria-pressed={isTeacherOpen}
-          className={`hidden sm:flex items-center gap-2 h-8 px-3 rounded-md text-xs font-semibold transition-colors ${isTeacherOpen ? 'bg-white/[0.12] text-white' : 'bg-[var(--tb-accent)] text-black'}`}
+          className={`hidden sm:flex shrink-0 items-center gap-2 whitespace-nowrap h-8 px-3 rounded-md text-xs font-semibold transition-colors ${isTeacherOpen ? 'bg-white/[0.12] text-white' : 'bg-[var(--tb-accent)] text-black'}`}
         >
           <GraduationCap className="h-4 w-4" />
           {tr('Спросить Лилит')}

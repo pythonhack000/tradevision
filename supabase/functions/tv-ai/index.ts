@@ -11,6 +11,8 @@ import { extractRemember } from '../_shared/ai/remember.ts'
 import { parseChatRequest, parseJournalNotes } from '../_shared/ai/request.ts'
 
 const PROVIDER_TIMEOUT_MS = 20_000
+/** These write cleaner Russian than gpt-oss, which is faster but invents words. */
+const PREFER = { ids: ['gemini_lite', 'gemini', 'kilo'], headStartMs: 6_000 } as const
 const GLOBAL_BUCKET = '*'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -46,7 +48,7 @@ async function chat(keyHash: string, body: Record<string, unknown>) {
   const [memory, cooling] = await Promise.all([recall(keyHash, await queryVector(request.query)), coolingProviders()])
   const result = await runChain(
     (provider) => assemblePrompt({ ...memory, messages: request.messages, personalContext: request.personalContext, includePersonal: includePersonalFor(provider, Deno.env.get('AI_PERSONAL_SHARING')) }),
-    { fetch, getEnv: (name) => Deno.env.get(name), isCooling: (id) => cooling.has(id), cool: coolProvider, timeoutMs: PROVIDER_TIMEOUT_MS },
+    { fetch, getEnv: (name) => Deno.env.get(name), isCooling: (id) => cooling.has(id), cool: coolProvider, timeoutMs: PROVIDER_TIMEOUT_MS, prefer: PREFER },
   )
   if (!result.ok) {
     console.warn('tv-ai all providers failed', JSON.stringify(result.attempts))

@@ -11,6 +11,9 @@ export const NOISE_ATR = 1
 /** Shown under such a target; the number comes from `npm run backtest`. */
 export const NOISE_NOTE = tr('в шуме одной свечи · бэктест: 49%, монетка')
 
+/** Shown under every other forecast; the number comes from `npm run backtest:rules`. */
+export const COIN_NOTE = tr('бэктест: 52 из 100, почти монетка')
+
 /** Average true range of the last ATR_BARS bars, using only the candles given. */
 export function atr(candles: readonly CandleData[]): number {
   const bars = candles.slice(-(ATR_BARS + 1))

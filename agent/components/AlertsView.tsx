@@ -91,7 +91,12 @@ export function AlertsView({ symbol, price }: Props) {
       </form>
 
       <section>
-        <h3 className="mb-1 text-[12px] text-white/40">{tr('Ждут, ')}{active.length}</h3>
+        <div className="mb-1 flex items-center justify-between text-[12px] text-white/40">
+          <h3>{tr('Ждут, ')}{active.length}</h3>
+          {active.length > 1 && (
+            <button type="button" onClick={() => active.forEach(({ alert }) => remove(alert.id))} className="hover:text-white/80">{tr('Снять все')}</button>
+          )}
+        </div>
         {active.length === 0 && (
           <p className="py-2 text-white/35 leading-relaxed">{tr('Пусто. Поставь цену выше или скажи ИИ в чате «поставь алерт на пробой».')}</p>
         )}

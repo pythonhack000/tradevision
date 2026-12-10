@@ -91,6 +91,10 @@ describe('stripCommands', () => {
 })
 
 describe('stripCommands litter', () => {
+  it('closes the gap a tag leaves before a full stop', () => {
+    expect(stripCommands('Отскок — [DRAW:CIRCLE:5:тут]. Дальше: [DRAW:HORIZONTAL:6].')).toBe('Отскок. Дальше.')
+  })
+
   it('drops the code fence and comments a model wraps around its tags', () => {
     const reply = 'Going up.\n```\n[DRAW:HORIZONTAL:100:floor] // support\n```\nDone.'
     expect(stripCommands(reply).split(/\n+/)).toEqual(['Going up.', 'Done.'])

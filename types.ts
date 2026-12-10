@@ -59,6 +59,8 @@ export interface DrawingObject {
     points?: { time: number; price: number }[];
     /** Short text the AI writes next to its shape ("why this level matters"). */
     label?: string;
+    /** Where the candles touched an AI level, so the chart can mark why the line is there. */
+    touches?: { time: number; price: number }[];
     /** AI scenario path whose target is closer than one ATR: the chart notes it sits in one candle's noise. */
     withinNoise?: boolean;
 }

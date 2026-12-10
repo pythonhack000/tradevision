@@ -17,6 +17,8 @@ describe('directionProblem', () => {
     'A bearish continuation, falling to 46 000. [DRAW:PATH:48476:46500:44200:down]',
     'Цена растёт к 62 262, но если сломает 47 000, план мёртв. [DRAW:PATH:48476:62262:вверх]',
     'It fell from $87,000 last month and now chops sideways.',
+    'По плану цена сначала поднимется до 49 487, а потом отскочит вниз к 40 833. [DRAW:PATH:48476:49487:40833:вниз]',
+    'Сначала цена поднимется до 52 072, а потом сгинет к 40 833. [DRAW:PATH:48476:52072:40833:вниз]',
     'RSI dropped to 23, so sellers are tired.',
     'Риск не больше 2% депозита.',
   ])('accepts %s', (reply) => expect(directionProblem(reply, MARKET)).toBeNull())

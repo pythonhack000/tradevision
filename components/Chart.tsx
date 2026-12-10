@@ -27,10 +27,13 @@ import { indexAtTime, timeAtIndex } from '../utils/chartTime';
 import { prependedCount } from '../services/history';
 import { axisCountdown } from '../utils/countdown';
 import { aiPriceRange, hasPoints, isAiDrawing } from '../agent/drawings';
-import { NOISE_NOTE } from '../agent/noise';
+import { COIN_NOTE, NOISE_NOTE } from '../agent/noise';
 import { formatPrice } from '../agent/format';
 
 /** Muted chalk for the noise note, so it reads as a caveat under the target, not a second target. */
+/** Closest a handwritten label sits to the top or bottom of the plot. */
+const LABEL_EDGE_PX = 20;
+const CHALK_TEXT = '#eeede6';
 const NOISE_NOTE_COLOR = 'rgba(238,237,230,0.6)';
 import { drawChalkCircle, drawChalkPolyline, drawProjection, drawTag, labelAlpha, stackLabels, TAG_GAP, type Pt } from '../utils/aiShapes';
 
@@ -918,11 +921,13 @@ const Chart: React.FC<ChartProps> = ({
       if (activeTool === 'cursor') {
           const hit = hitTest(x, y);
           if (hit) {
-              e.stopPropagation(); // Stop event from reaching chart
               const d = drawings.find(dr => dr.id === hit.id)!;
+              if (!isAiDrawing(d)) e.stopPropagation(); // Stop event from reaching chart
               if (d.locked) return;
 
               setSelectedDrawingId(hit.id);
+              // Lilith's shapes mark real prices: a click selects one, a drag always moves the chart.
+              if (isAiDrawing(d)) return;
               setDragState({
                   id: hit.id,
                   part: hit.part,
@@ -968,7 +973,8 @@ const Chart: React.FC<ChartProps> = ({
           const hit = hitTest(x, y);
           setHoveredDrawingId(hit ? hit.id : null);
           const cursor = hit
-              ? hit.part === 'body' ? 'move'
+              ? isAiDrawing(drawings.find(dr => dr.id === hit.id)!) ? 'pointer'
+              : hit.part === 'body' ? 'move'
               : hit.part === 'tp' || hit.part === 'sl' || hit.part === 'entry' ? 'ns-resize'
               : hit.part === 'start' || hit.part === 'end' ? 'ew-resize'
               : 'crosshair'
@@ -1157,6 +1163,9 @@ const Chart: React.FC<ChartProps> = ({
       }
   }, [drawings]);
 
+  /** The last candle is off the right edge, and Lilith's forecast with it. */
+  const [isAwayFromNow, setIsAwayFromNow] = useState(false);
+
   // Near the left edge of the loaded history: ask for the page before it.
   useEffect(() => {
       const ts = chartRef.current?.timeScale();
@@ -1164,6 +1173,7 @@ const Chart: React.FC<ChartProps> = ({
       const onRange = (range: { from: number; to: number } | null) => {
           // Right after a symbol change the view jumps around while it settles; that is not the user scrolling back.
           if (Date.now() - symbolChangedAtRef.current < SYMBOL_SETTLE_MS) return;
+          setIsAwayFromNow(Boolean(range && range.to < dataLengthRef.current - 1));
           if (range && range.from < OLDER_EDGE_BARS) onNeedOlderRef.current?.();
       };
       ts.subscribeVisibleLogicalRangeChange(onRange);
@@ -1214,12 +1224,19 @@ const Chart: React.FC<ChartProps> = ({
            if (y) {
                const accent = accentHex();
                ctx.save();
-               ctx.strokeStyle = accent; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
-               ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(view.width, y); ctx.stroke();
+               // A tag by the price scale, not a line across the candles: an alert is a bell, not a level.
+               const right = view.width - (chartRef.current?.priceScale('right').width() ?? 0);
+               const text = tr('алерт {0} {1}', a.condition === 'above' ? '↑' : '↓', formatPrice(a.targetPrice));
+               ctx.font = '600 12px Inter, sans-serif';
+               const width = ctx.measureText(text).width + 16;
+               ctx.strokeStyle = accent; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+               ctx.beginPath(); ctx.moveTo(right - width - 48, y); ctx.lineTo(right, y); ctx.stroke();
                ctx.setLineDash([]);
-               ctx.font = '10px Inter, sans-serif';
                ctx.fillStyle = accent;
-               ctx.fillText(tr('алерт {0} {1}', a.condition === 'above' ? '↑' : '↓', a.targetPrice.toLocaleString(LOCALE)), 8, y - 4);
+               ctx.beginPath(); ctx.roundRect(right - width, y - 11, width, 22, 6); ctx.fill();
+               ctx.fillStyle = '#0a0a0a';
+               ctx.textBaseline = 'middle';
+               ctx.fillText(text, right - width + 8, y + 0.5);
                ctx.restore();
            }
       });
@@ -1341,11 +1358,22 @@ const Chart: React.FC<ChartProps> = ({
               }
 
           } else if (d.tool === 'horizontal') {
-              if (isAnimating) {
-                  chalkStroke(ctx, 0, p1.y, view.width * animProgress, p1.y, style.lineColor, style.lineWidth);
-              } else if (isAiDrawing(d)) {
-                  // AI lines stay chalk after the reveal, so the board reads as the coach's writing.
-                  drawChalkPolyline(ctx, [{ x: 0, y: p1.y }, { x: view.width / 2, y: p1.y }, { x: view.width, y: p1.y }], style.lineColor, style.lineWidth);
+              if (isAiDrawing(d)) {
+                  // From the first touch to the axis, with a dot on every touch: the line shows why it is there.
+                  const from = Math.max(0, Math.min(p1.x, view.width - rightGutter));
+                  // Before the first touch the line is a hint, so scrolling back never loses the level.
+                  ctx.save();
+                  ctx.globalAlpha = 0.55 * animProgress; ctx.lineWidth = 1; ctx.setLineDash([3, 5]);
+                  ctx.beginPath(); ctx.moveTo(0, p1.y); ctx.lineTo(from, p1.y); ctx.stroke();
+                  ctx.restore();
+                  const to = from + (view.width - rightGutter - from) * animProgress;
+                  drawChalkPolyline(ctx, [{ x: from, y: p1.y }, { x: (from + to) / 2, y: p1.y }, { x: to, y: p1.y }], style.lineColor, style.lineWidth);
+                  ctx.fillStyle = style.lineColor;
+                  d.touches?.forEach(t => {
+                      const at = toPixel(t.time, t.price);
+                      if (!at || at.x > to) return;
+                      ctx.beginPath(); ctx.arc(at.x, at.y, 4, 0, Math.PI * 2); ctx.fill();
+                  });
               } else {
                   ctx.moveTo(0, p1.y); ctx.lineTo(view.width, p1.y); ctx.stroke();
               }
@@ -1662,6 +1690,10 @@ const Chart: React.FC<ChartProps> = ({
       // AI labels go last so no shape covers the words, and are stacked so no two overlap.
       // They end at the plot's right edge: past it the price scale covers them.
       const plotRight = view.width - rightGutter;
+      const plotBottom = view.height - bottomGutter;
+      /** A label whose price is off the screen waits at that edge with an arrow instead of vanishing. */
+      const keepInView = (y: number) =>
+          y < LABEL_EDGE_PX ? { y: LABEL_EDGE_PX, arrow: '↑ ' } : y > plotBottom - LABEL_EDGE_PX ? { y: plotBottom - LABEL_EDGE_PX, arrow: '↓ ' } : { y, arrow: '' };
       const tags: { text: string; x: number; y: number; color: string; alpha: number; align: 'left' | 'right' }[] = [];
       allDrawings.forEach(d => {
           if (!d.label && d.tool !== 'aiPath') return;
@@ -1671,13 +1703,17 @@ const Chart: React.FC<ChartProps> = ({
           const duration = CHALK_DURATION[d.tool];
           const progress = d.animate && d.createdAt && duration ? Math.min(1, (Date.now() - d.createdAt) / duration) : 1;
           const alpha = labelAlpha(progress);
-          const color = d.style?.lineColor ?? '#ffffff';
+          // Words in chalk, the forecast in the accent: the shapes themselves are already in colour.
+          const color = d.tool === 'aiPath' || !isAiDrawing(d) ? d.style?.lineColor ?? '#ffffff' : CHALK_TEXT;
           const text = d.label ?? '';
           if (d.tool === 'horizontal') {
-              tags.push({ text: `${text} · ${formatAxisPrice(d.start.price)}`, x: plotRight - 10, y: p1.y - 14, color, alpha, align: 'right' });
+              const at = keepInView(p1.y - 14);
+              tags.push({ text: `${at.arrow}${text ? `${text} · ` : ''}${formatAxisPrice(d.start.price)}`, x: plotRight - 10, y: at.y, color, alpha, align: 'right' });
           } else if (d.tool === 'rectangle') {
               tags.push({ text, x: Math.min(p1.x, p2.x) + 6, y: Math.min(p1.y, p2.y) + 14, color: '#ffffff', alpha, align: 'left' });
           } else if (d.tool === 'aiCircle') {
+              // The words belong to the circle: they leave the screen with it.
+              if (p1.x > plotRight || p1.x < 0) return;
               tags.push({ text, x: p1.x + AI_CIRCLE_RX + 8, y: p1.y, color, alpha, align: 'left' });
           } else if (d.tool === 'aiPath') {
               // The answer to "where does price go": target price and move from now, on the arrow's tip.
@@ -1687,9 +1723,13 @@ const Chart: React.FC<ChartProps> = ({
               const move = `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
               const end = toExactPixel(d.end.time, d.end.price) ?? p2;
               const isRightEdge = end.x > plotRight - 220;
-              tags.push({ text: `${text ? `${text} · ` : ''}${formatAxisPrice(target)} (${move})`, x: isRightEdge ? end.x - 12 : end.x + 12, y: end.y, color, alpha, align: isRightEdge ? 'right' : 'left' });
-              // Honest by default: a target inside one candle's range is a coin flip, per the backtest.
-              if (d.withinNoise) tags.push({ text: NOISE_NOTE, x: isRightEdge ? end.x - 12 : end.x + 12, y: end.y + TAG_GAP, color: NOISE_NOTE_COLOR, alpha, align: isRightEdge ? 'right' : 'left' });
+              // The forecast scrolled away: its answer stays at the edge it left by.
+              if (end.x < 0) return;
+              const at = keepInView(end.y);
+              const tagX = Math.min(end.x, plotRight) + (isRightEdge ? -12 : 12);
+              tags.push({ text: `${at.arrow}${text ? `${text} · ` : ''}${formatAxisPrice(target)} (${move})${end.x > plotRight ? ' →' : ''}`, x: tagX, y: at.y, color, alpha, align: isRightEdge ? 'right' : 'left' });
+              // Honest by default: every forecast carries what the backtest says it is worth.
+              tags.push({ text: d.withinNoise ? NOISE_NOTE : COIN_NOTE, x: tagX, y: at.y + TAG_GAP, color: NOISE_NOTE_COLOR, alpha, align: isRightEdge ? 'right' : 'left' });
           } else {
               const isRightEdge = p2.x > plotRight - 180;
               tags.push({ text, x: isRightEdge ? p2.x - 10 : p2.x + 10, y: p2.y - 14, color, alpha, align: isRightEdge ? 'right' : 'left' });
@@ -2145,7 +2185,7 @@ const Chart: React.FC<ChartProps> = ({
                         const x = touch.clientX - rect.left;
                         const y = touch.clientY - rect.top;
                         const hit = hitTest(x, y);
-                        if (hit) {
+                        if (hit && !isAiDrawing(drawings.find(dr => dr.id === hit.id)!)) {
                             e.preventDefault();
                             handleMouseDown(e as any);
                         }
@@ -2179,6 +2219,13 @@ const Chart: React.FC<ChartProps> = ({
             }}
         />
         
+        {isAwayFromNow && (
+            <button type="button" onClick={() => chartRef.current?.timeScale().scrollToRealTime()}
+                className="absolute bottom-12 right-24 z-30 h-9 rounded-lg bg-[#1a1a1a] px-3 text-xs font-medium text-white shadow-lg hover:bg-[#252525]">
+                {tr('К последней свече →')}
+            </button>
+        )}
+
         {/* Canvas overlay for drawings - always pointer-events none */}
         <canvas 
             ref={canvasRef} 

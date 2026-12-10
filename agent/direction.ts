@@ -12,7 +12,12 @@ const DOWN = new RegExp(String.raw`(?:dump|dive|slide|fall|drop|sink|crash|plung
 const UP = new RegExp(String.raw`(?:rise|rally|climb|pump|jump|bounce|swing up|pop|soar|рост|раст|выраст|вверх|отскок|отскоч|взлет|подн)[^.\n]{0,40}?(?:to|toward|towards|into|к|до)\s` + NUMBER, 'giu')
 
 function targets(text: string, pattern: RegExp, market: number): number[] {
+  // "Bounces down to" belongs to the other direction.
+  const opposite = pattern === UP ? /вниз|down|пада|упад/i : /вверх|\bup\b|раст|выраст/i
   return [...text.matchAll(pattern)].flatMap((m) => {
+    // Several verbs before one price: no telling which of them it belongs to.
+    if (/(?:,| и| and| but| но| then| потом)\s/i.test(m[0])) return []
+    if (opposite.test(m[0].slice(0, -m[1].length).replace(/^(?:вниз|вверх)/i, ''))) return []
     const price = firstPrice(m[1])
     if (price === null) return []
     const fixed = fixThousands(price, market)
@@ -37,7 +42,10 @@ export function directionProblem(reply: string, market: number): string | null {
 
   const path = parseCommands(reply).map((c) => c.command).find((c) => c.type === 'PATH')
   if (path?.type !== 'PATH') return null
-  const end = fixThousands(path.prices[path.prices.length - 1], market)
+  const stops = path.prices.map((p) => fixThousands(p, market))
+  // Naming a stop the path really makes is not a contradiction, whichever way the path ends.
+  if ([...down, ...up].some((p) => stops.slice(1).some((s) => Math.abs(s - p) <= market * TOLERANCE))) return null
+  const end = stops[stops.length - 1]
   if (end > market * (1 + PATH_FLAT) && down.length > 0 && up.length === 0) return `the words say the price falls, but the path ends at ${end}, above the price ${market}`
   if (end < market * (1 - PATH_FLAT) && up.length > 0 && down.length === 0) return `the words say the price rises, but the path ends at ${end}, below the price ${market}`
   return null

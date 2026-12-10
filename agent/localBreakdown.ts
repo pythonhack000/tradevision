@@ -1,6 +1,7 @@
 import { tr } from '../utils/i18n'
 import type { CandleData } from '../types'
 import { analyzeChart } from '../services/chartAnalysis'
+import { touchesOf } from './board'
 import { formatPrice } from './format'
 import { isWithinNoise } from './noise'
 
@@ -63,11 +64,12 @@ const fx = (n: number) => n.toFixed(2)
 export function localBreakdown(candles: readonly CandleData[], symbol: string, timeframe: string): string | null {
   const p = plan(candles)
   if (!p) return null
+  const touchCount = (level: Level) => touches(Math.max(1, touchesOf(candles, level.price).length))
   return [
     tr('**{0} {1}: рынок {2}**, сила тренда {3}%.', symbol, timeframe, TREND[p.dir], p.strength),
     '',
-    tr('- **Сопротивление {0}**: {1}', formatPrice(p.res.price), touches(p.res.touches)),
-    tr('- **Поддержка {0}**: {1}', formatPrice(p.sup.price), touches(p.sup.touches)),
+    tr('- **Сопротивление {0}**: {1}', formatPrice(p.res.price), touchCount(p.res)),
+    tr('- **Поддержка {0}**: {1}', formatPrice(p.sup.price), touchCount(p.sup)),
     tr('- **Ключевая свеча {0}**: {1}', formatPrice(p.circle.price), p.circle.tag),
     '',
     tr('**Сценарий**: {0}.', p.path.text),
@@ -76,14 +78,14 @@ export function localBreakdown(candles: readonly CandleData[], symbol: string, t
       ? ['', tr('**Честно**: цель ближе одного ATR, это ход внутри обычной свечи. В бэктесте такие прогнозы попадают в 49%, как монетка. Это урок чтения графика, не сигнал.')]
       : []),
     '',
-    tr('[DRAW:HORIZONTAL:{0}:сопротивление, {1}]', fx(p.res.price), touches(p.res.touches)),
-    tr('[DRAW:HORIZONTAL:{0}:поддержка, {1}]', fx(p.sup.price), touches(p.sup.touches)),
+    tr('[DRAW:HORIZONTAL:{0}:сопротивление, {1}]', fx(p.res.price), touchCount(p.res)),
+    tr('[DRAW:HORIZONTAL:{0}:поддержка, {1}]', fx(p.sup.price), touchCount(p.sup)),
     `[DRAW:CIRCLE:${fx(p.circle.price)}:${p.circle.tag}]`,
     `[DRAW:PATH:${p.path.prices.map(fx).join(':')}:${p.path.tag}]`,
   ].join('\n')
 }
 
-/** The same read, told step by step for a beginner; the last step sets the alert that says "plan broken". */
+/** The same read, told step by step for a beginner; the last step draws the line that says "plan broken". */
 export function localLesson(candles: readonly CandleData[], symbol: string): string | null {
   const p = plan(candles)
   if (!p) return null
@@ -94,6 +96,6 @@ export function localLesson(candles: readonly CandleData[], symbol: string): str
     tr('Шаг 2: Над ценой сопротивление {0}: здесь рост уже останавливался, {1}. [DRAW:HORIZONTAL:{2}:сопротивление]', formatPrice(p.res.price), touches(p.res.touches), fx(p.res.price)),
     tr('Шаг 3: Под ценой поддержка {0}: здесь падение ловили покупатели. [DRAW:HORIZONTAL:{1}:поддержка]', formatPrice(p.sup.price), fx(p.sup.price)),
     tr('Шаг 4: Рынок сейчас {0}. Самый вероятный путь: {1}. [DRAW:PATH:{2}:{3}]', TREND[p.dir], p.path.text, p.path.prices.map(fx).join(':'), p.path.tag),
-    tr('Шаг 5: План ломается при {0}. Не гадай: ставлю алерт, он сам скажет. [ALERT:{1}:{2}:сценарий из урока сломан]', p.breaks.text, p.breaks.condition === 'above' ? 'ABOVE' : 'BELOW', fx(p.breaks.price)),
+    tr('Шаг 5: План ломается, если будет {0}. Вот эта черта. [DRAW:HORIZONTAL:{1}:план мёртв]', p.breaks.text, fx(p.breaks.price)),
   ].join('\n')
 }

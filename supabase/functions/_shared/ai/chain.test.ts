@@ -176,3 +176,18 @@ describe('hedged racing', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('preferred provider', () => {
+  const hang = () => new Promise<Response>(() => {})
+
+  it('goes first', async () => {
+    const res = await runChain(build, { ...deps(), prefer: { ids: ['gemini_lite'], headStartMs: 1000 } })
+    expect(res.ok && res.provider).toBe('gemini_lite')
+  })
+
+  it('gives way to the usual order when its head start runs out', async () => {
+    const fetch = vi.fn().mockImplementationOnce(hang).mockResolvedValueOnce(ok('next'))
+    const res = await runChain(build, { ...deps({ fetch }), prefer: { ids: ['gemini_lite'], headStartMs: 10 } })
+    expect(res.ok && res.provider).toBe('groq')
+  })
+})

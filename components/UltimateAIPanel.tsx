@@ -6,13 +6,15 @@
  * knowledge-base-backed Settings view for provider config and reference material.
  */
 
+import { boardContext, dropUnaskedAlerts, tidyBoard } from '../agent/board';
+import { boardReply } from '../agent/boardReply';
 import { correctionRequest, directionProblem } from '../agent/direction';
 import { tr } from '../utils/i18n';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { sfx } from '../portfolio/sound/sfx';
 import { useAIStore, AVAILABLE_MODELS, type AIChatMessage, type KnowledgeLibrary, type KnowledgeEntry, type AIProviderSetup } from '../store/aiStore';
 import { aiService, type AIProvider, type AIMessage, type AIContext } from '../services/aiProviders';
-import { analyzeChart, analysisToContext, type ChartAnalysisResult } from '../services/chartAnalysis';
+import { analyzeChart, type ChartAnalysisResult } from '../services/chartAnalysis';
 import type { CandleData } from '../types';
 import { parseCommands, stripCommands, type ParsedCommand } from '../agent/commands';
 import { runCommand, undoReceipt, type AgentHost, type Receipt } from '../agent/executor';
@@ -115,6 +117,11 @@ const AITraderIcon: React.FC<{ size?: number; className?: string }> = ({ size = 
 // ============================================================================
 // TYPING ANIMATION
 // ============================================================================
+
+/** Trend and volatility in one line; the levels come from the board. */
+function marketRead(a: ChartAnalysisResult): string {
+  return `РЫНОК: тренд ${a.trend.direction}, сила ${a.trend.strength}%, волатильность ${a.volatility.regime}, ATR ${a.volatility.atrPercent.toFixed(2)}%`;
+}
 
 const AnimatedTyping: React.FC<{ text: string; onComplete?: () => void; onCommand?: (cmd: ParsedCommand) => void }> = ({ text, onComplete, onCommand }) => {
   const [displayed, setDisplayed] = useState('');
@@ -770,7 +777,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
         price: currentPrice,
         drawings: host.drawingsOf(currentSymbol),
         indicatorsOn: host.indicatorsOn(),
-        chartAnalysis: analysis ? analysisToContext(analysis) : undefined,
+        chartAnalysis: analysis ? [marketRead(analysis), boardContext(chartData, analysis.trend.direction)].filter(Boolean).join('\n\n') : undefined,
         library: useLibraryContext ? getEnabledLibraryContext() : undefined,
       });
 
@@ -801,14 +808,16 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
       let response = await aiService.chat(aiMessages, aiContext, false, buildPersonalContext());
       const problem = response.provider === 'local' ? null : directionProblem(response.text, currentPrice);
       if (problem) {
-        // Free models sometimes write "falls" over an arrow that goes up. One more try, then the truth.
+        // Free models sometimes write "falls" over an arrow that goes up. One more try, then the site's own words.
         const retry: AIMessage[] = [...aiMessages, { role: 'assistant', content: response.text }, { role: 'user', content: correctionRequest(problem) }];
         const second = await aiService.chat(retry, aiContext, false, buildPersonalContext());
         const isFixed = second.provider !== 'local' && !directionProblem(second.text, currentPrice);
-        response = isFixed ? second : { ...response, text: `${response.text}
-
-${tr('Сама вижу: слова и стрелка у меня не сошлись. Не верь этому прогнозу, спроси ещё раз.')}` };
+        response = isFixed ? second : { ...response, text: boardReply(chartData, analysis?.trend.direction ?? 'ranging') ?? response.text };
       }
+
+      // The built-in analyzer draws exactly what the backtest measured; only the model's hand is corrected.
+      const drawn = response.provider === 'local' || !chartData?.length ? response.text : tidyBoard(response.text, chartData, analysis?.trend.direction);
+      response = { ...response, text: dropUnaskedAlerts(drawn, messageText) };
 
       const lessonSteps = parseLesson(stripEmoji(response.text));
       const assistantMsg: AIChatMessage = {
@@ -951,7 +960,8 @@ ${tr('Сама вижу: слова и стрелка у меня не сошл�
               );
               return (
                 <article key={msg.id} className="text-[13px] leading-relaxed text-white/80">
-                  {animatedMessageIds.current.has(msg.id) ? (
+                  {/* Only the reply being typed right now runs its commands: replaying an old one on reload wiped the board. */}
+                  {!isTyping || animatedMessageIds.current.has(msg.id) ? (
                     <RichText text={stripEmoji(stripCommands(msg.content))} />
                   ) : (
                     <AnimatedTyping text={stripEmoji(msg.content)}

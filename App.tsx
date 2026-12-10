@@ -399,7 +399,7 @@ const App: React.FC = () => {
 
     // --- Drawing Handlers ---
     const handleAddDrawing = (d: DrawingObject) => {
-        const newDrawings = [...drawings, d];
+        const newDrawings = [...(drawingsMap.current[symbol] ?? []), d];
         setDrawings(newDrawings);
         drawingsMap.current[symbol] = newDrawings;
         saveDrawingsToStorage();
@@ -415,7 +415,7 @@ const App: React.FC = () => {
     };
 
     const handleDeleteDrawing = (id: string) => {
-        const newDrawings = drawings.filter(d => d.id !== id);
+        const newDrawings = (drawingsMap.current[symbol] ?? []).filter(d => d.id !== id);
         setDrawings(newDrawings);
         drawingsMap.current[symbol] = newDrawings;
         saveDrawingsToStorage();

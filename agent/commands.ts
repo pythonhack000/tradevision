@@ -194,10 +194,15 @@ export function parseCommands(text: string): ParsedCommand[] {
 export function stripCommands(text: string): string {
   return text
     .replace(TAG, '')
+    .replace(/[ \t]*\[(?:CIRCLE|HORIZONTAL|PATH|ZONE|TRENDLINE):[^\]\n]*\]/g, '')
     .replace(/\[(DRAW|SIGNAL|ALERT|NOTE|SYMBOL|TF|IND|CLEAR|ASSET|BACKTEST|SCAN|PORTFOLIO):[^\]]*\]/g, '')
     .replace(/\[[A-Z]{2,9}(:[^\]\n]*)?$/, '')
     // Some models wrap the tags in a code block with comments: without the tags only litter is left.
     .replace(/^\s*(```\w*|`+|\/\/.*)\s*$/gm, '')
+    // "it bounces — [tag]." leaves a dash hanging before the full stop.
+    .replace(/\s*[—–:-]\s+(?=[.!?](?:\s|$))/g, '')
+    .replace(/[ \t]+[—–][ \t]*$/gm, '')
+    .replace(/\s+(?=[.!?](?:\s|$))/g, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 }

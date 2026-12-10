@@ -36,9 +36,9 @@ describe('localBreakdown', () => {
 })
 
 describe('localLesson', () => {
-  it('tells five steps, each drawing one thing, ending with the alert that breaks the plan', () => {
+  it('tells five steps, each drawing one thing, ending with the line that breaks the plan', () => {
     const steps = parseLesson(localLesson(candles(120, -0.4), 'BTCUSD')!)!
     expect(steps).toHaveLength(5)
-    expect(steps.map((s) => s.commands[0].command.type)).toEqual(['CIRCLE', 'HORIZONTAL', 'HORIZONTAL', 'PATH', 'ALERT'])
+    expect(steps.map((s) => s.commands[0].command.type)).toEqual(['CIRCLE', 'HORIZONTAL', 'HORIZONTAL', 'PATH', 'HORIZONTAL'])
   })
 })

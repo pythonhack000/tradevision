@@ -32,8 +32,9 @@ Before calling that "AI for investing decisions", we wanted to know whether the 
   - A deterministic chart analyzer (EMA trend, swing levels with touch counts, ATR, pivots) that writes the
     breakdown and the scenario path. This is what the backtest measures.
   - An LLM teacher behind a Supabase Edge Function that races several free-tier providers (Gemini Flash-Lite,
-    Cerebras and others) and takes the first answer; she receives the analyzer's read of the chart as context,
-    and answers with tagged drawing commands the app executes.
+    Cerebras and others) and takes the first answer; she receives the real price levels and a
+    ready forecast computed by the app, and answers with tagged drawing commands. The app snaps every drawing to a real level
+    and drops invented ones; if her words contradict the arrow, she is asked again once.
   - Long-term memory with pgvector (384-dim gte-small embeddings) and a curated knowledge base of 55 lesson
     cards.
 - **Evaluation** (in `backtest/`, about 400 lines with 13 tests):
@@ -61,7 +62,11 @@ Before calling that "AI for investing decisions", we wanted to know whether the 
   -0.35% against 0.30% round-trip costs.
 - The 1 ATR threshold was fixed before the run and not tuned on this data.
 
-Full tables: `backtest/results/report.md`.
+We then tried six simple direction rules (`npm run backtest:rules`), picking the best on 2022-2024 and checking it once on
+2025-2026. It fell from 57.5% to 47.6%. The forecast the teacher draws today scored 52.0% on the unseen years (p = 0.16), and
+the chart writes that number under every one of its arrows.
+
+Full tables: `backtest/results/report.md` and `backtest/results/rules.md`.
 
 ## What we changed because of it
 

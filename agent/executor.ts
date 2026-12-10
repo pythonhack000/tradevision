@@ -67,6 +67,9 @@ function runDraw(command: AgentCommand, host: AgentHost): Result {
   return { ok: true, label, sound: 'chalk', undo: { kind: 'drawings', symbol: host.symbol, ids: [drawing.id] } }
 }
 
+/** Closer to the price than this share, an alert says nothing new. */
+const ALERT_MIN_DISTANCE = 0.001
+
 function requestNotifyPermission() {
   try {
     if (typeof Notification !== 'undefined' && Notification.permission === 'default') void Notification.requestPermission()
@@ -129,14 +132,17 @@ async function execute(command: AgentCommand, host: AgentHost): Promise<Result> 
     case 'CIRCLE':
       return runDraw(command, host)
     case 'ALERT': {
+      const condition = host.price > 0 ? (command.price > host.price ? 'above' : 'below') : command.condition
+      // An alert on the wrong side of the price rings the moment it is set.
+      if (host.price > 0 && Math.abs(command.price - host.price) / host.price < ALERT_MIN_DISTANCE) return fail(tr('Цена уже там, алерт не нужен'))
       requestNotifyPermission()
       const alert = useAlerts.getState().add({
-        symbol: host.symbol, targetPrice: command.price, condition: command.condition, source: 'ai',
+        symbol: host.symbol, targetPrice: command.price, condition, source: 'ai',
         note: command.note, basePrice: host.price > 0 ? host.price : undefined,
       })
       return {
         ok: true, sound: 'toggle', undo: { kind: 'alert', id: alert.id },
-        label: tr('Алерт {0} {1} {2}', host.symbol, command.condition === 'above' ? tr('выше') : tr('ниже'), formatPrice(command.price)),
+        label: tr('Алерт {0} {1} {2}', host.symbol, condition === 'above' ? tr('выше') : tr('ниже'), formatPrice(command.price)),
       }
     }
     case 'ALERT_REMOVE': {

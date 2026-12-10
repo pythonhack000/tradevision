@@ -14,6 +14,8 @@ export type ChainDeps = {
   timeoutMs: number
   /** How long one provider gets before the next one starts in parallel. */
   hedgeMs?: number
+  /** These go first, in this order, each with a longer head start: worth the wait for better writing. */
+  prefer?: { ids: readonly ProviderId[]; headStartMs: number }
 }
 
 /** Lets the privacy filter build different messages per provider. */
@@ -95,6 +97,10 @@ export async function runChain(build: BuildMessages, deps: ChainDeps): Promise<C
     if (key === undefined || deps.isCooling(spec.id)) outcomes.set(spec.id, 'skipped')
     else ready.push({ spec, key, model: deps.getEnv(spec.modelEnv) || spec.model })
   }
+  const preferred = deps.prefer?.ids ?? []
+  const rank = (id: ProviderId) => (preferred.includes(id) ? preferred.indexOf(id) : preferred.length)
+  // A stable sort: only the preferred providers move, the rest keep the chain order.
+  ready.sort((a, b) => rank(a.spec.id) - rank(b.spec.id))
   const attempts = (): Attempt[] =>
     PROVIDERS.filter((p) => outcomes.has(p.id)).map((p) => ({ provider: p.id, outcome: outcomes.get(p.id)! }))
 
@@ -123,7 +129,7 @@ export async function runChain(build: BuildMessages, deps: ChainDeps): Promise<C
       const { spec, key, model } = ready[next++]
       running++
       clearTimeout(hedgeTimer)
-      hedgeTimer = setTimeout(launch, hedgeMs)
+      hedgeTimer = setTimeout(launch, deps.prefer && preferred.includes(spec.id) ? deps.prefer.headStartMs : hedgeMs)
       void callProvider(spec, key, model, build(spec), deps, cancel.signal).then((result) => {
         running--
         if (isDone) return
