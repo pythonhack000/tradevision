@@ -498,6 +498,12 @@ const App: React.FC = () => {
         commitDrawings(symbol, [...others, drawing]);
     };
 
+    // Lilith's forecasts from the present would give the replayed future away.
+    const shownDrawings = useMemo(
+        () => (isReplayActive ? drawings.filter((d) => !isAiDrawing(d) || (d.createdAt ?? 0) >= replay.startedAt) : drawings),
+        [drawings, isReplayActive, replay.startedAt],
+    );
+
     /** Straight into the past, a screen back; the slider and the chart move it from there. */
     const startReplay = () => {
         const from = liveData[Math.max(0, liveData.length - 1 - REPLAY_START_BARS)];
@@ -583,13 +589,14 @@ const App: React.FC = () => {
                     onModeChange={setMode}
                     onSettingsClick={() => setIsSettingsOpen(true)}
                 />
-                <UltimateAIPanel isVisible={mode === 'ai'} currentSymbol={symbol} currentTimeframe={timeframe} currentPrice={currentPrice} chartData={aiContextData} hostRef={agentHostRef} queuedPrompt={queuedPrompt} onPromptTaken={() => setQueuedPrompt(null)} onClose={() => setMode('standard')} />
-                <main className="flex flex-1 overflow-hidden relative min-h-0">
+                {/* --tb-inset: how much of the chart the teacher covers, so what floats on it can step aside. */}
+                <main className={`flex flex-1 overflow-hidden relative min-h-0 ${mode === 'ai' ? 'sm:[--tb-inset:350px]' : ''}`}>
+                    <UltimateAIPanel isVisible={mode === 'ai'} currentSymbol={symbol} currentTimeframe={timeframe} currentPrice={currentPrice} chartData={aiContextData} hostRef={agentHostRef} queuedPrompt={queuedPrompt} onPromptTaken={() => setQueuedPrompt(null)} onClose={() => setMode('standard')} />
                     {/* Drawing toolbar - hidden on mobile */}
                     <DrawingToolbar
                         activeTool={activeTool}
                         onToolChange={setActiveTool}
-                        isHidden={mode !== 'standard'}
+                        isHidden={mode !== 'standard' && mode !== 'ai'}
                         onClearDrawings={() => { setDrawings([]); drawingsMap.current[symbol] = []; saveDrawingsToStorage(); }}
                         onToggleFavorites={() => setIsFloatingToolbarVisible(!isFloatingToolbarVisible)}
                         isFavoritesVisible={isFloatingToolbarVisible}
@@ -629,7 +636,7 @@ const App: React.FC = () => {
                             onNeedOlder={loadOlder}
                             onDeleteDrawing={handleDeleteDrawing}
                             onDrawingComplete={() => setActiveTool('cursor')}
-                            drawings={drawings}
+                            drawings={shownDrawings}
                             alerts={symbolAlerts}
                             onCreateAlert={(price) => addAlert({ symbol, targetPrice: price, condition: price >= livePrice ? 'above' : 'below', source: 'user', basePrice: livePrice })}
                             isPickingTime={replay.mode === 'picking' || replay.mode === 'aiming'}

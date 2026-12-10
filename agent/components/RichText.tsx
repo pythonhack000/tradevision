@@ -43,24 +43,29 @@ export function parseBlocks(text: string): Block[] {
 
 const INLINE = /(\*\*[^*]+\*\*|`[^`]+`)/g
 
-function inline(text: string): ReactNode[] {
+/** Splits plain text into words that rise in one by one; keys are positions, so a shown word never repeats its entrance. */
+function words(text: string): ReactNode[] {
+  return text.split(/(\s+)/).map((w, i) => (/^\s*$/.test(w) ? <Fragment key={i}>{w}</Fragment> : <span key={i} className="tb-word">{w}</span>))
+}
+
+function inline(text: string, isRevealing: boolean): ReactNode[] {
   return text.split(INLINE).filter(Boolean).map((part, i) => {
-    if (part.startsWith('**') && part.endsWith('**')) return <strong key={i} className="font-semibold text-white">{part.slice(2, -2)}</strong>
+    if (part.startsWith('**') && part.endsWith('**')) return <strong key={i} className="font-semibold text-white">{isRevealing ? words(part.slice(2, -2)) : part.slice(2, -2)}</strong>
     if (part.startsWith('`') && part.endsWith('`')) return <code key={i} className="rounded bg-white/[0.07] px-1 text-[12px]">{part.slice(1, -1)}</code>
-    return <Fragment key={i}>{part}</Fragment>
+    return <Fragment key={i}>{isRevealing ? words(part) : part}</Fragment>
   })
 }
 
-export function RichText({ text }: { text: string }) {
+export function RichText({ text, isRevealing = false }: { text: string; isRevealing?: boolean }) {
   return (
     <div className="space-y-2.5 tabular-nums">
       {parseBlocks(text).map((b, i) => {
-        if (b.kind === 'heading') return <h4 key={i} className="pt-1 text-[13px] font-semibold text-white">{inline(b.text)}</h4>
-        if (b.kind === 'para') return <p key={i} className="whitespace-pre-wrap">{inline(b.text)}</p>
+        if (b.kind === 'heading') return <h4 key={i} className="pt-1 text-[13px] font-semibold text-white">{inline(b.text, isRevealing)}</h4>
+        if (b.kind === 'para') return <p key={i} className="whitespace-pre-wrap">{inline(b.text, isRevealing)}</p>
         const List = b.ordered ? 'ol' : 'ul'
         return (
           <List key={i} className={`space-y-1 pl-5 ${b.ordered ? 'list-decimal' : 'list-disc'} marker:text-white/30`}>
-            {b.items.map((item, j) => <li key={j}>{inline(item)}</li>)}
+            {b.items.map((item, j) => <li key={j}>{inline(item, isRevealing)}</li>)}
           </List>
         )
       })}

@@ -107,7 +107,7 @@ export function ReplayBar({ candles, drawings, symbol, timeframe, barSeconds, on
     }
   }, [lilith, student, isScored, startCut, symbol, timeframe])
 
-  const dock = 'absolute bottom-10 left-1/2 z-40 w-max max-w-[calc(100%-32px)] -translate-x-1/2 rounded-xl bg-[#141414] shadow-[0_12px_32px_rgba(0,0,0,0.6)]'
+  const dock = 'absolute bottom-10 left-[calc(50%+var(--tb-inset,0px)/2)] z-40 w-max max-w-[calc(100%-32px-var(--tb-inset,0px))] -translate-x-1/2 rounded-xl bg-[#141414] shadow-[0_12px_32px_rgba(0,0,0,0.6)]'
 
   if (mode === 'picking' || mode === 'aiming') {
     return (
@@ -154,18 +154,18 @@ export function ReplayBar({ candles, drawings, symbol, timeframe, barSeconds, on
 
         <label className="mx-2 hidden items-center gap-3 md:flex">
           <span className="sr-only">{tr('Откуда играть')}</span>
-          <input type="range" className="tb-range w-40 lg:w-56" min={first} max={Math.max(first, candles.length - 2)} value={Math.max(first, at)}
+          <input type="range" className="tb-range w-24 xl:w-40 2xl:w-56" min={first} max={Math.max(first, candles.length - 2)} value={Math.max(first, at)}
             onChange={(e) => pick(candles[Number(e.target.value)].time)} data-sfx="none" />
-          <span className="w-28 text-[12px] tabular-nums text-white/60">{date}</span>
+          <span className="w-24 whitespace-nowrap text-[12px] tabular-nums text-white/60">{date}</span>
         </label>
 
         <button type="button" onClick={startPicking} title={tr('Выбрать свечу на графике')} aria-label={tr('Выбрать свечу на графике')} className={icon}><Crosshair className="h-4 w-4" /></button>
         <button type="button" onClick={startAiming} disabled={hasStarted} title={hasStarted ? tr('Прогноз ставится до первой свечи') : undefined}
           className={`${icon} w-auto gap-2 px-3 text-[13px] ${studentTarget === null ? '' : 'text-[var(--tb-accent)]'}`}>
-          <Target className="h-4 w-4" /><span className="hidden lg:inline">{tr('Мой прогноз')}</span>
+          <Target className="h-4 w-4" /><span className="hidden 2xl:inline">{tr('Мой прогноз')}</span>
         </button>
         <button type="button" onClick={onAskLilith} className={`${icon} w-auto gap-2 px-3 text-[13px]`}>
-          <GraduationCap className="h-4 w-4" /><span className="hidden lg:inline">{tr('Прогноз Лилит')}</span>
+          <GraduationCap className="h-4 w-4" /><span className="hidden 2xl:inline">{tr('Прогноз Лилит')}</span>
         </button>
         <button type="button" onClick={stop} title={tr('Выйти (Esc)')} aria-label={tr('Выйти (Esc)')} className={icon}><X className="h-4 w-4" /></button>
       </div>

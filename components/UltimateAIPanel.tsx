@@ -65,7 +65,7 @@ const HISTORY_MESSAGES = 8;
 /** Receipt key of the automatic board wipe before a reply's first drawing. */
 const AUTO_CLEAR_KEY = 'auto-clear';
 /** The whole reply types out in about this long, however long it is. */
-const TYPING_TOTAL_MS = 1200;
+const TYPING_TOTAL_MS = 1800;
 const TYPING_TICK_MS = 16;
 const COMPOSER_MAX_PX = 120;
 
@@ -135,7 +135,9 @@ const AnimatedTyping: React.FC<{ text: string; onComplete?: () => void; onComman
     const timer = setInterval(() => {
       indexRef.current = Math.min(text.length, indexRef.current + charsPerTick);
       const current = text.slice(0, indexRef.current);
-      setDisplayed(current);
+      // Whole words only: each one rises into place, so half a word must never be shown.
+      const isWhole = indexRef.current >= text.length;
+      setDisplayed(isWhole ? current : current.slice(0, current.lastIndexOf(' ') + 1));
       if (onCommand) {
         for (const parsed of parseCommands(current)) {
           if (seen.current.has(parsed.key)) continue;
@@ -150,7 +152,7 @@ const AnimatedTyping: React.FC<{ text: string; onComplete?: () => void; onComman
 
   return (
     <div>
-      <RichText text={stripCommands(displayed)} />
+      <RichText text={stripCommands(displayed)} isRevealing />
       {indexRef.current < text.length && <span className="tb-caret" aria-hidden="true" />}
     </div>
   );
@@ -663,14 +665,8 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
   const startedCommands = useRef(new Set<string>());
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const hasOpenedBefore = useRef(false);
   // Track which messages have completed animation — never re-animate them
   const animatedMessageIds = useRef(new Set<string>());
-
-  // Track first open for animation
-  useEffect(() => {
-    if (isVisible) hasOpenedBefore.current = true;
-  }, [isVisible]);
 
   const aiStore = useAIStore();
   const {
@@ -883,7 +879,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
   };
 
   return (
-    <div className={`w-full sm:w-[400px] h-full flex flex-col bg-[var(--bg-primary)] border-r border-white/[0.06] z-50 relative overflow-hidden ${!hasOpenedBefore.current && isVisible ? 'animate-slideRight' : ''} ${!isVisible ? 'hidden' : ''}`}
+    <div inert={!isVisible} className={`tb-teacher ${isVisible ? 'is-open' : ''} absolute inset-y-0 left-0 z-50 flex w-full flex-col overflow-hidden bg-[var(--bg-primary)] sm:w-[400px]`}
       onWheel={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onMouseMove={(e) => e.stopPropagation()}
@@ -1015,11 +1011,19 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
       )}
 
       <style>{`
-        @keyframes slideRight { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
-        .animate-slideRight { animation: slideRight var(--tb-enter) var(--tb-ease); }
+        /* She slides over the chart, so the candles never move; a chalk stroke runs down her edge. */
+        .tb-teacher { transform: translateX(-100%); visibility: hidden; transition: transform 220ms cubic-bezier(0.4, 0, 1, 1), visibility 0s 220ms; }
+        .tb-teacher.is-open { transform: none; visibility: visible; box-shadow: 24px 0 64px rgba(0, 0, 0, 0.6); transition: transform 440ms var(--tb-ease); }
+        .tb-teacher::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 1px; background: var(--chalk); opacity: 0.22; transform: scaleY(0); transform-origin: top; pointer-events: none; }
+        .tb-teacher.is-open::after { transform: none; transition: transform 700ms var(--tb-ease) 160ms; }
+        .tb-teacher.is-open > * { animation: tb-teacher-in 380ms var(--tb-ease) both; animation-delay: calc(120ms + var(--i, 0) * 55ms); }
+        .tb-teacher > :nth-child(2) { --i: 1; } .tb-teacher > :nth-child(3) { --i: 2; } .tb-teacher > :nth-child(4) { --i: 3; } .tb-teacher > :nth-child(5) { --i: 4; }
+        @keyframes tb-teacher-in { from { opacity: 0; transform: translateX(-20px); } }
+        .tb-word { display: inline-block; animation: tb-word 320ms var(--tb-ease) both; }
+        @keyframes tb-word { from { opacity: 0; transform: translateY(7px); } }
         .tb-caret { display: inline-block; width: 6px; height: 14px; margin-left: 2px; vertical-align: -2px; border-radius: 1px; background: var(--tb-accent); animation: tb-caret 1s steps(2) infinite; }
         @keyframes tb-caret { 50% { opacity: 0; } }
-        @media (prefers-reduced-motion: reduce) { .tb-caret, .animate-slideRight { animation: none; } }
+        @media (prefers-reduced-motion: reduce) { .tb-caret, .tb-word, .tb-teacher.is-open > * { animation: none; } .tb-teacher, .tb-teacher.is-open, .tb-teacher.is-open::after { transition: none; } }
         .scrollbar-thin::-webkit-scrollbar { width: 3px; }
         .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 4px; }
       `}</style>

@@ -1839,7 +1839,7 @@ const Chart: React.FC<ChartProps> = ({
             />
         )}
         
-        <div className="absolute top-2 sm:top-4 left-2 sm:left-4 z-20 pointer-events-none text-xs tabular-nums">
+        <div className="absolute top-2 sm:top-4 left-2 sm:left-4 z-20 pointer-events-none text-xs tabular-nums transition-transform duration-[440ms] translate-x-[var(--tb-inset,0px)]">
              <h1 className="text-sm sm:text-lg font-semibold text-white mb-0.5 sm:mb-1">{symbol} <span className="hidden font-normal text-[var(--text-secondary)] sm:inline">{CHART_TYPE_LABEL[chartType] ?? chartType}</span> <span className="text-[var(--tb-accent)] tabular-nums">{data.length > 0 && data[data.length-1]?.close != null ? formatPrice(data[data.length-1].close) : ''}</span></h1>
              <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-6 mt-0.5 sm:mt-1">
                 {ohlc && (

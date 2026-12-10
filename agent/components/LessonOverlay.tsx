@@ -72,7 +72,7 @@ export function LessonOverlay({ hostRef }: { hostRef: RefObject<AgentHost> }) {
         <motion.div key="lesson" role="region" aria-label={tr('Урок на графике')} aria-live="polite"
           initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }}
           transition={{ duration: ENTER, ease: EASE }}
-          className="absolute inset-x-0 bottom-10 z-[45] flex justify-center px-4 pointer-events-none">
+          className="absolute left-[var(--tb-inset,0px)] right-0 bottom-10 z-[45] flex justify-center px-4 pointer-events-none">
           <div className="pointer-events-auto w-full max-w-[680px] rounded-xl border border-white/[0.1] bg-[rgba(10,10,10,0.92)] px-5 pt-3 pb-4 shadow-2xl backdrop-blur">
             <div className="flex items-center gap-3">
               <span className="text-[12px] text-white/45 tabular-nums">{tr('Шаг ')}{index + 1}{tr(' из ')}{steps.length}</span>
