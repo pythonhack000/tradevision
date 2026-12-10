@@ -26,16 +26,19 @@ import { strokeFreehand } from '../utils/freehand';
 import { indexAtTime, timeAtIndex } from '../utils/chartTime';
 import { prependedCount } from '../services/history';
 import { axisCountdown } from '../utils/countdown';
-import { hasPoints, isAiDrawing } from '../agent/drawings';
+import { AI_DRAWING_PREFIX, hasPoints, isAiDrawing } from '../agent/drawings';
 import { AiLayer, isLayered } from '../utils/aiLayer';
+import { hitAi, moveAi } from '../utils/aiHit';
 import { formatPrice } from '../agent/format';
 
 /** Muted chalk for the noise note, so it reads as a caveat under the target, not a second target. */
 const DEFAULT_RIGHT_OFFSET = 20;
 /** Width kept free right of the last candle for a forecast, and the most bars that may take. */
-const AI_ROOM_PX = 280;
+const AI_ROOM_PX = 300;
 const AI_ROOM_MAX_BARS = 90;
-import { drawTag, stackLabels, TAG_GAP, type Pt } from '../utils/aiShapes';
+/** A press that moves less than this is a click: it selects a shape without nudging it. */
+const DRAG_SLOP_PX = 4;
+import { drawTag, stackLabels, TAG_GAP } from '../utils/aiShapes';
 
 interface ChartProps {
   data: CandleData[];
@@ -168,10 +171,14 @@ const Chart: React.FC<ChartProps> = ({
       initialTP?: number;
       /** Freehand and AI paths: every point moves with the body. */
       initialPoints?: { time: number, price: number }[];
+      /** One of Lilith's shapes, as it was when the drag began. */
+      aiShape?: DrawingObject;
   } | null>(null);
   
   const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(null);
   const [hoveredDrawingId, setHoveredDrawingId] = useState<string | null>(null);
+  /** Where a shape was grabbed, in window pixels: the settings bar for Lilith's shapes opens there. */
+  const [pressedAt, setPressedAt] = useState<{ x: number; y: number } | null>(null);
   // The shape being dragged out lives in a ref: the frame loop draws it, so moving the mouse
   // never re-renders this whole component.
   const tempDrawingRef = useRef<{ start: {x:number, y:number}, end: {x:number, y:number} } | null>(null);
@@ -335,7 +342,6 @@ const Chart: React.FC<ChartProps> = ({
       p.toLocaleString(LOCALE, { maximumFractionDigits: Math.abs(p) >= 1000 ? 0 : Math.abs(p) >= 1 ? 2 : 6 });
   /** Size of the chalk ring the AI draws around a candle, px. */
   const AI_CIRCLE_RX = 16;
-  const AI_CIRCLE_RY = 22;
   /** The countdown box sits this far below the live price line, clear of the price label, px. */
   const COUNTDOWN_OFFSET_PX = 10;
   const COUNTDOWN_HEIGHT_PX = 18;
@@ -526,7 +532,9 @@ const Chart: React.FC<ChartProps> = ({
                     chartRef.current.priceScale('right').applyOptions({ autoScale: true });
                     
                     // Fit content after short delay to ensure data is rendered
-                    setTimeout(() => {
+                    const showLatest = () => {
+                        // The new symbol's candles are still loading: framing an empty chart would show its first bars.
+                        if (chartRef.current && prevSymbolRef.current === symbol && dataLengthRef.current === 0) { setTimeout(showLatest, 100); return; }
                         if (chartRef.current) {
                             // Show the last 100 bars, counted on the data as it is now: an older page may
                             // already have landed in front during the delay.
@@ -534,7 +542,8 @@ const Chart: React.FC<ChartProps> = ({
                             const barsToShow = Math.min(100, length);
                             chartRef.current.timeScale().setVisibleLogicalRange({ from: length - barsToShow, to: length + 10 });
                         }
-                    }, 100);
+                    };
+                    setTimeout(showLatest, 100);
                 }
             }
         } catch (e) { console.warn('Chart update error:', e); }
@@ -786,17 +795,8 @@ const Chart: React.FC<ChartProps> = ({
   const hitTest = (x: number, y: number) => {
       if (selectedDrawingId) {
           const d = drawings.find(dr => dr.id === selectedDrawingId);
-          // Shapes kept as a list of points have no start/end handles of their own: a scenario path
-          // exposes each corner, a freehand stroke only moves as a whole.
-          if (d && hasPoints(d)) {
-              if (d.tool === 'aiPath') {
-                  const corner = (d.points ?? []).findIndex(pt => {
-                      const px = toExactPixel(pt.time, pt.price);
-                      return px !== null && isNearPoint({x, y}, px);
-                  });
-                  if (corner >= 0) return { id: d.id, part: 'point' as const, pointIndex: corner };
-              }
-          } else if (d) {
+          // A freehand stroke has no start/end handles: it only moves as a whole.
+          if (d && !isLayered(d) && !hasPoints(d)) {
               const startPx = toPixel(d.start.time, d.start.price);
               const endPx = toPixel(d.end.time, d.end.price);
               if (startPx && isNearPoint({x, y}, startPx)) return { id: d.id, part: 'start' as const };
@@ -827,6 +827,7 @@ const Chart: React.FC<ChartProps> = ({
 
       for (let i = drawings.length - 1; i >= 0; i--) {
           const d = drawings[i];
+          if (isLayered(d)) continue;
           const p1 = toPixel(d.start.time, d.start.price);
           const p2 = toPixel(d.end.time, d.end.price);
           if (!p1 || !p2) continue;
@@ -841,11 +842,6 @@ const Chart: React.FC<ChartProps> = ({
               const pts = (d.points || []).map(pt => toExactPixel(pt.time, pt.price)).filter(pt => pt !== null) as { x: number, y: number }[];
               hit = pts.some(pt => isNearPoint({x, y}, pt, 8));
           }
-          else if (d.tool === 'aiPath') {
-              const pts = (d.points || []).map(pt => toExactPixel(pt.time, pt.price)).filter(pt => pt !== null) as Pt[];
-              hit = pts.some((pt, i) => i > 0 && isNearLine({x, y}, pts[i - 1], pt));
-          }
-          else if (d.tool === 'aiCircle') hit = isNearPoint({x, y}, p1, AI_CIRCLE_RY);
           else if (d.tool === 'longPosition' || d.tool === 'shortPosition') {
               // Hit anywhere in the position rectangle area (from TP to SL, left to right)
               if (seriesRef.current) {
@@ -867,7 +863,8 @@ const Chart: React.FC<ChartProps> = ({
 
           if (hit) return { id: d.id, part: 'body' as const };
       }
-      return null;
+      const layer = aiLayerRef.current;
+      return layer ? hitAi(drawings.filter(isLayered), { x, y }, selectedDrawingId, layer.project) : null;
   };
 
   // Get coordinates from mouse or touch event
@@ -907,12 +904,11 @@ const Chart: React.FC<ChartProps> = ({
           const hit = hitTest(x, y);
           if (hit) {
               const d = drawings.find(dr => dr.id === hit.id)!;
-              if (!isAiDrawing(d)) e.stopPropagation(); // Stop event from reaching chart
-              if (d.locked) return;
-
+              e.stopPropagation(); // Stop event from reaching chart
+              const bounds = chartContainerRef.current!.getBoundingClientRect();
+              setPressedAt({ x: bounds.left + x, y: bounds.top + y });
               setSelectedDrawingId(hit.id);
-              // Lilith's shapes mark real prices: a click selects one, a drag always moves the chart.
-              if (isAiDrawing(d)) return;
+              if (d.locked) return;
               setDragState({
                   id: hit.id,
                   part: hit.part,
@@ -924,6 +920,7 @@ const Chart: React.FC<ChartProps> = ({
                   initialSL: d.stopLoss,
                   initialTP: d.takeProfit,
                   initialPoints: d.points,
+                  aiShape: isLayered(d) ? d : undefined,
               });
               chartRef.current!.applyOptions({ handleScroll: false, handleScale: false });
           } else {
@@ -958,8 +955,8 @@ const Chart: React.FC<ChartProps> = ({
           const hit = hitTest(x, y);
           setHoveredDrawingId(hit ? hit.id : null);
           const cursor = hit
-              ? isAiDrawing(drawings.find(dr => dr.id === hit.id)!) ? 'pointer'
-              : hit.part === 'body' ? 'move'
+              ? hit.part === 'body' ? 'move'
+              : hit.part === 'point' ? 'grab'
               : hit.part === 'tp' || hit.part === 'sl' || hit.part === 'entry' ? 'ns-resize'
               : hit.part === 'start' || hit.part === 'end' ? 'ew-resize'
               : 'crosshair'
@@ -985,7 +982,12 @@ const Chart: React.FC<ChartProps> = ({
               const drawing = drawings.find(d => d.id === dragState.id);
               if (!drawing) return;
 
-              if (dragState.part === 'body') {
+              if (dragState.aiShape) {
+                  const from = toExactLogic(dragState.startMouse.x, dragState.startMouse.y);
+                  const to = toExactLogic(x, y);
+                  const isClick = Math.hypot(x - dragState.startMouse.x, y - dragState.startMouse.y) < DRAG_SLOP_PX;
+                  if (from && to && !(isClick && !drawing.isMine)) onUpdateDrawing(drawing.id, moveAi(dragState.aiShape, dragState, from, to, data));
+              } else if (dragState.part === 'body') {
                   const startLogic = toLogic(dragState.startMouse.x, dragState.startMouse.y)!;
                   const dt = logic.time - startLogic.time;
                   const dp = logic.price - startLogic.price;
@@ -1013,13 +1015,6 @@ const Chart: React.FC<ChartProps> = ({
                       if (dragState.initialTP != null) updates.takeProfit = dragState.initialTP + dp;
                   }
                   onUpdateDrawing(drawing.id, updates);
-              } else if (dragState.part === 'point') {
-                  const at = toExactLogic(x, y);
-                  const index = dragState.pointIndex ?? -1;
-                  if (at && dragState.initialPoints && index >= 0) {
-                      const points = dragState.initialPoints.map((pt, i) => (i === index ? at : pt));
-                      onUpdateDrawing(drawing.id, { points, start: points[0], end: points[points.length - 1] });
-                  }
               } else if (dragState.part === 'tp') {
                   // Drag TP handle — only update takeProfit price
                   onUpdateDrawing(drawing.id, { takeProfit: logic.price });
@@ -1143,8 +1138,8 @@ const Chart: React.FC<ChartProps> = ({
   }, [data.length]);
 
   useEffect(() => {
-      aiLayerRef.current?.update(drawings, alerts ?? [], barTimes);
-  }, [drawings, alerts, barTimes, chartType]);
+      aiLayerRef.current?.update(drawings, alerts ?? [], data, barTimes, { selectedId: selectedDrawingId, hoveredId: hoveredDrawingId });
+  }, [drawings, alerts, barTimes, chartType, selectedDrawingId, hoveredDrawingId]);
 
   // Fresh AI shapes must be seen: fit the price scale to them, and bring the future into view for a path.
   const shownProjection = useRef<string | null>(null);
@@ -1806,6 +1801,7 @@ const Chart: React.FC<ChartProps> = ({
   // then put the bar just above the shape, or below it when the chart header is in the way.
   const popupPos = (() => {
       if (!selectedDrawing || !chartContainerRef.current) return null;
+      if (isLayered(selectedDrawing)) return pressedAt && { x: pressedAt.x + POPUP_GAP_PX, y: pressedAt.y - POPUP_HEIGHT_PX - POPUP_GAP_PX * 2 };
       const a = toPixel(selectedDrawing.start.time, selectedDrawing.start.price);
       const b = toPixel(selectedDrawing.end.time, selectedDrawing.end.price);
       if (!a || !b) return null;
@@ -1819,22 +1815,24 @@ const Chart: React.FC<ChartProps> = ({
 
   // Wrapper for onUpdateDrawing to save style defaults
   const handleUpdateDrawing = useCallback((id: string, updates: Partial<DrawingObject>) => {
-    onUpdateDrawing(id, updates);
+    const isLilith = drawings.some(d => d.id === id && isLayered(d));
+    onUpdateDrawing(id, isLilith ? { ...updates, isMine: true, ...(updates.style ? { isRestyled: true } : {}) } : updates);
+    if (isLilith) return;
     // If style is being updated, save it as new default
     if (updates.style) {
       saveDrawingDefaults(updates.style);
     }
-  }, [onUpdateDrawing, saveDrawingDefaults]);
+  }, [onUpdateDrawing, saveDrawingDefaults, drawings]);
 
   return (
     <div className="relative w-full h-full group" onContextMenu={e => e.preventDefault()}>
-        {selectedDrawing && popupPos && (
+        {selectedDrawing && popupPos && !dragState && (
             <DrawingSettingsPopup 
                 drawing={selectedDrawing} 
                 position={popupPos} 
                 onUpdate={handleUpdateDrawing}
                 onDelete={(id) => { onDeleteDrawing(id); setSelectedDrawingId(null); }}
-                onDuplicate={(d) => onAddDrawing({...d, id: Date.now().toString(), start: {...d.start, time: d.start.time + 3600}, end: {...d.end, time: d.end.time + 3600}})}
+                onDuplicate={(d) => onAddDrawing(isLayered(d) && data.length ? { ...d, ...moveAi(d, { part: 'body' }, { time: 0, price: 0 }, { time: 0, price: (data[data.length - 1].high - data[data.length - 1].low) * 3 || 1 }, data), id: `${AI_DRAWING_PREFIX}copy_${Date.now()}` } : {...d, id: Date.now().toString(), start: {...d.start, time: d.start.time + 3600}, end: {...d.end, time: d.end.time + 3600}})}
                 onClose={() => setSelectedDrawingId(null)}
             />
         )}
@@ -2061,7 +2059,13 @@ const Chart: React.FC<ChartProps> = ({
                         const x = touch.clientX - rect.left;
                         const y = touch.clientY - rect.top;
                         const hit = hitTest(x, y);
-                        if (hit && !isAiDrawing(drawings.find(dr => dr.id === hit.id)!)) {
+                        const isLilith = hit && isLayered(drawings.find(dr => dr.id === hit.id)!);
+                        // A finger panning over her lines must not drag them: the first tap only selects.
+                        if (isLilith && hit.id !== selectedDrawingId) {
+                            const bounds = { x: touch.clientX, y: touch.clientY };
+                            setPressedAt(bounds);
+                            setSelectedDrawingId(hit.id);
+                        } else if (hit) {
                             e.preventDefault();
                             handleMouseDown(e as any);
                         }

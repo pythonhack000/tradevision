@@ -30,7 +30,7 @@ import { GraduationCap, Wallet, Newspaper } from './components/Icons';
 import { NewsView } from './components/news/NewsView';
 import { sfx, type SfxEvent } from './portfolio/sound/sfx';
 import type { AgentHost } from './agent/executor';
-import type { AgentIndicator } from './agent/commands';
+import type { AgentIndicator, SitePlace } from './agent/commands';
 import { useAlerts, type AgentAlert } from './agent/alerts';
 import { useAlertWatcher } from './agent/useAlertWatcher';
 import { usePositionWatcher } from './portfolio/trading/usePositionWatcher';
@@ -73,7 +73,19 @@ const App: React.FC = () => {
     const haptics = useHaptics();
 
     // App State
-    const [mode, setMode] = useState<ChartMode>('standard');
+    const [mode, setModeState] = useState<ChartMode>('standard');
+    /** What lies under Lilith's panel: she can talk over the capital and the news too. */
+    const [behind, setBehind] = useState<ChartMode>('standard');
+    const section = mode === 'ai' ? behind : mode;
+    const modeRef = useRef(mode);
+    modeRef.current = mode;
+    const setMode = useCallback((next: ChartMode | ((current: ChartMode) => ChartMode)) => {
+        const current = modeRef.current;
+        const target = typeof next === 'function' ? next(current) : next;
+        if (target === 'ai' && current !== 'ai') setBehind(current);
+        modeRef.current = target;
+        setModeState(target);
+    }, []);
     // "?s=ETHUSD" opens a symbol directly (the Telegram alert button links here).
     const [symbol, setSymbol] = useState(() => {
         const fromUrl = new URLSearchParams(window.location.search).get('s')?.toUpperCase() ?? '';
@@ -504,6 +516,7 @@ const App: React.FC = () => {
         const from = liveData[Math.max(0, liveData.length - 1 - REPLAY_START_BARS)];
         if (!from) return;
         setMode((m) => (m === 'ai' ? m : 'standard'));
+        setBehind('standard');
         replay.pick(from.time);
     };
 
@@ -538,22 +551,50 @@ const App: React.FC = () => {
         return previous;
     };
 
+    const [wantedView, setWantedView] = useState<{ view: 'chat' | 'journal' | 'alerts'; n: number } | null>(null);
+    const openPlace = (place: SitePlace) => {
+        const panelView = place === 'JOURNAL' ? 'journal' : place === 'ALERTS' ? 'alerts' : place === 'CHAT' ? 'chat' : null;
+        if (panelView) {
+            setMode('ai');
+            setWantedView({ view: panelView, n: Date.now() });
+        } else if (place === 'SETTINGS') setIsSettingsOpen(true);
+        else if (place === 'SEARCH') setIsSymbolSearchOpen(true);
+        else if (place === 'REPLAY') startReplay();
+        else {
+            const target: ChartMode = place === 'CAPITAL' ? 'portfolio' : place === 'NEWS' ? 'news' : 'standard';
+            // On a computer she stays and talks over it; on a phone her panel covers everything, so it steps aside.
+            if (modeRef.current === 'ai' && window.innerWidth >= MOBILE_MAX_PX) setBehind(target);
+            else setMode(target);
+        }
+    };
     const agentHostRef = useRef<AgentHost>(null!);
     agentHostRef.current = {
         symbol, timeframe, price: currentPrice, candles: displayData, isReplay: isReplayActive,
         drawingsOf: (sym) => drawingsMap.current[sym] ?? [],
-        addDrawing: (sym, d) => commitDrawings(sym, [...(drawingsMap.current[sym] ?? []), d]),
+        addDrawing: (sym, d) => {
+            // Drawing on a chart nobody sees is pointless: bring it up.
+            setBehind('standard');
+            commitDrawings(sym, [...(drawingsMap.current[sym] ?? []), d]);
+        },
         removeDrawings: (sym, ids) => commitDrawings(sym, (drawingsMap.current[sym] ?? []).filter((d) => !ids.includes(d.id))),
         restoreDrawings: (sym, ds) => {
             const kept = (drawingsMap.current[sym] ?? []).filter((d) => !ds.some((x) => x.id === d.id));
             commitDrawings(sym, [...kept, ...ds.map((d) => ({ ...d, animate: false }))]);
         },
-        setSymbol, setTimeframe,
+        setSymbol: (next) => { setBehind('standard'); setSymbol(next); },
+        setTimeframe: (next) => { setBehind('standard'); setTimeframe(next); },
         setIndicator: setAgentIndicator,
         indicatorsOn: () => [
             ...latest.current.indicators.filter((i) => i.active).map((i) => `${i.type}(${i.period})`),
             ...Object.entries(OVERLAY_KEY).filter(([, k]) => latest.current.chartIndicatorSettings[k].enabled).map(([name]) => name),
         ],
+        site: {
+            place: section === 'portfolio' ? 'CAPITAL' : section === 'news' ? 'NEWS' : 'CHART',
+            go: openPlace,
+            chartType: chartType === 'Candlestick' ? 'CANDLES' : chartType.toUpperCase(),
+            setChartType: (value) => setChartType(value === 'LINE' ? 'Line' : value === 'AREA' ? 'Area' : 'Candlestick'),
+            shot: handleScreenshot,
+        },
     };
 
     return (
@@ -573,7 +614,7 @@ const App: React.FC = () => {
                 onSave={handleSave}
                 onScreenshot={handleScreenshot}
                 onSymbolSearch={() => setIsSymbolSearchOpen(true)}
-                isChartVisible={mode === 'standard' || mode === 'ai'}
+                isChartVisible={section === 'standard'}
                 isReplay={replay.mode !== 'off'}
                 onReplay={() => (replay.mode === 'off' ? startReplay() : replay.stop())}
             />
@@ -586,23 +627,23 @@ const App: React.FC = () => {
                 />
                 {/* --tb-inset: how much of the chart the teacher covers, so what floats on it can step aside. */}
                 <main className={`flex flex-1 overflow-hidden relative min-h-0 ${mode === 'ai' ? 'sm:[--tb-inset:350px]' : ''}`}>
-                    <UltimateAIPanel isVisible={mode === 'ai'} currentSymbol={symbol} currentTimeframe={timeframe} currentPrice={currentPrice} chartData={aiContextData} hostRef={agentHostRef} queuedPrompt={queuedPrompt} onPromptTaken={() => setQueuedPrompt(null)} onClose={() => setMode('standard')} />
+                    <UltimateAIPanel isVisible={mode === 'ai'} currentSymbol={symbol} currentTimeframe={timeframe} currentPrice={currentPrice} chartData={aiContextData} hostRef={agentHostRef} queuedPrompt={queuedPrompt} onPromptTaken={() => setQueuedPrompt(null)} wantedView={wantedView} onClose={() => setMode(behind)} />
                     {/* Drawing toolbar - hidden on mobile */}
                     <DrawingToolbar
                         activeTool={activeTool}
                         onToolChange={setActiveTool}
-                        isHidden={mode !== 'standard' && mode !== 'ai'}
+                        isHidden={section !== 'standard'}
                         onClearDrawings={() => { setDrawings([]); drawingsMap.current[symbol] = []; saveDrawingsToStorage(); }}
                         onToggleFavorites={() => setIsFloatingToolbarVisible(!isFloatingToolbarVisible)}
                         isFavoritesVisible={isFloatingToolbarVisible}
                     />
-                    {mode === 'portfolio' && (
-                        <div className="absolute inset-0 z-[45]">
-                            <CapitalView />
+                    {section === 'portfolio' && (
+                        <div className={`absolute inset-0 z-[45] ${mode === 'ai' ? 'sm:left-[400px]' : ''}`}>
+                            <CapitalView onAskLilith={(prompt) => { setMode('ai'); setQueuedPrompt(prompt); }} />
                         </div>
                     )}
-                    {mode === 'news' && (
-                        <div className="absolute inset-0 z-[45]">
+                    {section === 'news' && (
+                        <div className={`absolute inset-0 z-[45] ${mode === 'ai' ? 'sm:left-[400px]' : ''}`}>
                             <NewsView currentSymbol={symbol} onAskLilith={(prompt) => { setMode('ai'); setQueuedPrompt(prompt); }} />
                         </div>
                     )}

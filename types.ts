@@ -23,7 +23,9 @@ export type ChartMode = 'standard' | 'ai' | 'portfolio' | 'news';
 export type DrawingTool = 'cursor' | 'crosshair' | 'trendline' | 'horizontal' | 'vertical' | 'rectangle' | 'text' | 'alert' | 'fibonacci' | 'arrow' | 'longPosition' | 'shortPosition'
     | 'ray' | 'extendedLine' | 'ellipse' | 'triangle' | 'fibFan' | 'fibExtension' | 'brush' | 'measure'
     // AI-only annotations: a projected scenario path and a circle around a candle
-    | 'aiPath' | 'aiCircle';
+    | 'aiPath' | 'aiCircle'
+    // pairs of points as lines (triangle, channel), a polyline, a note with an arrow, a little picture
+    | 'aiLines' | 'aiPoly' | 'aiNote' | 'aiDoodle';
 
 export type ChartType = 'Candlestick' | 'Area' | 'Line';
 
@@ -63,6 +65,15 @@ export interface DrawingObject {
     touches?: { time: number; price: number }[];
     /** AI scenario path whose target is closer than one ATR: the chart notes it sits in one candle's noise. */
     withinNoise?: boolean;
+    /** The person moved or edited this AI shape: her next breakdown leaves it alone. */
+    isMine?: boolean;
+    /** The person restyled it, so its own colour wins over the site accent. */
+    isRestyled?: boolean;
+    /** Names of the points of an aiPoly (HH, HL, ...). */
+    pointLabels?: string[];
+    /** Picture drawn by an aiDoodle, or at the end of an aiPath. */
+    doodle?: string;
+    hasArrow?: boolean;
 }
 
 export interface ChartPosition {

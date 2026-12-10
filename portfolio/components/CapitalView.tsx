@@ -1,8 +1,8 @@
 import { LOCALE, tr } from '../../utils/i18n'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { convert, formatMoney } from '../domain/money'
-import { MILESTONE_STEP_USD, milestoneFloor, takeNewMilestone } from '../domain/milestones'
-import { portfolioProfit } from '../domain/profit'
+import { takeNewMilestone } from '../domain/milestones'
+import { remark, type Remark } from '../domain/remark'
 import { portfolioDayChange } from '../domain/dayChange'
 import { METAL_LABEL } from '../domain/gold'
 import { isStale } from '../data/priceService'
@@ -14,6 +14,7 @@ import { usePrivacy } from '../privacy'
 import { sliceHistory } from '../board/scene'
 import { sfx } from '../sound/sfx'
 import { AddAssetSheet } from './AddAssetSheet'
+import { CapitalAside } from './CapitalAside'
 import { BoardScene } from './BoardScene'
 import { ChalkTotal } from './ChalkTotal'
 import { HoldingsList } from './HoldingsList'
@@ -51,8 +52,18 @@ function dayLabel(day: string): string {
 const sign = (n: number) => (n >= 0 ? '+' : '−')
 const pctText = (share: number) => `${sign(share)}${Math.abs(share * 100).toFixed(1)}%`
 
-export function CapitalView() {
-  const { totalUsd, byKind, rates, prices, heat, missing } = useNetWorth()
+function say(r: Remark): string {
+  switch (r.what) {
+    case 'debt': return tr('Долгов многовато: {0}% от всего', r.pct)
+    case 'onePlace': return tr('{0} это {1}% всего. Все яйца в одной корзине', KIND_LABEL[r.kind], r.pct)
+    case 'noCash': return tr('Живых денег всего {0}%', r.pct)
+    case 'allCash': return tr('{0}% лежит наличкой и ничего не делает', r.pct)
+    case 'fine': return tr('Разложено нормально')
+  }
+}
+
+export function CapitalView({ onAskLilith }: { onAskLilith: (prompt: string) => void }) {
+  const { totalUsd, byKind, rates, missing } = useNetWorth()
   const { init, isLoading, error, assets, crypto, primaryCcy, setPrimaryCcy } = usePortfolio()
   const isHidden = usePrivacy((s) => s.isHidden)
   const togglePrivacy = usePrivacy((s) => s.toggle)
@@ -90,29 +101,33 @@ export function CapitalView() {
 
   const moved = days.length > 1 ? days[days.length - 1].usd - days[0].usd : null
   const dayMove = portfolioDayChange(assets, crypto)
-  const profit = portfolioProfit(assets, prices, rates)
-  const nextMark = milestoneFloor(totalUsd) + MILESTONE_STEP_USD
 
   return (
     <div className={`h-full w-full overflow-y-auto bg-[var(--bg-primary)] ${isHidden ? 'tb-private' : ''}`}>
       {error && <p role="alert" className="border-b border-[var(--accent-red)]/40 px-6 py-3 text-sm text-[var(--accent-red)]">{error}</p>}
 
-      <div className="mx-auto max-w-5xl px-4 pt-6 sm:px-8 sm:pt-8">
+      <div className="tb-cap">
+      <div className="px-4 pt-6 sm:px-8 sm:pt-8">
         <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <h1 className="hidden text-sm text-mute sm:block">{tr('Мой капитал')}</h1>
-          <div className="flex flex-1 items-center gap-x-5 text-[13px] sm:flex-none">
+          <div className="flex flex-1 items-center gap-x-5 whitespace-nowrap text-[13px] sm:flex-none">
             <button type="button" data-sfx="toggle" onClick={() => setPrimaryCcy(primaryCcy === 'USD' ? 'TJS' : 'USD')} className="text-mute hover:text-fg">
               {primaryCcy === 'USD' ? tr('В сомони') : tr('В долларах')}
             </button>
             <button type="button" data-sfx="toggle" onClick={togglePrivacy} aria-pressed={isHidden} className="text-mute hover:text-fg">
               {isHidden ? tr('Показать суммы') : tr('Скрыть суммы')}
             </button>
-            {hasAssets && <button type="button" data-sfx="open" onClick={() => openAdding()} className="ml-auto rounded-xl bg-white px-4 py-2 text-[13px] font-semibold text-black hover:bg-white/90">
+            {hasAssets && <button type="button" data-sfx="open" onClick={() => onAskLilith(tr('Разбери мой капитал: что в нём плохо и что делать дальше? График не трогай.'))} className="hidden text-mute hover:text-fg sm:block">{tr('Разобрать с Лилит')}</button>}
+            {hasAssets && <button type="button" data-sfx="open" onClick={() => openAdding()} className="max-sm:ml-auto rounded-xl bg-white px-4 py-2 text-[13px] font-semibold text-black hover:bg-white/90">
               {tr('Добавить')}
             </button>}
           </div>
         </header>
+      </div>
 
+      <div className="tb-cap-grid">
+      <div className="min-w-0">
+      <div className="px-4 sm:px-8">
         <div className="sm:-mt-2">
           <ChalkTotal amount={convert(past?.usd ?? totalUsd, 'USD', primaryCcy, rates)} ccy={primaryCcy} record={record} onRecordSeen={forgetRecord} />
         </div>
@@ -132,6 +147,7 @@ export function CapitalView() {
         )}
         {hasAssets && (
           <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3">
+            <p className="tb-hand w-full text-[26px] leading-tight text-[var(--tb-accent)]">{say(remark(byKind))}</p>
             <p className="text-[15px] tabular-nums text-fg/90">
               {past ? dayLabel(past.day) : (
                 <>
@@ -162,7 +178,7 @@ export function CapitalView() {
         )}
       </div>
 
-      <div className="mx-auto mt-2 max-w-5xl sm:px-8">
+      <div className="mt-2 sm:px-8">
         {hasAssets && <BoardScene byKind={byKind} days={days} day={day} onDay={setDay} money={money} onPick={pickKind} />}
         {!hasAssets && !isLoading && (
           <div className="tb-dream">
@@ -171,33 +187,20 @@ export function CapitalView() {
         )}
       </div>
 
-      <div className="mx-auto max-w-5xl px-4 pb-28 sm:px-8">
-        {hasAssets && (
-          <section aria-label={tr('Прибыль')} className="mt-6 space-y-1 text-[15px] leading-relaxed text-mute">
-            {profit.tracked > 0 ? (
-              <p data-money className="tabular-nums">
-                {tr('Вложил ')}{money(profit.investedUsd)}{tr(', сейчас это ')}{money(profit.worthUsd)}:{' '}
-                <span className={profit.gainUsd < 0 ? 'text-down' : 'text-white'}>{signed(profit.gainUsd)}, {pctText(profit.pct)}</span>
-                {profit.tracked < profit.total && tr('. Учтено {0} из {1} активов: у остальных не указано «Вложил»', profit.tracked, profit.total)}
-              </p>
-            ) : (
-              <p>{tr('Чтобы видеть, сколько ты поднял, укажи у активов, сколько в них вложил: кнопка «Изменить» у каждого актива ниже.')}</p>
-            )}
-            {totalUsd > 0 && (
-              <p data-money className="tabular-nums">
-                {tr('До {0} осталось {1}', formatMoney(nextMark, 'USD'), formatMoney(nextMark - totalUsd, 'USD'))}{'. '}
-                {heat === 0 ? tr('Риск спокойный') : tr('Риск портфеля {0} из 5', heat)}
-              </p>
-            )}
-            {missing.length > 0 && (
-              <p role="status" className="text-down">{tr('Итог неполный: нет живой цены для ')}{missing.map((k) => KIND_LABEL[k].toLowerCase()).join(', ')}.</p>
-            )}
-          </section>
+      </div>
+      <div className="tb-cap-side px-4 sm:px-8"><CapitalAside onAddWallet={() => openAdding('wallet')} onFind={pickKind} /></div>
+      <div className="min-w-0">
+      <div className="px-4 sm:px-8">
+        {missing.length > 0 && (
+          <p role="status" className="mt-6 text-[14px] text-down">{tr('Итог неполный: нет живой цены для ')}{missing.map((k) => KIND_LABEL[k].toLowerCase()).join(', ')}.</p>
         )}
 
         {hasAssets && <HoldingsList onAddWallet={() => openAdding('wallet')} />}
         <TradingSection />
         <PriceFooter />
+      </div>
+      </div>
+      </div>
       </div>
       <AddAssetSheet isOpen={isAdding} onClose={closeAdding} initialChoice={addChoice} />
     </div>

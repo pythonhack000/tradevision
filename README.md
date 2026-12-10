@@ -109,6 +109,10 @@ Pull requests welcome! For major changes, open an issue first.
 
 ---
 
+## Credits
+
+- The leather wallet on the capital screen is adapted from [Wallet by ncdai](https://21st.dev/@ncdai/components/chanhdai-wallet) (MIT).
+
 ## 📄 License
 MIT
 

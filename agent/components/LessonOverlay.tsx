@@ -15,7 +15,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** Wipes the AI's drawings so a lesson (or a replay) starts on a clean board. */
 export async function clearBoardForLesson(messageId: string, host: AgentHost) {
-  const cleared = await runCommand(`lesson-clear-${Date.now()}`, { type: 'CLEAR_AI' }, host)
+  const cleared = await runCommand(`lesson-clear-${Date.now()}`, { type: 'CLEAR_AI', isKeepingMine: true }, host)
   if (cleared.ok) appendReceipt(messageId, cleared)
 }
 

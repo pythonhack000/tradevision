@@ -2,6 +2,7 @@
 import { tr } from '../utils/i18n';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { DrawingObject, DrawingStyle } from '../types';
+import { isAiDrawing } from '../agent/drawings';
 import { Lock, Settings2 } from './Icons';
 
 interface DrawingSettingsPopupProps {
@@ -29,6 +30,9 @@ function withAlpha(hex: string, alpha: number): string {
 
 /** Bar width used to keep it inside the window. */
 const POPUP_WIDTH_PX = 440;
+/** Lilith's shapes that carry words he can rewrite. */
+const WORDY = new Set(['horizontal', 'rectangle', 'trendline', 'aiCircle', 'aiPath', 'aiLines', 'aiNote']);
+const LABEL_MAX = 60;
 const FILLABLE = new Set(['rectangle', 'ellipse', 'triangle']);
 
 const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
@@ -179,6 +183,8 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
         setShowFillMenu(false);
     };
 
+    const hasWords = isAiDrawing(drawing) && WORDY.has(drawing.tool);
+
     return (
         <div
             ref={toolbarRef}
@@ -190,6 +196,17 @@ const DrawingSettingsPopup: React.FC<DrawingSettingsPopupProps> = ({
             }}
             onMouseDown={(e) => e.stopPropagation()}
         >
+            {hasWords && (
+                <input
+                    value={drawing.label ?? ''}
+                    maxLength={LABEL_MAX}
+                    aria-label={tr('Слова на рисунке')}
+                    placeholder={tr('Слова на рисунке')}
+                    onChange={(e) => onUpdate(drawing.id, { label: e.target.value })}
+                    onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') onClose(); }}
+                    className="tb-hand w-full select-text border-b border-[var(--border-color)] bg-transparent px-3 py-1.5 text-[20px] text-white outline-none placeholder:text-mute"
+                />
+            )}
             <div className="flex items-center">
                 {/* Drag Handle */}
                 <div

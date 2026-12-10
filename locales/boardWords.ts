@@ -1,7 +1,7 @@
 import type { Lang, Voice } from '../utils/i18n'
 
 /** What a chalk label is about. */
-export type BoardWord = 'resistance' | 'support' | 'top' | 'bottom' | 'up' | 'down'
+export type BoardWord = 'resistance' | 'support' | 'top' | 'bottom' | 'up' | 'down' | 'loud'
 type Words = Readonly<Record<BoardWord, readonly string[]>>
 
 /** Lilith's handwriting. Written by hand: free models produce nonsense words in two-word labels. */
@@ -14,6 +14,7 @@ export const BOARD_WORDS: Readonly<Record<Lang, Readonly<Record<Voice, Words>>>>
       bottom: ['тут медведям пизда', 'на этом дне всех вынесло', 'тут выкупили, сука'],
       up: ['погнали нахуй вверх', 'вверх, блядь, если удержат'],
       down: ['и в пизду вниз', 'вниз, сука, если не удержат'],
+      loud: ['вот тут ебануло, с этого всё и началось', 'самая злая свеча, сука', 'тут кому-то ахуенно, а кому-то пиздец'],
     },
     clean: {
       resistance: ['сопротивление', 'потолок', 'здесь продают'],
@@ -22,6 +23,7 @@ export const BOARD_WORDS: Readonly<Record<Lang, Readonly<Record<Voice, Words>>>>
       bottom: ['тут выкупили', 'здесь развернули вверх'],
       up: ['вверх, если удержат'],
       down: ['вниз, если не удержат'],
+      loud: ['отсюда всё началось', 'самая сильная свеча'],
     },
   },
   en: {
@@ -32,6 +34,7 @@ export const BOARD_WORDS: Readonly<Record<Lang, Readonly<Record<Voice, Words>>>>
       bottom: ['bears got fucked here', 'stops got wiped here'],
       up: ['up we fucking go', 'up, if it damn well holds'],
       down: ['straight to hell', 'down, if this shit breaks'],
+      loud: ['this is where shit hit the fan', 'the meanest damn candle here'],
     },
     clean: {
       resistance: ['resistance', 'the ceiling', 'sellers live here'],
@@ -40,6 +43,7 @@ export const BOARD_WORDS: Readonly<Record<Lang, Readonly<Record<Voice, Words>>>>
       bottom: ['buyers turned it here'],
       up: ['up, if it holds'],
       down: ['down, if it breaks'],
+      loud: ['it all started here', 'the strongest candle'],
     },
   },
 }

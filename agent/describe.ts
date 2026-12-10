@@ -1,6 +1,7 @@
 import { tr } from '../utils/i18n'
 import type { AgentCommand } from './commands'
 import { formatPrice } from './format'
+import { PLACE_LABEL, SETTING_LABEL } from './site'
 
 /** Short human label for a command that has not run yet. */
 export function describeCommand(c: AgentCommand): string {
@@ -21,5 +22,19 @@ export function describeCommand(c: AgentCommand): string {
     case 'ASSET_CRYPTO': return tr('В капитал {0} {1}', c.qty, c.symbol)
     case 'ASSET_ADD': return tr('В капитал {0}', c.name)
     case 'ASSET_REMOVE': return tr('Убрать из капитала {0}', c.name)
+    case 'ASSET_SET': return tr('{0}: теперь {1}', c.name, formatPrice(c.value))
+    case 'FIGURE': return tr('Нарисовать фигуру')
+    case 'CALLOUT':
+    case 'TEXT': return tr('Заметка «{0}»', c.label)
+    case 'TRADE': return c.side === 'long' ? tr('Лонг') : tr('Шорт')
+    case 'LINE': return c.hasArrow ? tr('Стрелка') : tr('Линия')
+    case 'DOODLE': return tr('Картинка')
+    case 'ERASE': return tr('Стереть рисунки')
+    case 'MOVE': return tr('Уровень {0} → {1}', formatPrice(c.from), formatPrice(c.to))
+    case 'GO': return PLACE_LABEL[c.place]
+    case 'SET': return `${SETTING_LABEL[c.key]}: ${c.value.toLowerCase()}`
+    case 'SHOT': return tr('Снимок графика')
+    case 'WALLET_ADD': return tr('Добавить кошелёк')
+    case 'WALLET_REFRESH': return tr('Обновить кошельки')
   }
 }

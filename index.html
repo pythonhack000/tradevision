@@ -49,6 +49,13 @@
         }
 
         /* Capital screen: the board in chalk. */
+        /* Wide: money on the left, the wallet on the right. Measured on the section, because Lilith's panel narrows it. */
+        .tb-cap { container-type: inline-size; max-width: 1640px; margin-inline: auto; padding-bottom: 112px; }
+        .tb-cap-side { margin-top: 48px; max-width: 480px; }
+        @container (min-width: 900px) {
+            .tb-cap-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 30cqw, 460px); grid-template-rows: auto 1fr; }
+            .tb-cap-side { grid-column: 2; grid-row: 1 / span 2; margin-top: 40px; max-width: none; padding-left: 16px; }
+        }
         .tb-hand { font-family: 'Caveat', cursive; font-weight: 700; }
         .tb-chalk-total { font-family: 'Caveat', cursive; font-weight: 700; font-size: clamp(76px, 15vw, 176px); line-height: 0.95; --number-flow-mask-height: 0.14em; color: var(--chalk); letter-spacing: -0.01em; }
         .tb-doodle { color: var(--chalk); cursor: pointer; outline: none; transition: color var(--tb-fast) ease, opacity var(--tb-menu) ease; }

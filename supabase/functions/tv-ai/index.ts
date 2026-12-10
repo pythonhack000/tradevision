@@ -12,7 +12,7 @@ import { parseChatRequest, parseJournalNotes } from '../_shared/ai/request.ts'
 
 const PROVIDER_TIMEOUT_MS = 20_000
 /** These write cleaner Russian than gpt-oss, which is faster but invents words. */
-const PREFER = { ids: ['gemini_lite', 'gemini', 'kilo'], headStartMs: 6_000 } as const
+const PREFER = { ids: ['gemini', 'gemini_lite', 'kilo'], headStartMs: 7_000 } as const
 const GLOBAL_BUCKET = '*'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

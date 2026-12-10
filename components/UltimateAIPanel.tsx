@@ -8,6 +8,7 @@
 
 import { asksForAlert, boardContext, settleAlerts, tidyBoard } from '../agent/board';
 import { boardReply } from '../agent/boardReply';
+import { dropSwitches, mendTags, needsFollowUp, obey, onlySwitch } from '../agent/obey';
 import { correctionRequest, directionProblem } from '../agent/direction';
 import { tr } from '../utils/i18n';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
@@ -48,6 +49,8 @@ interface UltimateAIPanelProps {
   /** A prompt another part of the page wants sent, e.g. "discuss the briefing". */
   queuedPrompt?: string | null;
   onPromptTaken?: () => void;
+  /** A tab Lilith was told to open; `n` makes every request a new one. */
+  wantedView?: { view: 'chat' | 'journal' | 'alerts'; n: number } | null;
   onClose?: () => void;
 }
 
@@ -653,9 +656,10 @@ const SettingToggle: React.FC<{ label: string; value: boolean; onChange: (v: boo
 // ============================================================================
 
 const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
-  isVisible, currentSymbol, currentTimeframe, currentPrice, chartData, hostRef, queuedPrompt, onPromptTaken, onClose,
+  isVisible, currentSymbol, currentTimeframe, currentPrice, chartData, hostRef, queuedPrompt, onPromptTaken, wantedView, onClose,
 }) => {
   const [view, setView] = useState<PanelView>('chat');
+  useEffect(() => { if (wantedView) setView(wantedView.view); }, [wantedView]);
   const [input, setInput] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   /** Reply still being typed out; its commands are firing as the text appears. */
@@ -728,7 +732,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
     const clearKey = `${messageId}|${AUTO_CLEAR_KEY}`;
     if (isDrawCommand(parsed.command) && !startedCommands.current.has(clearKey)) {
       startedCommands.current.add(clearKey);
-      const cleared = await runCommand(AUTO_CLEAR_KEY, { type: 'CLEAR_AI' }, hostRef.current);
+      const cleared = await runCommand(AUTO_CLEAR_KEY, { type: 'CLEAR_AI', isKeepingMine: true }, hostRef.current);
       if (cleared.ok) updateMessage(messageId, (m) => ({ ...m, receipts: [...(m.receipts ?? []), cleared] }));
     }
     const receipt = await runCommand(parsed.key, parsed.command, hostRef.current);
@@ -744,7 +748,10 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
     }));
   }, [hostRef]);
 
-  const handleSend = useCallback(async (text?: string) => {
+  /** A question waiting for another chart to load: "switch to gold and break it down". */
+  const followUp = useRef<{ question: string; from: string; hasLeft: boolean } | null>(null);
+
+  const handleSend = useCallback(async (text?: string, isFollowUp = false) => {
     const messageText = text || input.trim();
     if (!messageText || isProcessing) return;
     sfx.play('send');
@@ -752,7 +759,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
     setIsProcessing(true);
 
     const userMsg: AIChatMessage = { id: crypto.randomUUID(), role: 'user', content: messageText, timestamp: Date.now() };
-    setMessages(prev => [...prev, userMsg]);
+    if (!isFollowUp) setMessages(prev => [...prev, userMsg]);
 
     try {
       let analysis: ChartAnalysisResult | null = null;
@@ -776,7 +783,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
 
       const aiMessages: AIMessage[] = [{ role: 'system', content: asksForAlert(messageText) ? `${systemPrompt}\n\nЧЕЛОВЕК ПРОСИТ АЛЕРТ: поставь его тегом [ALERT:...], не отказывай.` : systemPrompt }];
       for (const msg of messages.slice(-HISTORY_MESSAGES)) aiMessages.push({ role: msg.role as 'user' | 'assistant', content: msg.content });
-      aiMessages.push({ role: 'user', content: messageText });
+      aiMessages.push({ role: 'user', content: isFollowUp ? `${messageText}\n(Нужный график уже открыт. Не переключай его, сделай остальное.)` : messageText });
 
       const providerSetup = useAIStore.getState().providers.find(p => p.provider === activeProviderId);
       if (activeProviderId !== 'local' && providerSetup?.apiKey) {
@@ -804,8 +811,12 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
       }
 
       // The built-in analyzer draws exactly what the backtest measured; only the model's hand is corrected.
-      const drawn = response.provider === 'local' || !chartData?.length ? response.text : tidyBoard(response.text, chartData, analysis?.trend.direction);
-      response = { ...response, text: settleAlerts(drawn, messageText, currentPrice) };
+      const drawn = response.provider === 'local' || !chartData?.length ? mendTags(response.text) : tidyBoard(mendTags(response.text), chartData, analysis?.trend.direction, messageText);
+      const settled = settleAlerts(isFollowUp ? dropSwitches(drawn) : drawn, messageText, currentPrice);
+      const isSwitching = !isFollowUp && needsFollowUp(settled, messageText);
+      const obeyed = obey(settled, messageText, { candles: chartData ?? [], trend: analysis?.trend.direction ?? 'ranging', price: currentPrice });
+      response = { ...response, text: isSwitching ? onlySwitch(obeyed, tr('Открываю, сейчас разберу.')) : obeyed };
+      followUp.current = isSwitching ? { question: messageText, from: `${currentSymbol}|${currentTimeframe}`, hasLeft: false } : null;
 
       const lessonSteps = parseLesson(stripEmoji(response.text));
       const assistantMsg: AIChatMessage = {
@@ -833,6 +844,16 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
       }]);
     } finally { setIsProcessing(false); sfx.play('aiDone'); }
   }, [input, isProcessing, messages, activeProviderId, activeModelId, currentSymbol, currentTimeframe, currentPrice, chartData, useChartContext, useLibraryContext, temperature, maxTokens, hostRef, getEnabledLibraryContext, activeModel]);
+
+  // The chart she switched to has loaded: do the rest of what was asked, on it.
+  useEffect(() => {
+    const waiting = followUp.current;
+    if (!waiting || `${currentSymbol}|${currentTimeframe}` === waiting.from) return;
+    if (!chartData.length) { waiting.hasLeft = true; return; }
+    if (!waiting.hasLeft || isProcessing || typingId) return;
+    followUp.current = null;
+    void handleSend(waiting.question, true);
+  }, [chartData, currentSymbol, currentTimeframe, isProcessing, typingId, handleSend]);
 
   useEffect(() => {
     if (!queuedPrompt || isProcessing || !activeChatId) return;

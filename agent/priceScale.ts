@@ -22,6 +22,9 @@ export function atMarketScale(command: AgentCommand, market: number): AgentComma
     case 'PATH': return { ...command, prices: command.prices.map(fix) }
     case 'CIRCLE': return { ...command, price: fix(command.price) }
     case 'SIGNAL': return { ...command, entry: fix(command.entry), stopLoss: fix(command.stopLoss), takeProfit: fix(command.takeProfit) }
+    case 'LINE': return { ...command, points: command.points.map((p) => ({ ...p, price: fix(p.price) })) }
+    case 'TEXT': return { ...command, at: { ...command.at, price: fix(command.at.price) } }
+    case 'MOVE': return { ...command, from: fix(command.from), to: fix(command.to) }
     case 'ALERT': return { ...command, price: fix(command.price) }
     default: return command
   }

@@ -1,5 +1,6 @@
 import type { Timeframe } from '../types'
 import type { ManualKind } from '../portfolio/data/types'
+import { isDoodle, type DoodleName } from '../utils/chalk'
 
 /** Chart overlays the agent can toggle. Keys match ChartIndicatorSettings plus the line indicators. */
 export const AGENT_INDICATORS = ['SMA', 'EMA', 'RSI', 'VWAP', 'BOLLINGER', 'VOLUMEPROFILE'] as const
@@ -8,6 +9,26 @@ export type AgentIndicator = (typeof AGENT_INDICATORS)[number]
 export const AGENT_TIMEFRAMES: readonly Timeframe[] = ['1m', '5m', '15m', '1H', '4H', '1D']
 
 const MANUAL_KINDS: readonly ManualKind[] = ['stocks', 'forex', 'cash', 'other', 'vehicle', 'business', 'debt']
+
+/** A place on the chart: bars from the last candle (negative is the past) and a price. */
+export type BarPoint = { bars: number; price: number }
+/** Figures the site measures itself, from the candles. */
+export type FigureName = 'FIGURE' | 'TREND' | 'FIB' | 'STRUCTURE'
+export const SITE_PLACES = ['CHART', 'CAPITAL', 'NEWS', 'SETTINGS', 'JOURNAL', 'ALERTS', 'SEARCH', 'REPLAY', 'CHAT'] as const
+export type SitePlace = (typeof SITE_PLACES)[number]
+/** What [SET:key:value] may change, with every value it takes. */
+export const SITE_SETTINGS = {
+  LANG: ['RU', 'EN'],
+  VOICE: ['SAVAGE', 'CLEAN'],
+  SOUND: ['ON', 'OFF'],
+  PRIVACY: ['ON', 'OFF'],
+  ACCENT: ['SUNSET', 'GROVE', 'VIOLET', 'GOLD'],
+  CHART: ['CANDLES', 'LINE', 'AREA'],
+  CCY: ['USD', 'TJS'],
+} as const
+export type SiteSetting = keyof typeof SITE_SETTINGS
+export const ERASE_TARGETS = ['LEVEL', 'ZONE', 'LINE', 'PATH', 'CIRCLE', 'NOTE', 'FIGURE', 'FIB', 'TRADE', 'DOODLE', 'LAST', 'ALL'] as const
+export type EraseTarget = (typeof ERASE_TARGETS)[number]
 
 export type AgentCommand =
   | { type: 'HORIZONTAL'; value: number; label?: string }
@@ -22,13 +43,27 @@ export type AgentCommand =
   | { type: 'SYMBOL'; symbol: string }
   | { type: 'TIMEFRAME'; timeframe: Timeframe }
   | { type: 'INDICATOR'; indicator: AgentIndicator; enabled: boolean }
-  | { type: 'CLEAR_AI' }
+  | { type: 'FIGURE'; figure: FigureName; label?: string }
+  | { type: 'CALLOUT'; bars: number; label: string }
+  | { type: 'TRADE'; side: 'long' | 'short' }
+  | { type: 'LINE'; points: BarPoint[]; hasArrow: boolean; label?: string }
+  | { type: 'TEXT'; at: BarPoint; label: string }
+  | { type: 'DOODLE'; name: DoodleName; at?: BarPoint }
+  | { type: 'CLEAR_AI'; isKeepingMine?: boolean }
+  | { type: 'ERASE'; what: EraseTarget }
+  | { type: 'MOVE'; from: number; to: number }
+  | { type: 'GO'; place: SitePlace }
+  | { type: 'SET'; key: SiteSetting; value: string }
+  | { type: 'SHOT' }
+  | { type: 'WALLET_ADD'; address: string; name?: string }
+  | { type: 'WALLET_REFRESH' }
+  | { type: 'ASSET_SET'; name: string; value: number }
   | { type: 'ASSET_CRYPTO'; symbol: string; qty: number }
   | { type: 'ASSET_ADD'; kind: ManualKind; name: string; value: number; ccy: 'USD' | 'TJS' | 'EUR' | 'RUB' }
   | { type: 'ASSET_REMOVE'; name: string }
 
 /** Every command is one bracketed tag: [WORD:arg:arg]. Text args cannot contain "]". */
-const TAG = /\[(DRAW|SIGNAL|ALERT|NOTE|SYMBOL|TF|IND|CLEAR|ASSET):([^\]\n]{1,400})\]/g
+const TAG = /\[(DRAW|SIGNAL|ALERT|NOTE|SYMBOL|TF|IND|CLEAR|ASSET|ERASE|MOVE|GO|SET|SHOT|WALLET):([^\]\n]{1,400})\]/g
 
 function num(raw: string | undefined): number | null {
   if (raw === undefined) return null
@@ -44,6 +79,91 @@ const MAX_PATH_POINTS = 6
 function labelFrom(rest: string[]): { label?: string } {
   const label = rest.join(':').trim().slice(0, DRAW_LABEL_MAX)
   return label ? { label } : {}
+}
+
+const MAX_LINE_POINTS = 8
+const MAX_BARS_BACK = 400
+const MAX_BARS_AHEAD = 30
+
+function barNumber(raw: string | undefined): number | null {
+  if (!raw || !/^\s*[+-]?\d{1,3}\s*$/.test(raw)) return null
+  const n = Number(raw)
+  return n >= -MAX_BARS_BACK && n <= MAX_BARS_AHEAD ? n : null
+}
+
+/** "-40@1480": forty bars ago at 1480. */
+function barPoint(raw: string | undefined): BarPoint | null {
+  const [bars, price] = (raw ?? '').split('@')
+  const b = barNumber(bars)
+  const p = num(price)
+  return b === null || p === null ? null : { bars: b, price: p }
+}
+
+/** Names a model may use for the figure the site measures itself. */
+const FIGURE_NAMES: Readonly<Record<string, FigureName>> = {
+  FIGURE: 'FIGURE', TRIANGLE: 'FIGURE', CHANNEL: 'FIGURE', WEDGE: 'FIGURE', FLAG: 'FIGURE', PATTERN: 'FIGURE',
+  TREND: 'TREND', FIB: 'FIB', FIBONACCI: 'FIB', STRUCTURE: 'STRUCTURE', SWINGS: 'STRUCTURE',
+}
+
+/** The free-hand shapes: notes, own lines, pictures, measured figures. */
+function parseFreeDraw(shape: string, rest: string[]): AgentCommand | null {
+  const figure = FIGURE_NAMES[shape]
+  if (figure) return { type: 'FIGURE', figure, ...labelFrom(rest) }
+  if (shape === 'NOTE') {
+    const bars = barNumber(rest[0])
+    const { label } = labelFrom(rest.slice(1))
+    return bars !== null && bars <= 0 && label ? { type: 'CALLOUT', bars, label } : null
+  }
+  if (shape === 'TRADE') {
+    const side = rest[0]?.trim().toLowerCase()
+    return side === 'long' || side === 'short' ? { type: 'TRADE', side } : null
+  }
+  if (shape === 'LINE' || shape === 'ARROW') {
+    const points = rest.map(barPoint).filter((p): p is BarPoint => p !== null).slice(0, MAX_LINE_POINTS)
+    if (points.length < 2) return null
+    return { type: 'LINE', points, hasArrow: shape === 'ARROW', ...labelFrom(rest.slice(points.length)) }
+  }
+  if (shape === 'TEXT') {
+    const at = barPoint(rest[0])
+    const { label } = labelFrom(rest.slice(1))
+    return at && label ? { type: 'TEXT', at, label } : null
+  }
+  if (shape === 'DOODLE') {
+    const name = rest[0]?.trim().toLowerCase() ?? ''
+    const at = barPoint(rest[1])
+    return isDoodle(name) ? { type: 'DOODLE', name, ...(at ? { at } : {}) } : null
+  }
+  return null
+}
+
+function parseSite(word: string, args: string[]): AgentCommand | null {
+  const first = args[0]?.toUpperCase() ?? ''
+  if (word === 'GO') {
+    const place = SITE_PLACES.find((p) => p === first)
+    return place ? { type: 'GO', place } : null
+  }
+  if (word === 'SET') {
+    const value = args[1]?.toUpperCase() ?? ''
+    if (!Object.hasOwn(SITE_SETTINGS, first)) return null
+    const key = first as SiteSetting
+    return (SITE_SETTINGS[key] as readonly string[]).includes(value) ? { type: 'SET', key, value } : null
+  }
+  if (word === 'ERASE') {
+    const what = ERASE_TARGETS.find((t) => t === first)
+    return what ? { type: 'ERASE', what } : null
+  }
+  if (word === 'MOVE') {
+    const from = num(args[args.length - 2])
+    const to = num(args[args.length - 1])
+    return from && to ? { type: 'MOVE', from, to } : null
+  }
+  if (word === 'WALLET') {
+    if (first === 'REFRESH') return { type: 'WALLET_REFRESH' }
+    const address = args[1]?.trim()
+    const name = args.slice(2).join(':').trim()
+    return first === 'ADD' && address ? { type: 'WALLET_ADD', address, ...(name ? { name } : {}) } : null
+  }
+  return word === 'SHOT' ? { type: 'SHOT' } : null
 }
 
 function parseDraw(args: string[]): AgentCommand | null {
@@ -78,7 +198,7 @@ function parseDraw(args: string[]): AgentCommand | null {
     const price = num(a)
     return price ? { type: 'CIRCLE', price, ...labelFrom(rest.slice(1)) } : null
   }
-  return null
+  return parseFreeDraw(shape, rest)
 }
 
 function parseSignal(args: string[]): AgentCommand | null {
@@ -132,6 +252,11 @@ function parseAsset(args: string[]): AgentCommand | null {
     const name = rest.join(':').trim()
     return name ? { type: 'ASSET_REMOVE', name } : null
   }
+  if (upper === 'SET') {
+    const name = rest[0]?.trim()
+    const value = num(rest[1])
+    return name && value ? { type: 'ASSET_SET', name, value } : null
+  }
   return null
 }
 
@@ -170,7 +295,7 @@ function parseTag(word: string, body: string): AgentCommand | null {
     case 'ASSET':
       return parseAsset(args)
     default:
-      return null
+      return parseSite(word, args)
   }
 }
 
@@ -195,7 +320,7 @@ export function stripCommands(text: string): string {
   return text
     .replace(TAG, '')
     .replace(/[ \t]*\[(?:CIRCLE|HORIZONTAL|PATH|ZONE|TRENDLINE):[^\]\n]*\]/g, '')
-    .replace(/\[(DRAW|SIGNAL|ALERT|NOTE|SYMBOL|TF|IND|CLEAR|ASSET|BACKTEST|SCAN|PORTFOLIO):[^\]]*\]/g, '')
+    .replace(/\[(DRAW|SIGNAL|ALERT|NOTE|SYMBOL|TF|IND|CLEAR|ASSET|ERASE|MOVE|GO|SET|SHOT|WALLET|BACKTEST|SCAN|PORTFOLIO):[^\]]*\]/g, '')
     .replace(/\[[A-Z]{2,9}(:[^\]\n]*)?$/, '')
     // Some models wrap the tags in a code block with comments: without the tags only litter is left.
     .replace(/^\s*(```\w*|`+|\/\/.*)\s*$/gm, '')

@@ -5,7 +5,6 @@
 
 export type Pt = { x: number; y: number }
 
-const ARROW_SIZE = 16
 /** A hand-drawn circle overshoots its start a little before lifting the chalk. */
 const CIRCLE_OVERSHOOT = 1.12
 
@@ -62,19 +61,6 @@ export function drawChalkPolyline(ctx: CanvasRenderingContext2D, pts: readonly P
   ctx.restore()
 }
 
-export function drawArrowHead(ctx: CanvasRenderingContext2D, from: Pt, to: Pt, color: string) {
-  const angle = Math.atan2(to.y - from.y, to.x - from.x)
-  ctx.save()
-  ctx.beginPath()
-  ctx.moveTo(to.x, to.y)
-  ctx.lineTo(to.x - ARROW_SIZE * Math.cos(angle - Math.PI / 7), to.y - ARROW_SIZE * Math.sin(angle - Math.PI / 7))
-  ctx.lineTo(to.x - ARROW_SIZE * Math.cos(angle + Math.PI / 7), to.y - ARROW_SIZE * Math.sin(angle + Math.PI / 7))
-  ctx.closePath()
-  ctx.fillStyle = color
-  ctx.fill()
-  ctx.restore()
-}
-
 /** A loose hand-drawn ellipse that grows around its centre as `progress` goes 0..1. */
 export function drawChalkCircle(ctx: CanvasRenderingContext2D, c: Pt, rx: number, ry: number, progress: number, color: string, width: number) {
   const sweep = Math.PI * 2 * CIRCLE_OVERSHOOT * Math.max(0, Math.min(1, progress))
@@ -96,7 +82,8 @@ export function labelAlpha(progress: number): number {
 }
 
 /** The coach's handwriting: chalk script with no box, as if written on the board over the candles. */
-const HAND_FONT = '700 21px Caveat, "Segoe Print", cursive'
+const HAND_SIZE = 22
+const handFont = (size: number) => `700 ${size}px Caveat, "Segoe Print", cursive`
 /** Board colour stroked behind letters so the script reads over busy candles. */
 const BOARD_HALO = 'rgba(10, 10, 10, 0.92)'
 const HALO_WIDTH = 6
@@ -121,12 +108,21 @@ export function stackLabels(ys: readonly number[], gap: number): number[] {
   return placed
 }
 
+/** Width of a handwritten label on screen. */
+export function measureTag(ctx: CanvasRenderingContext2D, text: string, size = HAND_SIZE): number {
+  ctx.save()
+  ctx.font = handFont(size)
+  const { width } = ctx.measureText(text)
+  ctx.restore()
+  return width
+}
+
 /** Handwritten label, no box: chalk-coloured script with a board-coloured halo. Anchored left or right at x, centred on y. Moved left when it would run past `maxX`. */
-export function drawTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, alpha = 1, align: 'left' | 'right' = 'left', maxX = Infinity) {
+export function drawTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, alpha = 1, align: 'left' | 'right' = 'left', maxX = Infinity, size = HAND_SIZE) {
   if (!text || alpha <= 0) return
   ctx.save()
   ctx.globalAlpha = Math.min(1, alpha)
-  ctx.font = HAND_FONT
+  ctx.font = handFont(size)
   ctx.textBaseline = 'middle'
   ctx.textAlign = align
   const overflow = align === 'left' ? Math.max(0, x + ctx.measureText(text).width - maxX) : 0
@@ -138,31 +134,5 @@ export function drawTag(ctx: CanvasRenderingContext2D, text: string, x: number, 
   ctx.strokeText(text, 0, 0)
   ctx.fillStyle = color
   ctx.fillText(text, 0, 0)
-  ctx.restore()
-}
-
-/** Scenario path: a bold line drawn leg by leg, a dot on every target and the arrowhead. No fill, no glow. */
-export function drawProjection(ctx: CanvasRenderingContext2D, pts: readonly Pt[], progress: number, color: string, width: number) {
-  if (pts.length < 2) return
-  const visible = partialPolyline(pts, progress)
-  ctx.save()
-  ctx.shadowBlur = 0
-  ctx.shadowColor = 'transparent'
-  // One crisp stroke: layered chalk passes on a thick line blurred into a halo.
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  ctx.setLineDash([])
-  ctx.lineWidth = width
-  ctx.strokeStyle = color
-  ctx.beginPath()
-  visible.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)))
-  ctx.stroke()
-  for (let i = 1; i < Math.min(visible.length, pts.length); i += 1) {
-    ctx.beginPath()
-    ctx.arc(pts[i].x, pts[i].y, 3.5, 0, Math.PI * 2)
-    ctx.fillStyle = color
-    ctx.fill()
-  }
-  if (progress >= 1) drawArrowHead(ctx, pts[pts.length - 2], pts[pts.length - 1], color)
   ctx.restore()
 }
