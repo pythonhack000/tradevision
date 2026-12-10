@@ -1,4 +1,5 @@
 import { tr } from '../../utils/i18n'
+import type { Coin } from './types'
 /**
  * Live balances of public wallet addresses, straight from public blockchain nodes.
  * No keys, no accounts: an address is public, and only its balance is read.
@@ -115,6 +116,43 @@ export async function fetchWalletBalance(chain: Chain, address: string): Promise
   const balance = await READERS[chain](address.trim())
   if (!Number.isFinite(balance) || balance < 0) throw new Error('Node returned an impossible balance')
   return balance
+}
+
+const SUN_PER_TRX = 1e6
+const USDT_TON_JETTON = 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs'
+/** Only known contracts: anyone can send a fake "USDT" to a public address. */
+const ETH_TOKENS = [
+  { symbol: 'USDT', contract: '0xdAC17F958D2ee523a2206206994597C13D831ec7' },
+  { symbol: 'USDC', contract: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' },
+] as const
+const ERC20_BALANCE_OF = '0x70a08231'
+const ABI_WORD = 64
+
+const TOKEN_READERS: Partial<Record<Chain, (address: string) => Promise<Coin[]>>> = {
+  tron: async (address) => {
+    const body = (await getJson(`https://api.trongrid.io/v1/accounts/${encodeURIComponent(address)}`)) as { data?: { balance?: number }[] }
+    return [{ symbol: 'TRX', qty: (body.data?.[0]?.balance ?? 0) / SUN_PER_TRX }]
+  },
+  ton: async (address) => {
+    const res = await fetch(`https://tonapi.io/v2/accounts/${encodeURIComponent(address)}/jettons/${USDT_TON_JETTON}`)
+    // 404 means this address never held the token.
+    if (res.status === 404) return []
+    if (!res.ok) throw new Error(`Node answered ${res.status}`)
+    const body = (await res.json()) as { balance?: string }
+    return [{ symbol: 'USDT', qty: Number(body.balance ?? 0) / USDT_UNITS }]
+  },
+  eth: (address) => Promise.all(ETH_TOKENS.map(async ({ symbol, contract }) => {
+    const data = ERC20_BALANCE_OF + address.slice(2).toLowerCase().padStart(ABI_WORD, '0')
+    const body = (await rpc('https://ethereum-rpc.publicnode.com', 'eth_call', [{ to: contract, data }, 'latest'])) as { result?: string }
+    if (typeof body.result !== 'string') throw new Error('Malformed Ethereum answer')
+    return { symbol, qty: Number(BigInt(body.result)) / USDT_UNITS }
+  })),
+}
+
+/** The other coins on the same address; empty ones are left out. */
+export async function fetchWalletTokens(chain: Chain, address: string): Promise<Coin[]> {
+  const coins = await (TOKEN_READERS[chain]?.(address.trim()) ?? Promise.resolve([]))
+  return coins.filter((c) => Number.isFinite(c.qty) && c.qty > 0)
 }
 
 /** One transfer touching the wallet; `amount` is signed: positive came in, negative went out. */

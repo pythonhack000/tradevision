@@ -1,5 +1,6 @@
 import { KINDS, type Asset, type Kind, type Prices, type Rates } from '../data/types'
 import { fineGrams, TROY_OUNCE_GRAMS } from './gold'
+import { coinsOf } from './coins'
 import { convert } from './money'
 
 /** Value of one asset in USD. Real estate counts equity (value minus mortgage); rent is informational; debt is negative. */
@@ -12,7 +13,7 @@ export function valueAsset(asset: Asset, prices: Prices, rates: Rates): number {
     case 'realEstate':
       return convert(asset.value - (asset.mortgage ?? 0), asset.ccy, 'USD', rates)
     case 'crypto':
-      return asset.qty * (prices.crypto?.[asset.symbol.toUpperCase()] ?? 0)
+      return coinsOf(asset).reduce((sum, c) => sum + c.qty * (prices.crypto?.[c.symbol] ?? 0), 0)
     default:
       return convert(asset.value, asset.ccy, 'USD', rates)
   }

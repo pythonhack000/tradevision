@@ -23,9 +23,12 @@ export type ApartmentAsset = Base & {
   address?: string
   areaM2?: number
 }
+export type Coin = { symbol: string; qty: number }
 /** A wallet is a crypto asset with a public address: its `qty` is read from the chain, not typed in. */
 export type CryptoAsset = Base & {
   kind: 'crypto'; symbol: string; qty: number
+  /** Other coins on the same address, read from the chain with it. */
+  tokens?: readonly Coin[]
   address?: string; chain?: 'btc' | 'eth' | 'sol' | 'ton' | 'tron'; syncedAt?: number
 }
 export type ManualKind = 'stocks' | 'forex' | 'cash' | 'other' | 'vehicle' | 'business' | 'debt'

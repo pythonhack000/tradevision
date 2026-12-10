@@ -2,8 +2,9 @@ import { tr } from '../utils/i18n'
 import { create } from 'zustand'
 import { createIdbAssetRepository } from './data/idbAssetRepository'
 import { createPriceService, type MetalsQuote, type RatesQuote } from './data/priceService'
-import type { Asset, Ccy, CryptoAsset, Prices, Rates } from './data/types'
-import { CHAIN_INFO, detectChain, fetchWalletBalance } from './data/walletService'
+import type { Asset, Ccy, Coin, CryptoAsset, Prices, Rates } from './data/types'
+import { CHAIN_INFO, detectChain, fetchWalletBalance, fetchWalletTokens, type Chain } from './data/walletService'
+import { coinsOf } from './domain/coins'
 import { portfolioProfit } from './domain/profit'
 
 export type PrimaryCcy = Extract<Ccy, 'USD' | 'TJS'>
@@ -40,6 +41,7 @@ type VaultState = {
   crypto: { prices: Record<string, number>; open24h?: Record<string, number>; asOf: number } | null
   /** Balance changes found by the latest wallet refresh; replaced on every refresh. */
   walletMoves: WalletMove[]
+  isReadingWallets: boolean
   primaryCcy: PrimaryCcy
   isLoading: boolean
   error: string | null
@@ -54,12 +56,21 @@ type VaultState = {
   refreshWallets: () => Promise<number>
 }
 
+/** Extra coins are a bonus: when they cannot be read, the wallet keeps the last known ones. */
+function readTokens(chain: Chain, address: string, last: readonly Coin[] = []): Promise<readonly Coin[]> {
+  return fetchWalletTokens(chain, address).catch((error: unknown) => {
+    console.warn('Wallet tokens not read', error)
+    return last
+  })
+}
+
 export const usePortfolio = create<VaultState>((set, get) => ({
   assets: [],
   metals: prices.peekMetals(),
   rates: prices.peekRates() ?? { rates: FALLBACK_RATES, source: 'fallback', asOf: 0 },
   crypto: null,
   walletMoves: [],
+  isReadingWallets: false,
   primaryCcy: readPrimaryCcy(),
   isLoading: true,
   error: null,
@@ -82,8 +93,7 @@ export const usePortfolio = create<VaultState>((set, get) => ({
     await Promise.all([get().refreshPrices(), get().refreshWallets()])
   },
   refreshPrices: async () => {
-    const symbols = get()
-      .assets.flatMap((a) => (a.kind === 'crypto' ? [a.symbol] : []))
+    const symbols = get().assets.flatMap((a) => (a.kind === 'crypto' ? coinsOf(a).map((c) => c.symbol) : []))
     const [metals, rates, crypto] = await Promise.allSettled([
       prices.metals(),
       prices.rates(),
@@ -113,33 +123,46 @@ export const usePortfolio = create<VaultState>((set, get) => ({
     const chain = detectChain(address)
     if (!chain) throw new Error('unknown_address')
     if (get().assets.some((a) => a.kind === 'crypto' && a.address === address)) throw new Error('duplicate_address')
-    const qty = await fetchWalletBalance(chain, address)
+    const [qty, tokens] = await Promise.all([fetchWalletBalance(chain, address), readTokens(chain, address)])
     const { symbol, label } = CHAIN_INFO[chain]
     const wallet: CryptoAsset = {
-      id: '', kind: 'crypto', symbol, qty, address, chain, syncedAt: Date.now(),
+      id: '', kind: 'crypto', symbol, qty, tokens, address, chain, syncedAt: Date.now(),
       name: name?.trim() || `${label} ${address.slice(0, 4)}…${address.slice(-4)}`, ccy: 'USD', updatedAt: 0,
     }
     return (await get().saveAsset(wallet)) as CryptoAsset
   },
   refreshWallets: async () => {
+    if (get().isReadingWallets) return 0
     const wallets = get().assets.filter((a): a is CryptoAsset => a.kind === 'crypto' && !!a.address && !!a.chain)
-    const results = await Promise.allSettled(wallets.map(async (w) => {
-      const qty = await fetchWalletBalance(w.chain!, w.address!)
-      return qty === w.qty ? { ...w, syncedAt: Date.now() } : { ...w, qty, syncedAt: Date.now() }
-    }))
-    const fresh = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
-    results.forEach((r) => r.status === 'rejected' && console.warn('Wallet balance not refreshed', r.reason))
-    await Promise.all(fresh.map((w) => repo.upsert(w)))
-    const moves: WalletMove[] = fresh.flatMap((w) => {
-      const before = wallets.find((o) => o.id === w.id)?.qty ?? w.qty
-      const delta = w.qty - before
-      return Math.abs(delta) > MIN_WALLET_MOVE ? [{ id: w.id, name: w.name, symbol: w.symbol, delta, at: Date.now() }] : []
-    })
-    set((s) => ({
-      assets: s.assets.map((a) => fresh.find((w) => w.id === a.id) ?? a),
-      ...(moves.length ? { walletMoves: moves } : {}),
-    }))
-    return results.length - fresh.length
+    if (!wallets.length) return 0
+    set({ isReadingWallets: true })
+    try {
+      const results = await Promise.allSettled(wallets.map(async (w) => {
+        const [qty, tokens] = await Promise.all([fetchWalletBalance(w.chain!, w.address!), readTokens(w.chain!, w.address!, w.tokens)])
+        return { id: w.id, qty, tokens, syncedAt: Date.now() }
+      }))
+      const reads = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+      results.forEach((r) => r.status === 'rejected' && console.warn('Wallet balance not refreshed', r.reason))
+      // Merged onto the assets as they are now: one may have been renamed or removed while the chain was answering.
+      const fresh = get().assets.flatMap((a) => {
+        const read = reads.find((r) => r.id === a.id)
+        return read && a.kind === 'crypto' ? [{ ...a, ...read }] : []
+      })
+      const moves: WalletMove[] = fresh.flatMap((w) => {
+        const delta = w.qty - (wallets.find((o) => o.id === w.id)?.qty ?? w.qty)
+        return Math.abs(delta) > MIN_WALLET_MOVE ? [{ id: w.id, name: w.name, symbol: w.symbol, delta, at: Date.now() }] : []
+      })
+      set((s) => ({
+        assets: s.assets.map((a) => fresh.find((w) => w.id === a.id) ?? a),
+        ...(moves.length ? { walletMoves: moves } : {}),
+      }))
+      await Promise.all(fresh.map((w) => repo.upsert(w)))
+      const known = get().crypto?.prices ?? {}
+      if (fresh.some((w) => coinsOf(w).some((c) => !(c.symbol in known)))) await get().refreshPrices()
+      return results.length - reads.length
+    } finally {
+      set({ isReadingWallets: false })
+    }
   },
 }))
 

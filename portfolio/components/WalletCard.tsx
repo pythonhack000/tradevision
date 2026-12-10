@@ -76,6 +76,9 @@ export function WalletCard({ wallet, onClose }: Props) {
             <p data-money className="mt-5 text-[34px] font-semibold leading-none text-white tabular-nums">
               {wallet.qty.toLocaleString(LOCALE, { maximumFractionDigits: 6 })} <span className="text-[20px] text-mute">{wallet.symbol}</span>
             </p>
+            {(wallet.tokens ?? []).map((t) => (
+              <p key={t.symbol} data-money className="mt-1 text-[16px] text-white/80 tabular-nums">{t.qty.toLocaleString(LOCALE, { maximumFractionDigits: 6 })} <span className="text-mute">{t.symbol}</span></p>
+            ))}
             <p data-money className="mt-1.5 text-[14px] text-mute tabular-nums">{formatMoney(convert(usd, 'USD', primary, rates), primary)}</p>
 
             <section className="mt-6 grid gap-5 sm:grid-cols-[176px_1fr] items-start" aria-label={tr('Пополнить')}>

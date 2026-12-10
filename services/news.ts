@@ -52,10 +52,40 @@ export function parseNews(raw: unknown): News {
   return { calendar, crypto }
 }
 
+const SAVED_KEY = 'tb.news'
+/** Older than this, last visit's news is history rather than news. */
+const SAVED_MAX_AGE_MS = 24 * 60 * 60_000
+
+function saveNews(news: News): void {
+  try {
+    localStorage.setItem(SAVED_KEY, JSON.stringify({ at: Date.now(), news }))
+  } catch (error) {
+    console.warn('News not saved', error)
+  }
+}
+
+/** The news of the last visit, shown while the fresh ones load. */
+export function savedNews(now = Date.now()): News | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVED_KEY) ?? 'null') as { at?: number; news?: unknown } | null
+    return saved && typeof saved.at === 'number' && now - saved.at < SAVED_MAX_AGE_MS ? parseNews(saved.news) : null
+  } catch {
+    return null
+  }
+}
+
+/** The server answers with its last copy and refreshes it afterwards: past this age a newer one is on the way. */
+const SERVER_TTL_MS = 20 * 60_000
+export const isNewsStale = (news: News, now = Date.now()): boolean => Boolean(news.crypto && now - news.crypto.updatedAt > SERVER_TTL_MS)
+
+const FETCH_TIMEOUT_MS = 30_000
+
 export async function fetchNews(): Promise<News> {
-  const res = await fetch(NEWS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+  const res = await fetch(NEWS_URL, { method: 'POST', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), headers: { 'Content-Type': 'application/json' }, body: '{}' })
   if (!res.ok) throw new Error(`news_http_${res.status}`)
-  return parseNews(await res.json())
+  const news = parseNews(await res.json())
+  saveNews(news)
+  return news
 }
 
 const FX = /^(EUR|GBP|USD|JPY|AUD|NZD|CAD|CHF)(EUR|GBP|USD|JPY|AUD|NZD|CAD|CHF)$/
@@ -109,8 +139,8 @@ const NEWS_CACHE_MS = 5 * 60_000
 let cache: { at: number; promise: Promise<News> } | null = null
 
 /** One shared fetch for every screen; refetched after five minutes or after a failure. */
-export function loadNews(now = Date.now()): Promise<News> {
-  if (cache && now - cache.at < NEWS_CACHE_MS) return cache.promise
+export function loadNews(now = Date.now(), isForced = false): Promise<News> {
+  if (!isForced && cache && now - cache.at < NEWS_CACHE_MS) return cache.promise
   const promise = fetchNews().catch((error: unknown) => {
     cache = null
     throw error

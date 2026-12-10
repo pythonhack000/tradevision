@@ -25,6 +25,7 @@ import { clearIndicatorCaches } from './utils/indicators';
 import { exportChartWithMetadata } from './utils/chartExport';
 import FloatingDrawingToolbar, { DEFAULT_FAVORITES, FavoriteDrawingTool } from './components/FloatingDrawingToolbar';
 import { useHaptics } from './hooks/useHaptics';
+import { loadNews } from './services/news';
 import { CapitalView } from './portfolio/components/CapitalView';
 import { GraduationCap, Wallet, Newspaper } from './components/Icons';
 import { NewsView } from './components/news/NewsView';
@@ -48,6 +49,7 @@ import { AnimatePresence } from 'motion/react';
 
 /** Matches Tailwind's `sm` breakpoint: below it the AI panel is full screen. */
 const MOBILE_MAX_PX = 640;
+const NEWS_PRELOAD_MS = 2500;
 /** How far back a replay begins. */
 const REPLAY_START_BARS = 60;
 const WALLET_REFRESH_MS = 2 * 60 * 1000;
@@ -466,6 +468,12 @@ const App: React.FC = () => {
     useEffect(() => {
         if (lessonMessageId && window.innerWidth < MOBILE_MAX_PX) setMode('standard');
     }, [lessonMessageId]);
+    // Fetch the news ahead of time, once the chart has had its turn: the screen then opens full.
+    useEffect(() => {
+        const timer = setTimeout(() => { loadNews().catch((error: unknown) => console.warn('News not preloaded', error)); }, NEWS_PRELOAD_MS);
+        return () => clearTimeout(timer);
+    }, []);
+
     const [queuedPrompt, setQueuedPrompt] = useState<string | null>(null);
     const discussBriefing = () => {
         if (!briefing) return;

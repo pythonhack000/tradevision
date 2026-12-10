@@ -71,6 +71,12 @@
         .tb-private [data-money]:hover { filter: none; }
         .num { font-variant-numeric: tabular-nums; }
 
+        .tb-loading-line { position: relative; height: 2px; overflow: hidden; border-radius: 2px; background: rgb(255 255 255 / 0.08); }
+        .tb-loading-line::after { content: ''; position: absolute; inset: 0; width: 30%; border-radius: 2px; background: var(--tb-accent); animation: tb-loading 1.3s ease-in-out infinite; }
+        @keyframes tb-loading { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+        .tb-skeleton { animation: tb-skeleton 1.4s ease-in-out infinite; }
+        @keyframes tb-skeleton { 50% { opacity: 0.4; } }
+
         .tb-live-dot { animation: tb-live 1.4s ease-in-out infinite; }
         @keyframes tb-live { 50% { opacity: 0.3; } }
 

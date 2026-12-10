@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { detectChain, explorerUrl, fetchTransfers, fetchWalletBalance, hasTransferHistory } from './walletService'
+import { detectChain, explorerUrl, fetchTransfers, fetchWalletBalance, fetchWalletTokens, hasTransferHistory } from './walletService'
 
 describe('detectChain', () => {
   it('recognises each supported address shape', () => {
@@ -14,6 +14,26 @@ describe('detectChain', () => {
   it('rejects anything else', () => {
     expect(detectChain('hello')).toBeNull()
     expect(detectChain('0x123')).toBeNull()
+  })
+})
+
+describe('fetchWalletTokens', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const answer = (body: unknown, status = 200) => vi.fn().mockResolvedValue({ ok: status < 400, status, json: async () => body })
+
+  it('reads TRX next to the USDT', async () => {
+    vi.stubGlobal('fetch', answer({ data: [{ balance: 5_000_000 }] }))
+    expect(await fetchWalletTokens('tron', 'T')).toEqual([{ symbol: 'TRX', qty: 5 }])
+  })
+  it('reads USDT on TON, and nothing when the address never held it', async () => {
+    vi.stubGlobal('fetch', answer({ balance: '2500000' }))
+    expect(await fetchWalletTokens('ton', 'UQ')).toEqual([{ symbol: 'USDT', qty: 2.5 }])
+    vi.stubGlobal('fetch', answer({}, 404))
+    expect(await fetchWalletTokens('ton', 'UQ')).toEqual([])
+  })
+  it('asks both dollar tokens on Ethereum and drops empty ones', async () => {
+    vi.stubGlobal('fetch', answer({ result: '0x0' }))
+    expect(await fetchWalletTokens('eth', '0xde0B295669a9FD93d5F28D9Ec85E40f4cb697BAe')).toEqual([])
   })
 })
 

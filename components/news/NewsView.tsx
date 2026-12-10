@@ -4,12 +4,16 @@ import { LOCALE, tr } from '../../utils/i18n'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useTrading } from '../../portfolio/trading/tradingStore'
 import {
-  calendarDays, currenciesFor, DIRECTION_LABEL, fearGreedLabel, loadNews, nextImportant, scoreText, untilText,
+  calendarDays, currenciesFor, DIRECTION_LABEL, fearGreedLabel, isNewsStale, loadNews, nextImportant, savedNews, scoreText, untilText,
   type CalendarEvent, type Direction, type News,
 } from '../../services/news'
 import { moodInVoice, needsRewrite } from '../../services/newsVoice'
 
 const REFRESH_MS = 5 * 60_000
+/** The server is cooking a newer copy: ask again this often, this many times. */
+const STALE_RETRY_MS = 20_000
+const STALE_RETRIES = 3
+const SKELETON_ROWS = [72, 54, 83, 61, 46, 77, 58] as const
 const CLOCK_MS = 30_000
 const HEADLINES_SHOWN = 25
 
@@ -165,25 +169,66 @@ function CryptoTab({ news, now, onAskLilith }: { news: News['crypto']; now: numb
   )
 }
 
+/** A thin running line and a word: something is happening, even when the old news are already on screen. */
+function LoadingLine({ isFirst }: { isFirst: boolean }) {
+  return (
+    <div role="status" className="mb-6">
+      <div className="tb-loading-line" aria-hidden="true" />
+      <p className={isFirst ? 'tb-hand mt-4 text-[26px] leading-tight' : 'mt-2 text-[12px] text-[var(--text-secondary)]'}>
+        {isFirst ? tr('Гружу новости…') : tr('Обновляю новости…')}
+      </p>
+    </div>
+  )
+}
+
+/** The rows the news will fill. */
+function NewsSkeleton() {
+  return (
+    <ul aria-hidden="true" className="divide-y divide-white/[0.06]">
+      {SKELETON_ROWS.map((width, i) => (
+        <li key={width} className="tb-skeleton flex items-center gap-3 py-3.5" style={{ animationDelay: `${i * 90}ms` }}>
+          <span className="h-3 w-11 rounded bg-white/10" />
+          <span className="h-2 w-2 rounded-full bg-white/10" />
+          <span className="h-3 w-9 rounded bg-white/10" />
+          <span className="h-3 rounded bg-white/10" style={{ width: `${width * 0.6}%` }} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function NewsView({ currentSymbol, onAskLilith }: NewsViewProps) {
   const positions = useTrading((s) => s.positions)
   const [tab, setTab] = useState<Tab>('calendar')
-  const [news, setNews] = useState<News | null>(null)
+  const [news, setNews] = useState<News | null>(savedNews)
+  const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [now, setNow] = useState(Date.now)
 
   useEffect(() => {
     let isActive = true
-    const load = () => loadNews()
-      .then((n) => { if (isActive) { setNews(n); setError(null) } })
-      .catch((e: unknown) => {
+    let retry: ReturnType<typeof setTimeout> | undefined
+    const load = (triesLeft = STALE_RETRIES, isForced = false): Promise<void> => {
+      setIsLoading(true)
+      clearTimeout(retry)
+      return loadNews(Date.now(), isForced).then((n) => {
+        if (!isActive) return
+        setNews(n)
+        setError(null)
+        const isCooking = isNewsStale(n) && triesLeft > 0
+        setIsLoading(isCooking)
+        if (isCooking) retry = setTimeout(() => void load(triesLeft - 1, true), STALE_RETRY_MS)
+      }).catch((e: unknown) => {
         console.warn('News load failed', e)
-        if (isActive) setError(tr('Новости не загрузились. Проверь интернет, я попробую ещё раз через пять минут.'))
+        if (!isActive) return
+        setIsLoading(false)
+        setError(tr('Новости не загрузились. Проверь интернет, я попробую ещё раз через пять минут.'))
       })
+    }
     void load()
-    const refresh = setInterval(load, REFRESH_MS)
+    const refresh = setInterval(() => void load(), REFRESH_MS)
     const clock = setInterval(() => setNow(Date.now()), CLOCK_MS)
-    return () => { isActive = false; clearInterval(refresh); clearInterval(clock) }
+    return () => { isActive = false; clearTimeout(retry); clearInterval(refresh); clearInterval(clock) }
   }, [])
 
   const watched = useMemo(
@@ -207,7 +252,8 @@ export function NewsView({ currentSymbol, onAskLilith }: NewsViewProps) {
           </div>
         </header>
         {error && <p role="alert" className="mb-4 text-sm text-[var(--accent-red)]">{error}</p>}
-        {!news && !error && <p className="text-sm text-[var(--text-secondary)]">{tr('Гружу новости…')}</p>}
+        {isLoading && <LoadingLine isFirst={!news} />}
+        {!news && isLoading && <NewsSkeleton />}
         {news && tab === 'calendar' && <CalendarTab events={news.calendar} watched={watched} now={now} />}
         {news && tab === 'crypto' && <CryptoTab news={news.crypto} now={now} onAskLilith={onAskLilith} />}
       </div>

@@ -38,6 +38,8 @@ export function CapitalAside({ onAddWallet, onFind }: Props) {
   const assets = usePortfolio((s) => s.assets)
   const primary = usePortfolio((s) => s.primaryCcy)
   const { byKind, totalUsd, prices, rates, heat } = useNetWorth()
+  const isReading = usePortfolio((s) => s.isReadingWallets)
+  const refreshWallets = usePortfolio((s) => s.refreshWallets)
   const [openId, setOpenId] = useState<string | null>(null)
   const close = useCallback(() => setOpenId(null), [])
   const open = assets.find((a): a is CryptoAsset => a.id === openId && a.kind === 'crypto') ?? null
@@ -53,7 +55,8 @@ export function CapitalAside({ onAddWallet, onFind }: Props) {
   return (
     <aside className="space-y-10">
       <LeatherWallet cards={cards} totalText={money(cards.reduce((sum, c) => sum + c.usd, 0))} money={money}
-        onOpen={(w) => setOpenId(w.id)} onFind={(a: Asset) => onFind(a.kind)} onAdd={onAddWallet} />
+        onOpen={(w) => setOpenId(w.id)} onFind={(a: Asset) => onFind(a.kind)} onAdd={onAddWallet}
+        isReading={isReading} onRefresh={() => void refreshWallets()} />
 
       {kinds.length > 0 && (
         <section aria-label={tr('Из чего собрано')}>

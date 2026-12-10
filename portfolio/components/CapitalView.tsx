@@ -20,6 +20,7 @@ import { ChalkTotal } from './ChalkTotal'
 import { HoldingsList } from './HoldingsList'
 import { TradingSection } from './TradingSection'
 
+const REFRESH_MS = 60_000
 const LOSS_ALERT_PCT = 0.03
 const LOSS_KEY = 'tb.portfolio.lossDay'
 const RANGES = [
@@ -64,7 +65,7 @@ function say(r: Remark): string {
 
 export function CapitalView({ onAskLilith }: { onAskLilith: (prompt: string) => void }) {
   const { totalUsd, byKind, rates, missing } = useNetWorth()
-  const { init, isLoading, error, assets, crypto, primaryCcy, setPrimaryCcy } = usePortfolio()
+  const { init, refreshWallets, refreshPrices, isLoading, error, assets, crypto, primaryCcy, setPrimaryCcy } = usePortfolio()
   const isHidden = usePrivacy((s) => s.isHidden)
   const togglePrivacy = usePrivacy((s) => s.toggle)
   const [history, setHistory] = useState<Snapshot[]>(readSnapshots)
@@ -88,6 +89,15 @@ export function CapitalView({ onAskLilith }: { onAskLilith: (prompt: string) => 
   const past = day === null ? null : days[day] ?? null
 
   useEffect(() => { void init() }, [init])
+  // Money that arrives while the screen is open shows up by itself.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (document.hidden) return
+      void refreshWallets()
+      void refreshPrices()
+    }, REFRESH_MS)
+    return () => clearInterval(timer)
+  }, [refreshWallets, refreshPrices])
   useEffect(() => {
     if (isLoading || !hasAssets) return
     const next = recordSnapshot(totalUsd)

@@ -5,7 +5,7 @@ import { runChain } from '../ai/chain.ts'
 import { coolProvider, coolingProviders, countUsage } from '../ai/memoryStore.ts'
 import { LIMITS } from '../ai/limits.ts'
 import { sql } from '../db.ts'
-import { cached } from './cache.ts'
+import { cached, cachedFast } from './cache.ts'
 import { CALL_HORIZON_MS, isCallDue, isHit, newsScore, type NewsScore } from './score.ts'
 import { mergeHeadlines, parseFeed, type Headline } from './rss.ts'
 import { moodMessages, parseFearGreed, parseMood, type FearGreed, type Mood } from './mood.ts'
@@ -128,5 +128,5 @@ async function loadCrypto(): Promise<CryptoNews | null> {
 }
 
 export function getCryptoNews(): Promise<CryptoNews | null> {
-  return cached('crypto_news', CRYPTO_TTL_MS, loadCrypto)
+  return cachedFast('crypto_news', CRYPTO_TTL_MS, loadCrypto)
 }
