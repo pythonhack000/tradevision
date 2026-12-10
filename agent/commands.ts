@@ -202,7 +202,7 @@ export function stripCommands(text: string): string {
     // "it bounces — [tag]." leaves a dash hanging before the full stop.
     .replace(/\s*[—–:-]\s+(?=[.!?](?:\s|$))/g, '')
     .replace(/[ \t]+[—–][ \t]*$/gm, '')
-    .replace(/\s+(?=[.!?](?:\s|$))/g, '')
+    .replace(/\s+(?=[.,!?](?:\s|$))/g, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 }

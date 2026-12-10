@@ -4,7 +4,6 @@ import {
   Search, ChevronDown, CandlestickChart, Camera, TrendingUp
 } from './Icons';
 import { Logo } from './Logo';
-import { RadioPlayer } from '../portfolio/components/RadioPlayer';
 import { Timeframe, ChartType } from '../types';
 
 interface TopBarProps {
@@ -158,7 +157,6 @@ const TopBar: React.FC<TopBarProps> = ({
       <div className="flex-grow"></div>
 
       <div className="flex items-center space-x-1 sm:space-x-2">
-        <RadioPlayer />
         {isChartVisible && (
           <>
             <button onClick={onScreenshot} className="p-2 rounded hover:bg-[#252525] text-[var(--text-secondary)] hover:text-white hidden sm:block" title={tr('Скриншот (Ctrl+Shift+S)')}><Camera className="h-5 w-5" /></button>

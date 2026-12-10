@@ -2,6 +2,7 @@ import type { CandleData } from '../types'
 import { BOARD_WORDS, type BoardWord } from '../locales/boardWords'
 import { LANG, VOICE } from '../utils/i18n'
 import { parseCommands, type AgentCommand } from './commands'
+import { firstPrice } from './localAgent'
 import { atr } from './noise'
 import { atMarketScale } from './priceScale'
 
@@ -258,7 +259,16 @@ export function tidyBoard(text: string, candles: readonly CandleData[], trend: T
 const ASKS_FOR_ALERT = /алерт|оповест|уведом|сообщи|предупред|напомни|дай знать|alert|notify|remind|let me know|tell me when/i
 const ALERT_TAG = /\[ALERT:(?:ABOVE|BELOW):[^\]\n]*\]/gi
 
-/** Alerts ring on the person's phone, so the model may set them only when asked to. */
-export function dropUnaskedAlerts(reply: string, question: string): string {
-  return ASKS_FOR_ALERT.test(question) ? reply : reply.replace(ALERT_TAG, '')
+export const asksForAlert = (question: string): boolean => ASKS_FOR_ALERT.test(question)
+
+/** A price further from the market than this many times is a timeframe or a count, not an alert. */
+const ALERT_RATIO = 3
+
+/** Alerts ring on the person's phone: none unless asked for, and the one asked for is set even if the model forgot. */
+export function settleAlerts(reply: string, question: string, market: number): string {
+  if (!asksForAlert(question)) return reply.replace(ALERT_TAG, '')
+  const price = firstPrice(question)
+  const isMissing = !reply.match(ALERT_TAG) && !/сними|снять|убери|удали|remove|delete|cancel/i.test(question)
+  if (!isMissing || price === null || price > market * ALERT_RATIO || price < market / ALERT_RATIO) return reply
+  return `${reply}\n[ALERT:${price > market ? 'ABOVE' : 'BELOW'}:${price}]`
 }

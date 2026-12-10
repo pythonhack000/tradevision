@@ -6,7 +6,7 @@
  * knowledge-base-backed Settings view for provider config and reference material.
  */
 
-import { boardContext, dropUnaskedAlerts, tidyBoard } from '../agent/board';
+import { asksForAlert, boardContext, settleAlerts, tidyBoard } from '../agent/board';
 import { boardReply } from '../agent/boardReply';
 import { correctionRequest, directionProblem } from '../agent/direction';
 import { tr } from '../utils/i18n';
@@ -786,7 +786,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
         candles: chartData?.slice(-100),
       };
 
-      const aiMessages: AIMessage[] = [{ role: 'system', content: systemPrompt }];
+      const aiMessages: AIMessage[] = [{ role: 'system', content: asksForAlert(messageText) ? `${systemPrompt}\n\nЧЕЛОВЕК ПРОСИТ АЛЕРТ: поставь его тегом [ALERT:...], не отказывай.` : systemPrompt }];
       for (const msg of messages.slice(-HISTORY_MESSAGES)) aiMessages.push({ role: msg.role as 'user' | 'assistant', content: msg.content });
       aiMessages.push({ role: 'user', content: messageText });
 
@@ -817,7 +817,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
 
       // The built-in analyzer draws exactly what the backtest measured; only the model's hand is corrected.
       const drawn = response.provider === 'local' || !chartData?.length ? response.text : tidyBoard(response.text, chartData, analysis?.trend.direction);
-      response = { ...response, text: dropUnaskedAlerts(drawn, messageText) };
+      response = { ...response, text: settleAlerts(drawn, messageText, currentPrice) };
 
       const lessonSteps = parseLesson(stripEmoji(response.text));
       const assistantMsg: AIChatMessage = {

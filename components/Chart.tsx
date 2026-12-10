@@ -26,16 +26,16 @@ import { strokeFreehand } from '../utils/freehand';
 import { indexAtTime, timeAtIndex } from '../utils/chartTime';
 import { prependedCount } from '../services/history';
 import { axisCountdown } from '../utils/countdown';
-import { aiPriceRange, hasPoints, isAiDrawing } from '../agent/drawings';
-import { COIN_NOTE, NOISE_NOTE } from '../agent/noise';
+import { hasPoints, isAiDrawing } from '../agent/drawings';
+import { AiLayer, isLayered } from '../utils/aiLayer';
 import { formatPrice } from '../agent/format';
 
 /** Muted chalk for the noise note, so it reads as a caveat under the target, not a second target. */
-/** Closest a handwritten label sits to the top or bottom of the plot. */
-const LABEL_EDGE_PX = 20;
-const CHALK_TEXT = '#eeede6';
-const NOISE_NOTE_COLOR = 'rgba(238,237,230,0.6)';
-import { drawChalkCircle, drawChalkPolyline, drawProjection, drawTag, labelAlpha, stackLabels, TAG_GAP, type Pt } from '../utils/aiShapes';
+const DEFAULT_RIGHT_OFFSET = 20;
+/** Width kept free right of the last candle for a forecast, and the most bars that may take. */
+const AI_ROOM_PX = 280;
+const AI_ROOM_MAX_BARS = 90;
+import { drawTag, stackLabels, TAG_GAP, type Pt } from '../utils/aiShapes';
 
 interface ChartProps {
   data: CandleData[];
@@ -116,6 +116,7 @@ const Chart: React.FC<ChartProps> = ({
 }) => {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const aiLayerRef = useRef<AiLayer | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<"Candlestick" | "Area" | "Line"> | null>(null);
   const volumeSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
@@ -221,9 +222,6 @@ const Chart: React.FC<ChartProps> = ({
   /** First candle time of the last data set, to keep the view still when older candles are prepended. */
   const firstTimeRef = useRef<number | undefined>(undefined);
 
-  /** Latest drawings for callbacks the chart library keeps, like autoscale. */
-  const drawingsRef = useRef(drawings);
-  drawingsRef.current = drawings;
 
   /** Bar times, built once per data change: freehand strokes map hundreds of points every frame. */
   const barTimes = useMemo(() => data.map(c => c.time), [data]);
@@ -341,8 +339,6 @@ const Chart: React.FC<ChartProps> = ({
   /** The countdown box sits this far below the live price line, clear of the price label, px. */
   const COUNTDOWN_OFFSET_PX = 10;
   const COUNTDOWN_HEIGHT_PX = 18;
-  /** AI shapes count for autoscale only within this factor of the candle range. */
-  const AI_RANGE_MAX_RATIO = 1.5;
   /** A projection younger than this was just drawn by the AI and should be scrolled into view. */
   const FRESH_PROJECTION_MS = 5000;
   /** Older history starts loading once the view is this close to the first loaded candle. */
@@ -384,7 +380,7 @@ const Chart: React.FC<ChartProps> = ({
       timeScale: { 
         borderColor: boardColor('--border-color', '#1e1e1e'), 
         timeVisible: true, 
-        rightOffset: 20, 
+        rightOffset: DEFAULT_RIGHT_OFFSET, 
         secondsVisible: false, 
         shiftVisibleRangeOnNewBar: true,
         allowShiftVisibleRangeOnWhitespaceReplacement: true,
@@ -477,20 +473,9 @@ const Chart: React.FC<ChartProps> = ({
     else newSeries = chartRef.current.addSeries(CandlestickSeries, { upColor: '#ffffff', downColor: '#666666', borderUpColor: '#ffffff', borderDownColor: '#666666', wickUpColor: '#ffffff', wickDownColor: '#666666' });
     
     seriesRef.current = newSeries;
-    // Autoscale covers the AI's levels and targets too: a support under the candles or a projection
-    // target above them used to fall off the screen.
-    newSeries.applyOptions({
-        autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
-            const base = original();
-            const ai = aiPriceRange(drawingsRef.current);
-            if (!base?.priceRange || !ai) return base;
-            // Shapes far off the candles belong to another symbol or a mistake: never squash the chart for them.
-            const { minValue, maxValue } = base.priceRange;
-            if (ai.min < minValue / AI_RANGE_MAX_RATIO || ai.max > maxValue * AI_RANGE_MAX_RATIO) return base;
-            return { ...base, priceRange: { minValue: Math.min(base.priceRange.minValue, ai.min), maxValue: Math.max(base.priceRange.maxValue, ai.max) } };
-        },
-    });
-    
+    aiLayerRef.current = new AiLayer(formatAxisPrice);
+    newSeries.attachPrimitive(aiLayerRef.current);
+
     chartRef.current.subscribeCrosshairMove((param) => {
         try {
             if (param.time && param.seriesData && param.seriesData.get(newSeries)) {
@@ -1157,6 +1142,10 @@ const Chart: React.FC<ChartProps> = ({
       shownLength.current = data.length;
   }, [data.length]);
 
+  useEffect(() => {
+      aiLayerRef.current?.update(drawings, alerts ?? [], barTimes);
+  }, [drawings, alerts, barTimes, chartType]);
+
   // Fresh AI shapes must be seen: fit the price scale to them, and bring the future into view for a path.
   const shownProjection = useRef<string | null>(null);
   useEffect(() => {
@@ -1166,7 +1155,12 @@ const Chart: React.FC<ChartProps> = ({
       // New AI shapes: refit the price scale so all of them are on screen, and show the future for a path.
       chartRef.current?.priceScale('right').applyOptions({ autoScale: true });
       if (drawings.some(d => d.tool === 'aiPath' && d.createdAt && Date.now() - d.createdAt < FRESH_PROJECTION_MS)) {
-          chartRef.current?.timeScale().scrollToRealTime();
+          const scale = chartRef.current?.timeScale();
+          if (!scale) return;
+          // Empty room on the right for the arrow and the words, whatever the zoom.
+          const bars = Math.ceil(AI_ROOM_PX / scale.options().barSpacing);
+          scale.applyOptions({ rightOffset: Math.min(AI_ROOM_MAX_BARS, Math.max(DEFAULT_RIGHT_OFFSET, bars)) });
+          scale.scrollToRealTime();
       }
   }, [drawings]);
 
@@ -1225,29 +1219,6 @@ const Chart: React.FC<ChartProps> = ({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, view.width, view.height);
 
-      alerts?.forEach(a => {
-           if (!a.isActive) return;
-           const y = seriesRef.current!.priceToCoordinate(a.targetPrice);
-           if (y) {
-               const accent = accentHex();
-               ctx.save();
-               // A tag by the price scale, not a line across the candles: an alert is a bell, not a level.
-               const right = view.width - (chartRef.current?.priceScale('right').width() ?? 0);
-               const text = tr('алерт {0} {1}', a.condition === 'above' ? '↑' : '↓', formatPrice(a.targetPrice));
-               ctx.font = '600 12px Inter, sans-serif';
-               const width = ctx.measureText(text).width + 16;
-               ctx.strokeStyle = accent; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
-               ctx.beginPath(); ctx.moveTo(right - width - 48, y); ctx.lineTo(right, y); ctx.stroke();
-               ctx.setLineDash([]);
-               ctx.fillStyle = accent;
-               ctx.beginPath(); ctx.roundRect(right - width, y - 11, width, 22, 6); ctx.fill();
-               ctx.fillStyle = '#0a0a0a';
-               ctx.textBaseline = 'middle';
-               ctx.fillText(text, right - width + 8, y + 0.5);
-               ctx.restore();
-           }
-      });
-
       // Live brush preview — pixel-space path, drawn directly while dragging
       if (isDrawing && activeTool === 'brush' && brushPathRef.current.length > 1) {
           ctx.save();
@@ -1256,7 +1227,8 @@ const Chart: React.FC<ChartProps> = ({
           ctx.restore();
       }
 
-      const allDrawings = [...drawings];
+      // Lilith's shapes are drawn by the chart itself (utils/aiLayer.ts).
+      const allDrawings = drawings.filter(d => !isLayered(d));
       const tempDrawing = tempDrawingRef.current;
       if (isDrawing && tempDrawing && dragState?.initialStart && dragState?.initialEnd && activeTool !== 'brush') {
           // Render temp drawing while dragging to create
@@ -1324,8 +1296,7 @@ const Chart: React.FC<ChartProps> = ({
           ctx.lineWidth = style.lineWidth;
           ctx.setLineDash(style.lineStyle === 1 ? [5, 5] : style.lineStyle === 2 ? [2, 2] : []);
 
-          // The projection shows selection by its corner handles; a glow boxed its translucent cone.
-          if ((isSelected || isHovered) && d.tool !== 'aiPath') {
+          if (isSelected || isHovered) {
               ctx.shadowColor = style.lineColor;
               ctx.shadowBlur = 10;
           }
@@ -1336,8 +1307,6 @@ const Chart: React.FC<ChartProps> = ({
                   const ex = p1.x + (p2.x - p1.x) * animProgress;
                   const ey = p1.y + (p2.y - p1.y) * animProgress;
                   chalkStroke(ctx, p1.x, p1.y, ex, ey, style.lineColor, style.lineWidth);
-              } else if (isAiDrawing(d)) {
-                  drawChalkPolyline(ctx, [p1, p2], style.lineColor, style.lineWidth);
               } else {
                   ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
               }
@@ -1365,25 +1334,7 @@ const Chart: React.FC<ChartProps> = ({
               }
 
           } else if (d.tool === 'horizontal') {
-              if (isAiDrawing(d)) {
-                  // From the first touch to the axis, with a dot on every touch: the line shows why it is there.
-                  const from = Math.max(0, Math.min(p1.x, view.width - rightGutter));
-                  // Before the first touch the line is a hint, so scrolling back never loses the level.
-                  ctx.save();
-                  ctx.globalAlpha = 0.55 * animProgress; ctx.lineWidth = 1; ctx.setLineDash([3, 5]);
-                  ctx.beginPath(); ctx.moveTo(0, p1.y); ctx.lineTo(from, p1.y); ctx.stroke();
-                  ctx.restore();
-                  const to = from + (view.width - rightGutter - from) * animProgress;
-                  drawChalkPolyline(ctx, [{ x: from, y: p1.y }, { x: (from + to) / 2, y: p1.y }, { x: to, y: p1.y }], style.lineColor, style.lineWidth);
-                  ctx.fillStyle = style.lineColor;
-                  d.touches?.forEach(t => {
-                      const at = toPixel(t.time, t.price);
-                      if (!at || at.x > to) return;
-                      ctx.beginPath(); ctx.arc(at.x, at.y, 4, 0, Math.PI * 2); ctx.fill();
-                  });
-              } else {
-                  ctx.moveTo(0, p1.y); ctx.lineTo(view.width, p1.y); ctx.stroke();
-              }
+              ctx.moveTo(0, p1.y); ctx.lineTo(view.width, p1.y); ctx.stroke();
           } else if (d.tool === 'vertical') {
               ctx.moveTo(p1.x, 0); ctx.lineTo(p1.x, view.height); ctx.stroke();
           } else if (d.tool === 'fibonacci') {
@@ -1445,12 +1396,6 @@ const Chart: React.FC<ChartProps> = ({
                ctx.closePath();
                if (style.fillEnabled !== false) { ctx.fillStyle = hexToRgba(style.fillColor, style.fillOpacity ?? 0.2); ctx.fill(); }
                ctx.stroke();
-          } else if (d.tool === 'aiPath') {
-               // Scenario path: drawn leg by leg into the future, arrowhead once it lands.
-               const pts = (d.points || []).map(pt => toExactPixel(pt.time, pt.price)).filter(pt => pt !== null) as Pt[];
-               drawProjection(ctx, pts, animProgress, style.lineColor, style.lineWidth);
-          } else if (d.tool === 'aiCircle') {
-               drawChalkCircle(ctx, p1, AI_CIRCLE_RX, AI_CIRCLE_RY, animProgress, style.lineColor, style.lineWidth);
           } else if (d.tool === 'brush') {
                const pts = (d.points || []).map(pt => toExactPixel(pt.time, pt.price)).filter(pt => pt !== null) as { x: number, y: number }[];
                if (pts.length > 1) strokeFreehand(ctx, pts, ctx.lineWidth);
@@ -1682,68 +1627,23 @@ const Chart: React.FC<ChartProps> = ({
                   ctx.fillStyle = 'white'; ctx.strokeStyle = accentHex(); ctx.lineWidth = 2;
                   ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
               };
-              if (d.tool === 'aiPath') {
-                  (d.points ?? []).forEach(pt => {
-                      const px = toExactPixel(pt.time, pt.price);
-                      if (px) drawAnchor(px.x, px.y);
-                  });
-              } else if (!hasPoints(d)) {
+              if (!hasPoints(d)) {
                   drawAnchor(p1.x, p1.y);
                   drawAnchor(p2.x, p2.y);
               }
           }
       });
 
-      // AI labels go last so no shape covers the words, and are stacked so no two overlap.
-      // They end at the plot's right edge: past it the price scale covers them.
+      // Labels go last so no shape covers the words, and are stacked so no two overlap.
       const plotRight = view.width - rightGutter;
-      const plotBottom = view.height - bottomGutter;
-      /** A label whose price is off the screen waits at that edge with an arrow instead of vanishing. */
-      const keepInView = (y: number) =>
-          y < LABEL_EDGE_PX ? { y: LABEL_EDGE_PX, arrow: '↑ ' } : y > plotBottom - LABEL_EDGE_PX ? { y: plotBottom - LABEL_EDGE_PX, arrow: '↓ ' } : { y, arrow: '' };
-      const tags: { text: string; x: number; y: number; color: string; alpha: number; align: 'left' | 'right' }[] = [];
-      allDrawings.forEach(d => {
-          if (!d.label && d.tool !== 'aiPath') return;
-          const p1 = toPixel(d.start.time, d.start.price);
-          const p2 = toPixel(d.end.time, d.end.price);
-          if (!p1 || !p2) return;
-          const duration = CHALK_DURATION[d.tool];
-          const progress = d.animate && d.createdAt && duration ? Math.min(1, (Date.now() - d.createdAt) / duration) : 1;
-          const alpha = labelAlpha(progress);
-          // Words in chalk, the forecast in the accent: the shapes themselves are already in colour.
-          const color = d.tool === 'aiPath' || !isAiDrawing(d) ? d.style?.lineColor ?? '#ffffff' : CHALK_TEXT;
-          const text = d.label ?? '';
-          if (d.tool === 'horizontal') {
-              const at = keepInView(p1.y - 14);
-              tags.push({ text: `${at.arrow}${text ? `${text} · ` : ''}${formatAxisPrice(d.start.price)}`, x: plotRight - 10, y: at.y, color, alpha, align: 'right' });
-          } else if (d.tool === 'rectangle') {
-              tags.push({ text, x: Math.min(p1.x, p2.x) + 6, y: Math.min(p1.y, p2.y) + 14, color: '#ffffff', alpha, align: 'left' });
-          } else if (d.tool === 'aiCircle') {
-              // The words belong to the circle: they leave the screen with it.
-              if (p1.x > plotRight || p1.x < 0) return;
-              tags.push({ text, x: p1.x + AI_CIRCLE_RX + 8, y: p1.y, color, alpha, align: 'left' });
-          } else if (d.tool === 'aiPath') {
-              // The answer to "where does price go": target price and move from now, on the arrow's tip.
-              const from = d.points?.[0]?.price ?? d.start.price;
-              const target = d.end.price;
-              const pct = from ? ((target - from) / from) * 100 : 0;
-              const move = `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
-              const end = toExactPixel(d.end.time, d.end.price) ?? p2;
-              const isRightEdge = end.x > plotRight - 220;
-              // The forecast scrolled away: its answer stays at the edge it left by.
-              if (end.x < 0) return;
-              const at = keepInView(end.y);
-              const tagX = Math.min(end.x, plotRight) + (isRightEdge ? -12 : 12);
-              tags.push({ text: `${at.arrow}${text ? `${text} · ` : ''}${formatAxisPrice(target)} (${move})${end.x > plotRight ? ' →' : ''}`, x: tagX, y: at.y, color, alpha, align: isRightEdge ? 'right' : 'left' });
-              // Honest by default: every forecast carries what the backtest says it is worth.
-              tags.push({ text: d.withinNoise ? NOISE_NOTE : COIN_NOTE, x: tagX, y: at.y + TAG_GAP, color: NOISE_NOTE_COLOR, alpha, align: isRightEdge ? 'right' : 'left' });
-          } else {
-              const isRightEdge = p2.x > plotRight - 180;
-              tags.push({ text, x: isRightEdge ? p2.x - 10 : p2.x + 10, y: p2.y - 14, color, alpha, align: isRightEdge ? 'right' : 'left' });
-          }
+      const tags = allDrawings.flatMap(d => {
+          const end = d.label ? toPixel(d.end.time, d.end.price) : null;
+          if (!d.label || !end) return [];
+          const isRightEdge = end.x > plotRight - 180;
+          return [{ text: d.label, x: isRightEdge ? end.x - 10 : end.x + 10, y: end.y - 14, color: d.style?.lineColor ?? '#ffffff', align: isRightEdge ? 'right' as const : 'left' as const }];
       });
       const stackedY = stackLabels(tags.map(t => t.y), TAG_GAP);
-      tags.forEach((t, k) => drawTag(ctx, t.text, t.x, stackedY[k], t.color, t.alpha, t.align, plotRight - 8));
+      tags.forEach((t, k) => drawTag(ctx, t.text, t.x, stackedY[k], t.color, 1, t.align, plotRight - 8));
       ctx.restore();
       axisMarks.forEach(mark => mark());
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CandleData } from '../types'
-import { boardContext, boardLevels, boardScenario, dropUnaskedAlerts, tidyBoard, touchesOf } from './board'
+import { boardContext, boardLevels, boardScenario, settleAlerts, tidyBoard, touchesOf } from './board'
 import { parseCommands } from './commands'
 
 /** A range between 100 and 120 that ends at 110: walls at the top and the floor. */
@@ -87,11 +87,17 @@ describe('boardScenario', () => {
   })
 })
 
-describe('dropUnaskedAlerts', () => {
+describe('settleAlerts', () => {
   const reply = 'Смотри. [ALERT:ABOVE:120:пробой] [ALERT:REMOVE:ALL]'
-  it('removes alerts nobody asked for', () => expect(dropUnaskedAlerts(reply, 'разбери график')).toBe('Смотри.  [ALERT:REMOVE:ALL]'))
+  it('removes alerts nobody asked for', () => expect(settleAlerts(reply, 'разбери график', 110)).toBe('Смотри.  [ALERT:REMOVE:ALL]'))
   it('keeps them when asked', () => {
-    expect(dropUnaskedAlerts(reply, 'Поставь алерты на эти уровни')).toBe(reply)
-    expect(dropUnaskedAlerts(reply, 'Set alerts on these levels')).toBe(reply)
+    expect(settleAlerts(reply, 'Поставь алерты на эти уровни', 110)).toBe(reply)
+    expect(settleAlerts(reply, 'Set alerts on these levels', 110)).toBe(reply)
+  })
+  it('sets the alert the person asked for when the model refused', () => {
+    expect(settleAlerts('Нет.', 'поставь алерт на 120', 110)).toContain('[ALERT:ABOVE:120]')
+    expect(settleAlerts('No.', 'alert at 100', 110)).toContain('[ALERT:BELOW:100]')
+    expect(settleAlerts('Ок', 'сними алерт 120', 110)).toBe('Ок')
+    expect(settleAlerts('Ок', 'алерт на 4h', 110)).toBe('Ок')
   })
 })
