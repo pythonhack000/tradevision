@@ -1,3 +1,4 @@
+import { tr } from '../../utils/i18n'
 import { useEffect } from 'react'
 import { motion } from 'motion/react'
 import { EASE, ENTER } from '../../portfolio/motion'
@@ -56,7 +57,7 @@ export function BriefingCard({ briefing, onDiscuss, onClose }: Props) {
     <div className="fixed inset-x-0 top-16 z-[80] flex justify-center px-4 pointer-events-none">
     <motion.section
       role="dialog"
-      aria-label="Брифинг"
+      aria-label={tr('Брифинг')}
       initial={{ opacity: 0, y: -12 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
@@ -80,10 +81,10 @@ export function BriefingCard({ briefing, onDiscuss, onClose }: Props) {
       </dl>
       <div className="mt-4 flex justify-end gap-2">
         <button type="button" data-sfx="back" onClick={onClose} className="h-8 px-3 rounded-lg text-[11px] text-white/50 hover:text-white">
-          Понятно
+          {tr('Понятно')}
         </button>
         <button type="button" data-sfx="open" onClick={onDiscuss} className="h-8 px-3 rounded-lg bg-white text-black text-[11px] font-medium hover:bg-white/90">
-          Обсудить с ИИ
+          {tr('Обсудить с ИИ')}
         </button>
       </div>
     </motion.section>

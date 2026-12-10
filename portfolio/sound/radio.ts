@@ -1,11 +1,12 @@
+import { tr } from '../../utils/i18n'
 import { soundUrl } from './sfx'
 import { createSynthRadio, type SynthRadio } from './synthRadio'
 import { loadOwnTracks, pickSource, removeOwnTrack, saveOwnTrack, trackProblem, type OwnTrack } from './ownTracks'
 
 export const STATIONS = [
-  { id: 'theme', label: 'Тема', file: 'radio-theme.mp3' },
+  { id: 'theme', label: tr('Тема'), file: 'radio-theme.mp3' },
   { id: 'welcome', label: 'Welcome', file: 'radio-welcome.mp3' },
-  { id: 'intro', label: 'Интро', file: 'radio-intro.mp3' },
+  { id: 'intro', label: tr('Интро'), file: 'radio-intro.mp3' },
   { id: 'store', label: '24/7', file: 'store-hum.mp3' },
 ] as const
 export type StationId = (typeof STATIONS)[number]['id']
@@ -189,7 +190,7 @@ async function startCurrent() {
   if (source === 'synth') {
     audio?.pause()
     if (!synth) {
-      setState({ isPlaying: false, error: 'Браузер не умеет играть звук' })
+      setState({ isPlaying: false, error: tr('Браузер не умеет играть звук') })
       return
     }
     synth.start(state.station)
@@ -208,7 +209,7 @@ async function startCurrent() {
     setState({ isPlaying: true, error: null })
   } catch (error) {
     console.warn('Radio could not start', error)
-    setState({ isPlaying: false, error: 'Браузер не дал включить звук, нажми ещё раз' })
+    setState({ isPlaying: false, error: tr('Браузер не дал включить звук, нажми ещё раз') })
   }
 }
 
@@ -239,7 +240,7 @@ export const radio = {
       await saveOwnTrack(id, { name: file.name, blob: file })
     } catch (error) {
       console.warn('Own track not saved', error)
-      setState({ error: 'Браузер не дал сохранить файл' })
+      setState({ error: tr('Браузер не дал сохранить файл') })
       return
     }
     forgetUrl(id)

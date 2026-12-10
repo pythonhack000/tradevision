@@ -1,8 +1,9 @@
+import { tr } from '../utils/i18n'
 export const ACCENTS = [
-  { id: 'sunset', label: 'Закат', hex: '#ff6a2b' },
-  { id: 'grove', label: 'Грув', hex: '#36c25a' },
-  { id: 'violet', label: 'Фиолет', hex: '#9b6bff' },
-  { id: 'gold', label: 'Золото', hex: '#e0b04a' },
+  { id: 'sunset', label: tr('Закат'), hex: '#ff6a2b' },
+  { id: 'grove', label: tr('Грув'), hex: '#36c25a' },
+  { id: 'violet', label: tr('Фиолет'), hex: '#9b6bff' },
+  { id: 'gold', label: tr('Золото'), hex: '#e0b04a' },
 ] as const
 export type AccentId = (typeof ACCENTS)[number]['id']
 

@@ -102,10 +102,12 @@ import {
   Waypoints,
   Triangle,
   Wallet,
-  Newspaper
+  Newspaper,
+  GraduationCap
 } from 'lucide-react';
 
 export {
+  GraduationCap,
   Newspaper,
   Wallet,
   TrendingUp,

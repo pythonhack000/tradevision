@@ -1,3 +1,4 @@
+import { tr } from '../../utils/i18n'
 import type { PrimaryCcy, Snapshot } from '../store'
 import { usePortfolio } from '../store'
 import { useNetWorth } from '../useNetWorth'
@@ -5,9 +6,9 @@ import { convert, formatMoney } from '../domain/money'
 import { periodChange, portfolioProfit } from '../domain/profit'
 
 const PERIODS = [
-  { days: 1, label: 'За день' },
-  { days: 7, label: 'За неделю' },
-  { days: 30, label: 'За месяц' },
+  { days: 1, label: tr('За день') },
+  { days: 7, label: tr('За неделю') },
+  { days: 30, label: tr('За месяц') },
 ] as const
 
 type Props = { history: readonly Snapshot[]; primary: PrimaryCcy }
@@ -32,22 +33,22 @@ export function ProfitSummary({ history, primary }: Props) {
   const isUp = profit.gainUsd >= 0
 
   return (
-    <section aria-label="Прибыль" className="mt-8 border-y border-[var(--border-color)] py-5">
+    <section aria-label={tr('Прибыль')} className="mt-8 border-y border-[var(--border-color)] py-5">
       {profit.tracked > 0 ? (
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <span className="text-sm text-[var(--text-secondary)]">{isUp ? 'Поднял' : 'В минусе на'}</span>
+          <span className="text-sm text-[var(--text-secondary)]">{isUp ? tr('Поднял') : tr('В минусе на')}</span>
           <span data-money className={`text-[clamp(28px,4vw,40px)] font-semibold tabular-nums ${isUp ? 'text-[var(--tb-money)]' : 'text-[var(--accent-red)]'}`}>
             {signed(profit.gainUsd, primary, rates)}
           </span>
           <span data-money className={`text-lg tabular-nums ${isUp ? 'text-[var(--tb-money)]' : 'text-[var(--accent-red)]'}`}>{pctText(profit.pct)}</span>
           <span data-money className="w-full text-sm tabular-nums text-[var(--text-secondary)]">
-            Вложил {formatMoney(convert(profit.investedUsd, 'USD', primary, rates), primary)}, сейчас это {formatMoney(convert(profit.worthUsd, 'USD', primary, rates), primary)}
-            {profit.tracked < profit.total && `. Учтено ${profit.tracked} из ${profit.total} активов: у остальных не указано «Вложил»`}
+            {tr('Вложил ')}{formatMoney(convert(profit.investedUsd, 'USD', primary, rates), primary)}{tr(', сейчас это ')}{formatMoney(convert(profit.worthUsd, 'USD', primary, rates), primary)}
+            {profit.tracked < profit.total && tr('. Учтено {0} из {1} активов: у остальных не указано «Вложил»', profit.tracked, profit.total)}
           </span>
         </div>
       ) : (
         <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-          Чтобы видеть, сколько ты поднял, укажи у активов, сколько в них вложил: кнопка «Изменить» у каждого актива ниже.
+          {tr('Чтобы видеть, сколько ты поднял, укажи у активов, сколько в них вложил: кнопка «Изменить» у каждого актива ниже.')}
         </p>
       )}
       {periods.length > 0 && (

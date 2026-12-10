@@ -1,3 +1,4 @@
+import { tr } from '../utils/i18n'
 import { formatPrice } from './format'
 
 /** Words for coins the built-in analyzer recognises, Russian and English. */
@@ -10,7 +11,7 @@ const COIN_WORDS: Record<string, string> = {
 }
 
 const TIMEFRAMES: Record<string, string> = { '1m': '1m', '5m': '5m', '15m': '15m', '1h': '1H', '4h': '4H', '1d': '1D' }
-const NOTE_TRIGGER = /^(запиши|запомни|заметка|в журнал|journal|note)[\s:,-]*/i
+const NOTE_TRIGGER = /^(запиши|запомни|заметка|в журнал|journal|note|write down)[\s:,-]*/i
 
 type Page = { symbol: string; price: number }
 
@@ -34,8 +35,8 @@ export function firstPrice(text: string): number | null {
 
 function noteReply(original: string, page: Page): string {
   const text = original.replace(NOTE_TRIGGER, '').replace(/[[\]]/g, '').trim()
-  if (!text) return 'Что записать? Напиши «запиши» и сам текст, например: «запиши: жду ретест 94к, стоп 92к».'
-  return `Записано в журнал по ${page.symbol} на цене ${formatPrice(page.price)}.\n\n[NOTE:${text}]`
+  if (!text) return tr('Что записать? Напиши «запиши» и сам текст, например: «запиши: жду ретест 94к, стоп 92к».')
+  return tr('Записано в журнал по {0} на цене {1}.\n\n[NOTE:{2}]', page.symbol, formatPrice(page.price), text)
 }
 
 function alertReply(lower: string, page: Page): string {
@@ -43,22 +44,22 @@ function alertReply(lower: string, page: Page): string {
   if (!price) {
     const above = page.price * 1.03
     const below = page.price * 0.97
-    return `Ставлю алерты на ±3% от цены:\n\n[ALERT:ABOVE:${above.toFixed(2)}]\n[ALERT:BELOW:${below.toFixed(2)}]`
+    return tr('Ставлю алерты на ±3% от цены:\n\n[ALERT:ABOVE:{0}]\n[ALERT:BELOW:{1}]', above.toFixed(2), below.toFixed(2))
   }
   const isAbove = /выше|above|пробь|пробит/.test(lower) || (!/ниже|below|упад/.test(lower) && price > page.price)
-  return `Алерт ${isAbove ? 'выше' : 'ниже'} ${formatPrice(price)}. Сработает со звуком, пока сайт открыт.\n\n[ALERT:${isAbove ? 'ABOVE' : 'BELOW'}:${price}]`
+  return tr('Алерт {0} {1}. Сработает со звуком, пока сайт открыт.\n\n[ALERT:{2}:{3}]', isAbove ? tr('выше') : tr('ниже'), formatPrice(price), isAbove ? 'ABOVE' : 'BELOW', price)
 }
 
 /** Turns the briefing the user forwarded into a short to-do list. */
 function briefingReply(original: string): string {
   const lines = original.split('\n')
   const todo: string[] = []
-  if (lines.some((l) => l.startsWith('Алерт:'))) todo.push('Сработавшие алерты: открой эти графики и реши, уровень ещё в игре или пора его снять.')
-  if (lines.some((l) => l.startsWith('Твой план:'))) todo.push('План в журнале: сверь с текущей ценой. Если цена прошла стоп, план мёртв, запиши новый.')
-  if (lines.some((l) => l.startsWith('Уровни:'))) todo.push('Ближайшие уровни: поставь алерты, чтобы не сидеть у графика.')
-  if (lines.some((l) => l.startsWith('Капитал:'))) todo.push('Капитал: если просел больше 3%, проверь, что тянет вниз, во вкладке «Капитал».')
-  if (todo.length === 0) return 'За время отсутствия ничего важного. Можно спокойно разобрать график.'
-  return `Что сделать сегодня:\n\n${todo.map((t, i) => `${i + 1}. ${t}`).join('\n')}\n\nДля живого разбора подключи провайдера ИИ в настройках.`
+  if (lines.some((l) => l.startsWith(tr('Алерт:')))) todo.push(tr('Сработавшие алерты: открой эти графики и реши, уровень ещё в игре или пора его снять.'))
+  if (lines.some((l) => l.startsWith(tr('Твой план:')))) todo.push(tr('План в журнале: сверь с текущей ценой. Если цена прошла стоп, план мёртв, запиши новый.'))
+  if (lines.some((l) => l.startsWith(tr('Уровни:')))) todo.push(tr('Ближайшие уровни: поставь алерты, чтобы не сидеть у графика.'))
+  if (lines.some((l) => l.startsWith(tr('Капитал:')))) todo.push(tr('Капитал: если просел больше 3%, проверь, что тянет вниз, во вкладке «Капитал».'))
+  if (todo.length === 0) return tr('За время отсутствия ничего важного. Можно спокойно разобрать график.')
+  return tr('Что сделать сегодня:\n\n{0}\n\nДля живого разбора подключи провайдера ИИ в настройках.', todo.map((t, i) => `${i + 1}. ${t}`).join('\n'))
 }
 
 /**
@@ -69,39 +70,39 @@ export function localAgentReply(original: string, system: string, page: Page): s
   const lower = original.toLowerCase().trim()
   const has = (re: RegExp) => re.test(lower)
 
-  if (lower.includes('пока меня не было')) return briefingReply(original)
+  if (lower.includes(tr('пока меня не было'))) return briefingReply(original)
   if (NOTE_TRIGGER.test(lower)) return noteReply(original, page)
   if (has(/алерт|оповест|уведоми|alert/) && !has(/убери|сними|удали|remove/)) return alertReply(lower, page)
-  if (has(/алерт|alert/) && has(/все|all/)) return 'Снимаю все алерты по символу.\n\n[ALERT:REMOVE:ALL]'
+  if (has(/алерт|alert/) && has(/все|all/)) return tr('Снимаю все алерты по символу.\n\n[ALERT:REMOVE:ALL]')
   if (has(/алерт|alert/)) {
     const price = firstPrice(lower)
-    return price ? `Снимаю алерт у ${formatPrice(price)}.\n\n[ALERT:REMOVE:${price}]` : 'Какой алерт снять? Назови цену или скажи «сними все алерты».'
+    return price ? tr('Снимаю алерт у {0}.\n\n[ALERT:REMOVE:{1}]', formatPrice(price), price) : tr('Какой алерт снять? Назови цену или скажи «сними все алерты».')
   }
-  if (has(/сотри|стереть|очисти график|clear/)) return 'Стираю свои рисунки.\n\n[CLEAR:AI]'
+  if (has(/сотри|стереть|очисти график|clear/)) return tr('Стираю свои рисунки.\n\n[CLEAR:AI]')
 
   const coin = Object.keys(COIN_WORDS).find((w) => new RegExp(`(^|[^a-zа-я])${w}`, 'i').test(lower))
-  if (coin && has(/открой|переключ|покажи|open|switch|график/)) {
+  if (coin && has(/открой|переключ|покажи|open|switch|show|график|chart/)) {
     const symbol = `${COIN_WORDS[coin]}USD`
-    return symbol === page.symbol ? `Уже на ${symbol}.` : `Открываю ${symbol}.\n\n[SYMBOL:${symbol}]`
+    return symbol === page.symbol ? tr('Уже на {0}.', symbol) : tr('Открываю {0}.\n\n[SYMBOL:{1}]', symbol, symbol)
   }
   const tf = Object.keys(TIMEFRAMES).find((t) => new RegExp(`\\b${t}\\b`).test(lower))
-  if (tf && has(/тайм|tf|переключ|поставь|покажи|^\d/)) return `Таймфрейм ${TIMEFRAMES[tf]}.\n\n[TF:${TIMEFRAMES[tf]}]`
+  if (tf && has(/тайм|tf|переключ|поставь|покажи|timeframe|switch|show|^\d/)) return tr('Таймфрейм {0}.\n\n[TF:{1}]', TIMEFRAMES[tf], TIMEFRAMES[tf])
 
-  if (has(/капитал|портфел|сколько у меня|net worth/)) {
+  if (has(/капитал|портфел|сколько у меня|net worth|capital|portfolio/)) {
     const capital = promptSection(system, 'КАПИТАЛ')
     return capital && capital !== '(активов нет)'
-      ? `Твой капитал по текущим ценам:\n\n${capital}`
-      : 'В капитале пусто. Скажи, например, «добавь 0.5 btc», или заведи активы во вкладке «Капитал».'
+      ? tr('Твой капитал по текущим ценам:\n\n{0}', capital)
+      : tr('В капитале пусто. Скажи, например, «добавь 0.5 btc», или заведи активы во вкладке «Капитал».')
   }
-  const addCrypto = lower.match(/добавь\s+([\d.,]+)\s*([a-zа-я]+)/i)
+  const addCrypto = lower.match(/(?:добавь|add)\s+([\d.,]+)\s*([a-zа-я]+)/i)
   if (addCrypto && COIN_WORDS[addCrypto[2]]) {
     const qty = Number(addCrypto[1].replace(',', '.'))
     const sym = COIN_WORDS[addCrypto[2]]
-    if (qty > 0) return `Добавляю в капитал ${qty} ${sym}.\n\n[ASSET:CRYPTO:${sym}:${qty}]`
+    if (qty > 0) return tr('Добавляю в капитал {0} {1}.\n\n[ASSET:CRYPTO:{2}:{3}]', qty, sym, sym, qty)
   }
-  if (has(/журнал|записи|что я писал/)) {
+  if (has(/журнал|записи|что я писал|journal|notes/)) {
     const notes = promptSection(system, 'ПОСЛЕДНИЕ ЗАПИСИ ЖУРНАЛА')
-    return notes && notes !== '(пусто)' ? `Последние записи:\n\n${notes}` : 'Журнал пуст. Скажи «запиши ...», и я внесу запись с ценой и временем.'
+    return notes && notes !== tr('(пусто)') ? tr('Последние записи:\n\n{0}', notes) : tr('Журнал пуст. Скажи «запиши ...», и я внесу запись с ценой и временем.')
   }
   return null
 }

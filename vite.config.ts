@@ -22,30 +22,21 @@ export default defineConfig(({ mode }) => {
         react(),
         VitePWA({
           registerType: 'autoUpdate',
-          includeAssets: ['favicon.ico', 'icons/*.png', 'robots.txt'],
+          includeAssets: ['icons/*.svg', 'icons/*.png', 'robots.txt'],
           manifest: {
-            name: 'TradeVision AI',
-            short_name: 'TradeVision',
-            description: 'AI-powered cryptocurrency and stock trading analysis platform',
-            theme_color: '#2962ff',
-            background_color: '#131722',
+            name: 'TradeBoard',
+            short_name: 'TradeBoard',
+            description: 'Trading charts with an AI teacher that draws on the board',
+            theme_color: '#0a0a0a',
+            background_color: '#0a0a0a',
             display: 'standalone',
             orientation: 'any',
-            scope: '/',
-            start_url: '/',
+            scope: '/tradevision/',
+            start_url: '/tradevision/',
             icons: [
-              {
-                src: '/icons/icon-192x192.png',
-                sizes: '192x192',
-                type: 'image/png',
-                purpose: 'maskable any'
-              },
-              {
-                src: '/icons/icon-512x512.png',
-                sizes: '512x512',
-                type: 'image/png',
-                purpose: 'maskable any'
-              }
+              { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+              { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+              { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
             ]
           },
           workbox: {

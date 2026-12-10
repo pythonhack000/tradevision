@@ -1,4 +1,5 @@
 
+import { LOCALE, tr } from '../utils/i18n';
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { 
     createChart, 
@@ -27,6 +28,7 @@ import { prependedCount } from '../services/history';
 import { axisCountdown } from '../utils/countdown';
 import { aiPriceRange, hasPoints, isAiDrawing } from '../agent/drawings';
 import { NOISE_NOTE } from '../agent/noise';
+import { formatPrice } from '../agent/format';
 
 /** Muted chalk for the noise note, so it reads as a caveat under the target, not a second target. */
 const NOISE_NOTE_COLOR = 'rgba(238,237,230,0.6)';
@@ -73,7 +75,7 @@ interface ChartProps {
 
 /** Stable default: a fresh [] each render re-ran the positions effect, which set state, forever. */
 const NO_POSITIONS: ChartPosition[] = [];
-const CHART_TYPE_LABEL: Record<string, string> = { Candlestick: 'Свечи', Area: 'Область', Line: 'Линия' };
+const CHART_TYPE_LABEL: Record<string, string> = { Candlestick: tr('Свечи'), Area: tr('Область'), Line: tr('Линия') };
 
 const Chart: React.FC<ChartProps> = ({ 
   data, 
@@ -329,7 +331,7 @@ const Chart: React.FC<ChartProps> = ({
       getComputedStyle(document.documentElement).getPropertyValue(token).trim() || fallback;
   /** Big prices read better without cents on the axis; small coins keep their decimals. */
   const formatAxisPrice = (p: number) =>
-      p.toLocaleString('ru-RU', { maximumFractionDigits: Math.abs(p) >= 1000 ? 0 : Math.abs(p) >= 1 ? 2 : 6 });
+      p.toLocaleString(LOCALE, { maximumFractionDigits: Math.abs(p) >= 1000 ? 0 : Math.abs(p) >= 1 ? 2 : 6 });
   /** Size of the chalk ring the AI draws around a candle, px. */
   const AI_CIRCLE_RX = 16;
   const AI_CIRCLE_RY = 22;
@@ -1217,7 +1219,7 @@ const Chart: React.FC<ChartProps> = ({
                ctx.setLineDash([]);
                ctx.font = '10px Inter, sans-serif';
                ctx.fillStyle = accent;
-               ctx.fillText(`алерт ${a.condition === 'above' ? '↑' : '↓'} ${a.targetPrice.toLocaleString('ru-RU')}`, 8, y - 4);
+               ctx.fillText(tr('алерт {0} {1}', a.condition === 'above' ? '↑' : '↓', a.targetPrice.toLocaleString(LOCALE)), 8, y - 4);
                ctx.restore();
            }
       });
@@ -1694,7 +1696,7 @@ const Chart: React.FC<ChartProps> = ({
           }
       });
       const stackedY = stackLabels(tags.map(t => t.y), TAG_GAP);
-      tags.forEach((t, k) => drawTag(ctx, t.text, t.x, stackedY[k], t.color, t.alpha, t.align));
+      tags.forEach((t, k) => drawTag(ctx, t.text, t.x, stackedY[k], t.color, t.alpha, t.align, plotRight - 8));
       ctx.restore();
       axisMarks.forEach(mark => mark());
 
@@ -1921,8 +1923,8 @@ const Chart: React.FC<ChartProps> = ({
             />
         )}
         
-        <div className="absolute top-2 sm:top-4 left-2 sm:left-4 z-20 pointer-events-none text-xs font-mono">
-             <h1 className="text-sm sm:text-base font-semibold text-white mb-0.5 sm:mb-1">{symbol} <span className="text-gray-500 hidden sm:inline">•</span> <span className="hidden sm:inline">{CHART_TYPE_LABEL[chartType] ?? chartType}</span> <span className="text-[var(--tb-accent)] tabular-nums">{data.length > 0 && data[data.length-1]?.close != null ? data[data.length-1].close.toFixed(2) : ''}</span></h1>
+        <div className="absolute top-2 sm:top-4 left-2 sm:left-4 z-20 pointer-events-none text-xs tabular-nums">
+             <h1 className="text-sm sm:text-lg font-semibold text-white mb-0.5 sm:mb-1">{symbol} <span className="hidden font-normal text-[var(--text-secondary)] sm:inline">{CHART_TYPE_LABEL[chartType] ?? chartType}</span> <span className="text-[var(--tb-accent)] tabular-nums">{data.length > 0 && data[data.length-1]?.close != null ? formatPrice(data[data.length-1].close) : ''}</span></h1>
              <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-6 mt-0.5 sm:mt-1">
                 {ohlc && (
                     <div className="flex space-x-2 sm:space-x-3 text-[10px] sm:text-[11px]">
@@ -1933,9 +1935,9 @@ const Chart: React.FC<ChartProps> = ({
                         <span className={`${ohlc.change >= 0 ? 'text-green-400' : 'text-red-400'}`}>{ohlc.change >= 0 ? '+' : ''}{ohlc.change.toFixed(2)}%</span>
                     </div>
                 )}
-                <div className="flex items-center gap-1 sm:gap-2 text-[10px] sm:text-xs bg-[#111] px-1.5 sm:px-2 py-0.5 rounded border border-[#333] w-fit">
-                    <span className="text-gray-500 text-[8px] sm:text-[10px]">Свеча закроется через</span>
-                    <span className={`font-mono ${timeLeft === '00:00' ? 'text-orange-400' : 'text-gray-300'}`}>{timeLeft}</span>
+                <div className="flex items-center gap-1 sm:gap-2 text-[11px] sm:text-xs w-fit">
+                    <span className="text-[var(--text-secondary)]">{tr('Свеча закроется через')}</span>
+                    <span className={`${timeLeft === '00:00' ? 'text-orange-400' : 'text-gray-300'}`}>{timeLeft}</span>
                 </div>
             </div>
             
@@ -1948,14 +1950,14 @@ const Chart: React.FC<ChartProps> = ({
                             onClick={onSell}
                             className="flex items-center gap-1.5 px-2.5 py-1 bg-red-600 hover:bg-red-500 text-white text-[11px] font-medium rounded transition-colors"
                         >
-                            <span>Продать</span>
+                            <span>{tr('Продать')}</span>
                             <span className="font-mono text-[10px] opacity-90">{currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         </button>
                         <button
                             onClick={onBuy}
                             className="flex items-center gap-1.5 px-2.5 py-1 bg-green-600 hover:bg-green-500 text-white text-[11px] font-medium rounded transition-colors"
                         >
-                            <span>Купить</span>
+                            <span>{tr('Купить')}</span>
                             <span className="font-mono text-[10px] opacity-90">{currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         </button>
                     </div>
@@ -1970,7 +1972,7 @@ const Chart: React.FC<ChartProps> = ({
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                         </svg>
-                        <span>Индикаторы</span>
+                        <span>{tr('Индикаторы')}</span>
                         <span className="text-gray-500 text-[10px]">
                             ({indicators.filter(i => i.active).length + 
                               (chartIndicatorSettings?.volumeProfile?.enabled ? 1 : 0) +
@@ -1989,7 +1991,7 @@ const Chart: React.FC<ChartProps> = ({
                             <div className="fixed inset-0 z-40" onClick={() => setShowActiveIndicatorsMenu(false)} />
                             <div className="absolute top-full left-0 mt-1 w-64 bg-[#0a0a0a] border border-[var(--border-color)] rounded-lg shadow-xl z-50 overflow-hidden">
                                 <div className="p-2 border-b border-[var(--border-color)] flex justify-between items-center">
-                                    <span className="text-xs text-gray-400">Активные индикаторы</span>
+                                    <span className="text-xs text-gray-400">{tr('Активные индикаторы')}</span>
                                     <button
                                         onClick={() => { setShowActiveIndicatorsMenu(false); setShowIndicatorsModal(true); }}
                                         className="text-[10px] text-[var(--accent-blue)] hover:text-white flex items-center gap-1"
@@ -1997,7 +1999,7 @@ const Chart: React.FC<ChartProps> = ({
                                         <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                                         </svg>
-                                        Добавить
+                                        {tr('Добавить')}
                                     </button>
                                 </div>
                                 <div className="max-h-[300px] overflow-y-auto">
@@ -2026,7 +2028,7 @@ const Chart: React.FC<ChartProps> = ({
                                         <div className="flex items-center justify-between px-3 py-2 hover:bg-[#1a1a1a] border-b border-[#1a1a1a]">
                                             <div className="flex items-center gap-2">
                                                 <div className="w-3 h-3 rounded bg-blue-500" />
-                                                <span className="text-xs text-white">Профиль объёма</span>
+                                                <span className="text-xs text-white">{tr('Профиль объёма')}</span>
                                             </div>
                                             {onChartIndicatorToggle && (
                                                 <button 
@@ -2086,7 +2088,7 @@ const Chart: React.FC<ChartProps> = ({
                                         <div className="flex items-center justify-between px-3 py-2 hover:bg-[#1a1a1a]">
                                             <div className="flex items-center gap-2">
                                                 <div className="w-3 h-3 rounded bg-amber-500" />
-                                                <span className="text-xs text-white">Объём</span>
+                                                <span className="text-xs text-white">{tr('Объём')}</span>
                                             </div>
                                             {onChartIndicatorToggle && (
                                                 <button 
@@ -2193,7 +2195,7 @@ const Chart: React.FC<ChartProps> = ({
                             <svg className="w-5 h-5 text-[var(--accent-blue)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                             </svg>
-                            Индикаторы
+                            {tr('Индикаторы')}
                         </h2>
                         <button 
                             onClick={() => setShowIndicatorsModal(false)}
@@ -2208,7 +2210,7 @@ const Chart: React.FC<ChartProps> = ({
                     <div className="p-4 overflow-y-auto flex-1 space-y-4">
                         {/* Moving Averages */}
                         <div>
-                            <h3 className="text-xs text-gray-500 font-semibold mb-2">Скользящие средние</h3>
+                            <h3 className="text-xs text-gray-500 font-semibold mb-2">{tr('Скользящие средние')}</h3>
                             <div className="space-y-2">
                                 {indicators.map(ind => (
                                     <div 
@@ -2253,7 +2255,7 @@ const Chart: React.FC<ChartProps> = ({
                         
                         {/* Chart Overlays */}
                         <div>
-                            <h3 className="text-xs text-gray-500 font-semibold mb-2">Поверх графика</h3>
+                            <h3 className="text-xs text-gray-500 font-semibold mb-2">{tr('Поверх графика')}</h3>
                             <div className="space-y-2">
                                 {/* Volume Profile */}
                                 <div className={`flex items-center justify-between p-3 rounded-lg border transition-all ${
@@ -2268,8 +2270,8 @@ const Chart: React.FC<ChartProps> = ({
                                             </svg>
                                         </div>
                                         <div>
-                                            <p className="text-white text-sm font-medium">Профиль объёма</p>
-                                            <p className="text-[10px] text-gray-500">Объём по ценовым уровням</p>
+                                            <p className="text-white text-sm font-medium">{tr('Профиль объёма')}</p>
+                                            <p className="text-[10px] text-gray-500">{tr('Объём по ценовым уровням')}</p>
                                         </div>
                                     </div>
                                     <label className="relative inline-flex items-center cursor-pointer">
@@ -2297,7 +2299,7 @@ const Chart: React.FC<ChartProps> = ({
                                         </div>
                                         <div>
                                             <p className="text-white text-sm font-medium">VWAP</p>
-                                            <p className="text-[10px] text-gray-500">Средняя цена, взвешенная по объёму</p>
+                                            <p className="text-[10px] text-gray-500">{tr('Средняя цена, взвешенная по объёму')}</p>
                                         </div>
                                     </div>
                                     <label className="relative inline-flex items-center cursor-pointer">
@@ -2324,8 +2326,8 @@ const Chart: React.FC<ChartProps> = ({
                                             </svg>
                                         </div>
                                         <div>
-                                            <p className="text-white text-sm font-medium">Полосы Боллинджера</p>
-                                            <p className="text-[10px] text-gray-500">Полосы волатильности</p>
+                                            <p className="text-white text-sm font-medium">{tr('Полосы Боллинджера')}</p>
+                                            <p className="text-[10px] text-gray-500">{tr('Полосы волатильности')}</p>
                                         </div>
                                     </div>
                                     <label className="relative inline-flex items-center cursor-pointer">
@@ -2343,7 +2345,7 @@ const Chart: React.FC<ChartProps> = ({
                         
                         {/* Lower Indicators */}
                         <div>
-                            <h3 className="text-xs text-gray-500 font-semibold mb-2">Нижние панели</h3>
+                            <h3 className="text-xs text-gray-500 font-semibold mb-2">{tr('Нижние панели')}</h3>
                             <div className="space-y-2">
                                 {/* Volume */}
                                 <div className={`flex items-center justify-between p-3 rounded-lg border transition-all ${
@@ -2358,8 +2360,8 @@ const Chart: React.FC<ChartProps> = ({
                                             </svg>
                                         </div>
                                         <div>
-                                            <p className="text-white text-sm font-medium">Объём</p>
-                                            <p className="text-[10px] text-gray-500">Столбцы объёма торгов</p>
+                                            <p className="text-white text-sm font-medium">{tr('Объём')}</p>
+                                            <p className="text-[10px] text-gray-500">{tr('Столбцы объёма торгов')}</p>
                                         </div>
                                     </div>
                                     <label className="relative inline-flex items-center cursor-pointer">
@@ -2381,7 +2383,7 @@ const Chart: React.FC<ChartProps> = ({
                             onClick={() => setShowIndicatorsModal(false)}
                             className="w-full py-2 bg-[var(--accent-blue)] text-white font-medium rounded-lg hover:opacity-90 transition-colors"
                         >
-                            Готово
+                            {tr('Готово')}
                         </button>
                     </div>
                 </div>
@@ -2665,7 +2667,7 @@ const Chart: React.FC<ChartProps> = ({
                     {/* Content */}
                     <div className="p-4">
                         <div className="text-center mb-4">
-                            <p className="text-gray-400 text-sm mb-2">Установить на цену:</p>
+                            <p className="text-gray-400 text-sm mb-2">{tr('Установить на цену:')}</p>
                             <p className={`text-2xl font-semibold font-mono ${
                                 pendingSlTp.type === 'sl' ? 'text-red-400' : 'text-green-400'
                             }`}>
@@ -2693,7 +2695,7 @@ const Chart: React.FC<ChartProps> = ({
                                 }}
                                 className="flex-1 py-2.5 bg-gray-700 hover:bg-gray-600 text-white font-medium rounded-lg transition-colors"
                             >
-                                Отмена
+                                {tr('Отмена')}
                             </button>
                             <button
                                 onClick={() => {
@@ -2706,7 +2708,7 @@ const Chart: React.FC<ChartProps> = ({
                                         : 'bg-green-500 hover:bg-green-600 text-white'
                                 }`}
                             >
-                                Подтвердить ✓
+                                {tr('Подтвердить ✓')}
                             </button>
                         </div>
                         
@@ -2721,7 +2723,7 @@ const Chart: React.FC<ChartProps> = ({
                                 }}
                                 className="w-4 h-4 rounded bg-gray-700 border-gray-600"
                             />
-                            <span className="text-xs text-gray-400">Больше не спрашивать</span>
+                            <span className="text-xs text-gray-400">{tr('Больше не спрашивать')}</span>
                         </label>
                     </div>
                 </div>

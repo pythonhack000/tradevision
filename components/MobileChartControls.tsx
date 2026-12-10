@@ -4,6 +4,7 @@
  * Redesigned for better UX on phones and iPads
  */
 
+import { tr } from '../utils/i18n';
 import React, { useState } from 'react';
 import { 
   TrendingUp, Activity, Plus, Minus, RotateCcw, 
@@ -57,7 +58,7 @@ export const MobileChartControls: React.FC<MobileChartControlsProps> = ({
           <button 
             onClick={onZoomIn} 
             className="p-3.5 text-[var(--text-secondary)] hover:text-white hover:bg-white/10 active:bg-white/20 transition-all touch-active"
-            aria-label="Приблизить"
+            aria-label={tr('Приблизить')}
           >
             <Plus className="w-5 h-5" />
           </button>
@@ -65,7 +66,7 @@ export const MobileChartControls: React.FC<MobileChartControlsProps> = ({
           <button 
             onClick={onZoomOut} 
             className="p-3.5 text-[var(--text-secondary)] hover:text-white hover:bg-white/10 active:bg-white/20 transition-all touch-active"
-            aria-label="Отдалить"
+            aria-label={tr('Отдалить')}
           >
             <Minus className="w-5 h-5" />
           </button>
@@ -73,7 +74,7 @@ export const MobileChartControls: React.FC<MobileChartControlsProps> = ({
           <button 
             onClick={onResetZoom} 
             className="p-3.5 text-[var(--text-secondary)] hover:text-white hover:bg-white/10 active:bg-white/20 transition-all touch-active"
-            aria-label="Сбросить масштаб"
+            aria-label={tr('Сбросить масштаб')}
           >
             <RotateCcw className="w-5 h-5" />
           </button>
@@ -90,7 +91,7 @@ export const MobileChartControls: React.FC<MobileChartControlsProps> = ({
                 ? 'text-white tb-chalk-v' 
                 : 'text-[var(--text-secondary)] hover:text-white hover:bg-white/10'
             }`}
-            aria-label="Индикаторы"
+            aria-label={tr('Индикаторы')}
           >
             <Activity className="w-5 h-5" />
           </button>
@@ -102,7 +103,7 @@ export const MobileChartControls: React.FC<MobileChartControlsProps> = ({
                 ? 'text-white tb-chalk-v' 
                 : 'text-[var(--text-secondary)] hover:text-white hover:bg-white/10'
             }`}
-            aria-label="Инструменты рисования"
+            aria-label={tr('Инструменты рисования')}
           >
             <TrendingUp className="w-5 h-5" />
           </button>
@@ -121,7 +122,7 @@ export const MobileChartControls: React.FC<MobileChartControlsProps> = ({
                   ? 'text-[var(--text-secondary)] hover:text-white hover:bg-white/10' 
                   : 'text-[var(--text-secondary)]/30 cursor-not-allowed'
               }`}
-              aria-label="Отменить"
+              aria-label={tr('Отменить')}
             >
               <Undo className="w-4 h-4" />
             </button>
@@ -134,7 +135,7 @@ export const MobileChartControls: React.FC<MobileChartControlsProps> = ({
                   ? 'text-[var(--text-secondary)] hover:text-white hover:bg-white/10' 
                   : 'text-[var(--text-secondary)]/30 cursor-not-allowed'
               }`}
-              aria-label="Вернуть"
+              aria-label={tr('Вернуть')}
             >
               <Redo className="w-4 h-4" />
             </button>
@@ -225,7 +226,7 @@ export const MobilePriceDisplay: React.FC<MobilePriceDisplayProps> = ({
           )}
           {volume24h !== undefined && (
             <div className="flex items-center gap-1.5">
-              <span className="text-[var(--text-secondary)]">Объём:</span>
+              <span className="text-[var(--text-secondary)]">{tr('Объём:')}</span>
               <span className="text-[var(--text-primary)] font-medium tabular-nums">
                 ${(volume24h / 1e9).toFixed(2)}B
               </span>
@@ -250,15 +251,15 @@ interface MobileDrawingToolbarProps {
 }
 
 const drawingTools: DrawingToolItem[] = [
-  { id: 'cursor', icon: <MousePointer2 className="w-5 h-5" />, label: 'Курсор', shortLabel: 'Курсор' },
-  { id: 'crosshair', icon: <Crosshair className="w-5 h-5" />, label: 'Прицел', shortLabel: 'Прицел' },
-  { id: 'trendline', icon: <TrendingUp className="w-5 h-5" />, label: 'Трендовая линия', shortLabel: 'Тренд' },
-  { id: 'horizontal', icon: <HorizontalLine className="w-5 h-5" />, label: 'Горизонталь', shortLabel: 'Уровень' },
-  { id: 'vertical', icon: <SeparatorVertical className="w-5 h-5" />, label: 'Вертикаль', shortLabel: 'Время' },
-  { id: 'rectangle', icon: <Square className="w-5 h-5" />, label: 'Прямоугольник', shortLabel: 'Зона' },
-  { id: 'fibonacci', icon: <GitMerge className="w-5 h-5" />, label: 'Фибоначчи', shortLabel: 'Фибо' },
-  { id: 'text', icon: <Type className="w-5 h-5" />, label: 'Текст', shortLabel: 'Текст' },
-  { id: 'brush', icon: <PenTool className="w-5 h-5" />, label: 'Кисть', shortLabel: 'Кисть' },
+  { id: 'cursor', icon: <MousePointer2 className="w-5 h-5" />, label: tr('Курсор'), shortLabel: tr('Курсор') },
+  { id: 'crosshair', icon: <Crosshair className="w-5 h-5" />, label: tr('Прицел'), shortLabel: tr('Прицел') },
+  { id: 'trendline', icon: <TrendingUp className="w-5 h-5" />, label: tr('Трендовая линия'), shortLabel: tr('Тренд') },
+  { id: 'horizontal', icon: <HorizontalLine className="w-5 h-5" />, label: tr('Горизонталь'), shortLabel: tr('Уровень') },
+  { id: 'vertical', icon: <SeparatorVertical className="w-5 h-5" />, label: tr('Вертикаль'), shortLabel: tr('Время') },
+  { id: 'rectangle', icon: <Square className="w-5 h-5" />, label: tr('Прямоугольник'), shortLabel: tr('Зона') },
+  { id: 'fibonacci', icon: <GitMerge className="w-5 h-5" />, label: tr('Фибоначчи'), shortLabel: tr('Фибо') },
+  { id: 'text', icon: <Type className="w-5 h-5" />, label: tr('Текст'), shortLabel: tr('Текст') },
+  { id: 'brush', icon: <PenTool className="w-5 h-5" />, label: tr('Кисть'), shortLabel: tr('Кисть') },
 ];
 
 export const MobileDrawingToolbar: React.FC<MobileDrawingToolbarProps> = ({
@@ -334,7 +335,7 @@ export const MobileDrawingToolbar: React.FC<MobileDrawingToolbarProps> = ({
             className="px-4 py-2.5 rounded-xl bg-white text-black font-semibold transition-colors touch-active flex items-center gap-1.5"
           >
             <Check className="w-4 h-4" />
-            <span className="text-sm">Готово</span>
+            <span className="text-sm">{tr('Готово')}</span>
           </button>
         </div>
       </div>
@@ -391,7 +392,7 @@ export const MobileDrawingToolsPanel: React.FC<MobileDrawingToolsPanelProps> = (
               : 'text-[var(--text-secondary)]'
           }`}
         >
-          Инструменты рисования
+          {tr('Инструменты рисования')}
         </button>
         <button
           onClick={() => setActiveTab('style')}
@@ -431,20 +432,20 @@ export const MobileDrawingToolsPanel: React.FC<MobileDrawingToolsPanelProps> = (
 
             {/* Quick Actions */}
             <div className="space-y-3">
-              <h3 className="text-xs font-semibold text-[var(--text-secondary)]">Действия</h3>
+              <h3 className="text-xs font-semibold text-[var(--text-secondary)]">{tr('Действия')}</h3>
               <div className="grid grid-cols-2 gap-3">
                 <button 
                   onClick={onClearDrawings} 
                   className="flex items-center justify-center gap-2 py-4 rounded-2xl bg-[var(--accent-red)]/10 text-[var(--accent-red)] font-semibold border border-[var(--accent-red)]/30 touch-active hover:bg-[var(--accent-red)]/20 transition-all"
                 >
                   <Trash2 className="w-5 h-5" />
-                  <span>Очистить всё</span>
+                  <span>{tr('Очистить всё')}</span>
                 </button>
                 <button 
                   className="flex items-center justify-center gap-2 py-4 rounded-2xl bg-[var(--bg-panel)] text-[var(--text-secondary)] font-semibold border border-[var(--border-color)] touch-active hover:text-white transition-all"
                 >
                   <Eye className="w-5 h-5" />
-                  <span>Скрыть всё</span>
+                  <span>{tr('Скрыть всё')}</span>
                 </button>
               </div>
             </div>
@@ -453,7 +454,7 @@ export const MobileDrawingToolsPanel: React.FC<MobileDrawingToolsPanelProps> = (
           <>
             {/* Color Picker */}
             <div className="mb-6">
-              <h3 className="text-xs font-semibold text-[var(--text-secondary)] mb-3">Цвет</h3>
+              <h3 className="text-xs font-semibold text-[var(--text-secondary)] mb-3">{tr('Цвет')}</h3>
               <div className="flex flex-wrap gap-3">
                 {toolColors.map((color) => (
                   <button
@@ -472,7 +473,7 @@ export const MobileDrawingToolsPanel: React.FC<MobileDrawingToolsPanelProps> = (
 
             {/* Line Width */}
             <div className="mb-6">
-              <h3 className="text-xs font-semibold text-[var(--text-secondary)] mb-3">Толщина линии</h3>
+              <h3 className="text-xs font-semibold text-[var(--text-secondary)] mb-3">{tr('Толщина линии')}</h3>
               <div className="flex gap-3">
                 {lineWidths.map((width) => (
                   <button
@@ -496,7 +497,7 @@ export const MobileDrawingToolsPanel: React.FC<MobileDrawingToolsPanelProps> = (
 
             {/* Line Style (future) */}
             <div>
-              <h3 className="text-xs font-semibold text-[var(--text-secondary)] mb-3">Стиль линии</h3>
+              <h3 className="text-xs font-semibold text-[var(--text-secondary)] mb-3">{tr('Стиль линии')}</h3>
               <div className="flex gap-3">
                 <button className="flex-1 py-4 rounded-2xl bg-white text-black transition-colors touch-active">
                   <div className="w-full h-0.5 bg-current mx-4" />
@@ -538,7 +539,7 @@ export const TabletDrawingSidebar: React.FC<TabletDrawingSidebarProps> = ({
     <div className="hidden md:flex lg:hidden fixed right-0 top-0 bottom-0 w-72 bg-[var(--bg-secondary)] border-l border-[var(--border-color)] z-40 flex-col shadow-2xl animate-slide-in-right">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-color)]">
-        <h2 className="text-lg font-semibold text-white">Инструменты рисования</h2>
+        <h2 className="text-lg font-semibold text-white">{tr('Инструменты рисования')}</h2>
         <button onClick={onClose} className="p-2 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-panel)] touch-active">
           <X className="w-5 h-5" />
         </button>

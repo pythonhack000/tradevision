@@ -34,7 +34,7 @@ window.scrollTo = vi.fn();
 
 // Mock localStorage
 // In-memory and real: tests that persist settings must be able to read them back.
-const store = new Map<string, string>();
+const store = new Map<string, string>([['tb.lang', 'ru'], ['tb.voice', 'clean']]);
 const localStorageMock = {
   getItem: vi.fn((key: string) => store.get(key) ?? null),
   setItem: vi.fn((key: string, value: string) => void store.set(key, String(value))),

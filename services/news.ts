@@ -1,6 +1,7 @@
 // News screen data: this week's economic calendar and the crypto feed with Lilith's read of it,
 // both from the tv-news function (it caches the sources, so the browser never hits them).
 
+import { LANG, LOCALE, tr } from '../utils/i18n'
 import { marketTicker } from './markets'
 
 const NEWS_URL = import.meta.env.VITE_TV_NEWS_URL ?? 'https://fzxsjayanbuteheazmxe.supabase.co/functions/v1/tv-news'
@@ -74,7 +75,7 @@ export function calendarDays(events: readonly CalendarEvent[], isImportantOnly: 
     if (isImportantOnly && e.impact !== 'High') continue
     const d = new Date(e.at)
     const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
-    const label = d.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })
+    const label = d.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })
     const day = days.get(key) ?? { key, label, events: [] }
     days.set(key, { ...day, events: [...day.events, e] })
   }
@@ -88,21 +89,21 @@ export function nextImportant(events: readonly CalendarEvent[], now: number): Ca
 /** «через 2 ч 15 мин», «через 7 мин». */
 export function untilText(at: number, now: number): string {
   const minutes = Math.max(1, Math.round((at - now) / 60_000))
-  if (minutes < 60) return `через ${minutes} мин`
+  if (minutes < 60) return tr('через {0} мин', minutes)
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `через ${hours} ч${minutes % 60 ? ` ${minutes % 60} мин` : ''}`
-  return `через ${Math.floor(hours / 24)} д`
+  if (hours < 24) return tr('через {0} ч{1}', hours, minutes % 60 ? tr(' {0} мин', minutes % 60) : '')
+  return tr('через {0} д', Math.floor(hours / 24))
 }
 
 const FEAR_GREED_RU: Record<string, string> = {
-  'Extreme Fear': 'дикий страх', Fear: 'страх', Neutral: 'нейтрально', Greed: 'жадность', 'Extreme Greed': 'дикая жадность',
+  'Extreme Fear': tr('дикий страх'), Fear: tr('страх'), Neutral: tr('нейтрально'), Greed: tr('жадность'), 'Extreme Greed': tr('дикая жадность'),
 }
 
 export function fearGreedLabel(label: string): string {
   return FEAR_GREED_RU[label] ?? label
 }
 
-export const DIRECTION_LABEL: Record<Direction, string> = { up: 'вверх', down: 'вниз', flat: 'боком' }
+export const DIRECTION_LABEL: Record<Direction, string> = { up: tr('вверх'), down: tr('вниз'), flat: tr('боком') }
 
 const NEWS_CACHE_MS = 5 * 60_000
 let cache: { at: number; promise: Promise<News> } | null = null
@@ -146,7 +147,8 @@ export function newsForEntry(news: News | null, symbol: string, side: 'long' | '
   const coin = mood.coins.find((c) => symbol.startsWith(c.symbol))
   const direction = coin?.direction ?? mood.direction
   const isAgainstMood = (side === 'long' && direction === 'down') || (side === 'short' && direction === 'up')
-  const moodLine = coin ? `${coin.symbol} по новостям ${DIRECTION_LABEL[direction]}: ${coin.why}` : `Крипто-фон ${DIRECTION_LABEL[direction]}: ${mood.summary}`
+  // Lilith's written read comes from the server in Russian, so English keeps only the direction.
+  const moodLine = LANG === 'en' ? `News mood for ${coin?.symbol ?? 'crypto'}: ${DIRECTION_LABEL[direction]}.` : coin ? tr('{0} по новостям {1}: {2}', coin.symbol, DIRECTION_LABEL[direction], coin.why) : tr('Крипто-фон {0}: {1}', DIRECTION_LABEL[direction], mood.summary)
   return { event, minutesToEvent, isAgainstMood, moodLine }
 }
 
@@ -154,7 +156,7 @@ export function newsForEntry(news: News | null, symbol: string, side: 'long' | '
 export function scoreText(score: NewsScore | null, now: number): string | null {
   if (!score) return null
   if (score.total > 0) {
-    return `По новостям Лилит права ${score.hits} из ${score.total} (${Math.round((score.hits / score.total) * 100)}%), проверка по BTC через сутки.`
+    return tr('По новостям Лилит права {0} из {1} ({2}%), проверка по BTC через сутки.', score.hits, score.total, Math.round((score.hits / score.total) * 100))
   }
-  return score.nextCheckAt ? `Счёт только копится: первый вывод проверю по BTC ${untilText(score.nextCheckAt, now)}.` : null
+  return score.nextCheckAt ? tr('Счёт только копится: первый вывод проверю по BTC {0}.', untilText(score.nextCheckAt, now)) : null
 }

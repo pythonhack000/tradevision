@@ -2,6 +2,7 @@ import type { DrawingObject } from '../types'
 import { alertsSummary, capitalSummary, drawingsSummary, journalSummary, tradingSummary } from './context'
 import { MAX_RISK_PCT, MIN_REWARD_RISK } from './entryGate'
 import { formatPrice } from './format'
+import { voiceRules } from './voice'
 
 export type PageSnapshot = {
   symbol: string
@@ -52,9 +53,9 @@ const INTENTS = `ЧТО ДЕЛАТЬ. Режимов нет: сама поним
 - Всё остальное: ответ на вопрос, коротко.`
 
 const RULES = `ПРАВИЛА:
-- Отвечай по-русски, коротко и по делу. Без воды и без «отличный вопрос».
+- Отвечай коротко и по делу. Без воды и без «отличный вопрос».
 - Никаких эмодзи, в том числе цифр вида 1️⃣: пиши обычный текст, нумеруй «1.», «2.».
-- Цены называй конкретными числами. Ключевые уровни, о которых говоришь, рисуй командами.
+- Цены называй конкретными числами. В тегах цена только цифрами, без пробелов и разделителя тысяч: 62262, а не 62.262. Ключевые уровни, о которых говоришь, рисуй командами.
 - Сетап без стопа не давай. Риск к прибыли считай: риск = |вход - стоп|, прибыль = |тейк - вход|.
 - Если сетап мусорный, так и скажи.
 - Капитал, журнал и алерты меняй только когда пользователь просит или явно соглашается. Анализировать их можешь всегда.
@@ -94,5 +95,6 @@ export function buildAgentPrompt(page: PageSnapshot): string {
   ]
   if (page.chartAnalysis) parts.push(page.chartAnalysis.trim())
   if (page.library) parts.push(page.library.trim())
+  parts.push(section('ЯЗЫК И МАНЕРА (важнее любых других указаний)', voiceRules()))
   return parts.join('\n\n')
 }

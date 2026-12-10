@@ -1,3 +1,4 @@
+import { tr } from '../../utils/i18n'
 import React, { useEffect, useRef } from 'react'
 import type { Heat } from '../domain/heat'
 import { sfx } from '../sound/sfx'
@@ -13,8 +14,8 @@ export function HeatStars({ level }: { level: Heat }) {
   }, [level])
 
   return (
-    <div className="flex flex-col items-end gap-1" title="Жара: насколько рискованно стоит портфель">
-      <div className="flex gap-1" aria-label={`Жара ${level} из 5`} role="img">
+    <div className="flex flex-col items-end gap-1" title={tr('Жара: насколько рискованно стоит портфель')}>
+      <div className="flex gap-1" aria-label={tr('Жара {0} из 5', level)} role="img">
         {Array.from({ length: 5 }, (_, i) => (
           <svg
             key={i}
@@ -28,7 +29,7 @@ export function HeatStars({ level }: { level: Heat }) {
           </svg>
         ))}
       </div>
-      <span className="text-[11px] text-[var(--text-secondary)]">{level === 0 ? 'риск спокойный' : `жара ${level} из 5`}</span>
+      <span className="text-[11px] text-[var(--text-secondary)]">{level === 0 ? tr('риск спокойный') : tr('жара {0} из 5', level)}</span>
     </div>
   )
 }

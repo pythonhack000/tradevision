@@ -36,7 +36,13 @@ describe('callCloud', () => {
     const fetch = mockFetch(async () => new Response(JSON.stringify({ text: 'x', provider: 'groq', model: 'm' })))
     await callCloud(messages, 'журнал', 'ETHUSDT')
     const body = JSON.parse((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)
-    expect(body).toMatchObject({ action: 'chat', messages, personalContext: 'журнал', symbol: 'ETHUSDT' })
+    expect(body).toMatchObject({ action: 'chat', personalContext: 'журнал', symbol: 'ETHUSDT' })
+    expect(body.messages).toHaveLength(messages.length)
+    const last = messages.length - 1
+    expect(body.messages.slice(0, last)).toEqual(messages.slice(0, last))
+    // The last message carries the language and manners on top of what the person wrote.
+    expect(body.messages[last].content).toContain(messages[last].content)
+    expect(body.messages[last].content).toContain('без мата')
     expect(body.deviceKey).toMatch(/^[A-Za-z0-9_-]{32,128}$/)
   })
 })

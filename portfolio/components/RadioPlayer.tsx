@@ -1,3 +1,4 @@
+import { tr } from '../../utils/i18n'
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { getRadioState, radio, STATIONS, subscribeRadio } from '../sound/radio'
 
@@ -75,7 +76,7 @@ export function RadioPlayer() {
         <button
           onClick={() => void radio.toggle()}
           className="flex h-8 w-8 items-center justify-center rounded-l-lg text-[var(--text-secondary)] transition-colors hover:text-white"
-          aria-label={isPlaying ? 'Пауза радио' : 'Включить радио'}
+          aria-label={isPlaying ? tr('Пауза радио') : tr('Включить радио')}
           data-sfx="none"
         >
           {isPlaying ? <PauseIcon /> : <PlayIcon />}
@@ -85,7 +86,7 @@ export function RadioPlayer() {
           className="flex h-8 items-center gap-2 px-2 text-xs transition-colors hover:text-white"
           aria-expanded={isOpen}
           aria-haspopup="listbox"
-          aria-label={`Радио, станция ${STATIONS[station].label}`}
+          aria-label={tr('Радио, станция {0}', STATIONS[station].label)}
           data-sfx="open"
         >
           <Equalizer isPlaying={isPlaying} />
@@ -96,7 +97,7 @@ export function RadioPlayer() {
         <button
           onClick={() => void radio.next()}
           className="flex h-8 w-7 items-center justify-center rounded-r-lg text-[var(--text-secondary)] transition-colors hover:text-white"
-          aria-label="Следующая станция"
+          aria-label={tr('Следующая станция')}
           data-sfx="none"
         >
           <NextIcon />
@@ -105,7 +106,7 @@ export function RadioPlayer() {
 
       {isOpen && (
         <div className="animate-fade-in absolute right-0 top-10 z-50 w-64 rounded-xl bg-[#141414] p-2 shadow-[0_12px_32px_rgba(0,0,0,0.6)]">
-          <ul role="listbox" aria-label="Станции">
+          <ul role="listbox" aria-label={tr('Станции')}>
             {STATIONS.map((s, i) => (
               <li key={s.id} className="group">
                 <button
@@ -125,7 +126,7 @@ export function RadioPlayer() {
                 </button>
                 <div className="flex items-center gap-3 px-3 pb-1 text-[11px] text-[var(--text-secondary)]">
                   <label className="cursor-pointer hover:text-white">
-                    {own[s.id] ? 'Заменить трек' : '+ свой трек'}
+                    {own[s.id] ? tr('Заменить трек') : tr('+ свой трек')}
                     <input
                       type="file"
                       accept="audio/*"
@@ -140,7 +141,7 @@ export function RadioPlayer() {
                   </label>
                   {own[s.id] && (
                     <button type="button" onClick={() => void radio.clearOwnTrack(i)} className="hover:text-white" data-sfx="none">
-                      Убрать
+                      {tr('Убрать')}
                     </button>
                   )}
                 </div>
@@ -148,7 +149,7 @@ export function RadioPlayer() {
             ))}
           </ul>
           <label className="mt-2 flex items-center gap-3 px-3 py-2 text-xs text-[var(--text-secondary)]">
-            Громкость
+            {tr('Громкость')}
             <input
               type="range"
               min={0}
@@ -158,10 +159,10 @@ export function RadioPlayer() {
               onChange={(e) => radio.setVolume(Number(e.target.value))}
               className="tb-range flex-1"
               data-sfx="none"
-              aria-label="Громкость радио"
+              aria-label={tr('Громкость радио')}
             />
           </label>
-          <p className="px-3 pb-1 text-[11px] leading-snug text-[var(--text-secondary)]">Свой трек живёт только в этом браузере и никуда не загружается.</p>
+          <p className="px-3 pb-1 text-[11px] leading-snug text-[var(--text-secondary)]">{tr('Свой трек живёт только в этом браузере и никуда не загружается.')}</p>
           {error && <p role="alert" className="px-3 pb-2 text-xs text-[var(--accent-red)]">{error}</p>}
         </div>
       )}

@@ -1,3 +1,4 @@
+import { tr } from '../../utils/i18n'
 import { useEffect, useRef, type RefObject } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASE, ENTER } from '../../portfolio/motion'
@@ -68,13 +69,13 @@ export function LessonOverlay({ hostRef }: { hostRef: RefObject<AgentHost> }) {
   return (
     <AnimatePresence>
       {messageId && step && (
-        <motion.div key="lesson" role="region" aria-label="Урок на графике" aria-live="polite"
+        <motion.div key="lesson" role="region" aria-label={tr('Урок на графике')} aria-live="polite"
           initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }}
           transition={{ duration: ENTER, ease: EASE }}
           className="absolute inset-x-0 bottom-10 z-[45] flex justify-center px-4 pointer-events-none">
           <div className="pointer-events-auto w-full max-w-[680px] rounded-xl border border-white/[0.1] bg-[rgba(10,10,10,0.92)] px-5 pt-3 pb-4 shadow-2xl backdrop-blur">
             <div className="flex items-center gap-3">
-              <span className="text-[12px] text-white/45 tabular-nums">Шаг {index + 1} из {steps.length}</span>
+              <span className="text-[12px] text-white/45 tabular-nums">{tr('Шаг ')}{index + 1}{tr(' из ')}{steps.length}</span>
               <div className="flex flex-1 gap-1" aria-hidden="true">
                 {steps.map((_, i) => (
                   <span key={i} className={`h-[3px] flex-1 rounded-full ${i <= index ? 'bg-[var(--tb-accent)]' : 'bg-white/[0.1]'}`} />
@@ -90,15 +91,15 @@ export function LessonOverlay({ hostRef }: { hostRef: RefObject<AgentHost> }) {
             </AnimatePresence>
             <div className="mt-3 flex items-center justify-end gap-4 text-[13px]">
               {isLast ? (
-                <button type="button" onClick={() => void replay()} className="text-white/60 hover:text-white">Заново</button>
+                <button type="button" onClick={() => void replay()} className="text-white/60 hover:text-white">{tr('Заново')}</button>
               ) : (
                 <>
-                  <button type="button" onClick={() => setPaused(!isPaused)} className="text-white/60 hover:text-white">{isPaused ? 'Продолжить' : 'Пауза'}</button>
-                  <button type="button" onClick={() => goTo(index + 1)} className="text-white/60 hover:text-white">Дальше</button>
+                  <button type="button" onClick={() => setPaused(!isPaused)} className="text-white/60 hover:text-white">{isPaused ? tr('Продолжить') : tr('Пауза')}</button>
+                  <button type="button" onClick={() => goTo(index + 1)} className="text-white/60 hover:text-white">{tr('Дальше')}</button>
                 </>
               )}
               <button type="button" onClick={stop} className="rounded-lg bg-white px-3 py-1 font-medium text-black">
-                {isLast ? 'Понятно' : 'Закрыть'}
+                {isLast ? tr('Понятно') : tr('Закрыть')}
               </button>
             </div>
           </div>

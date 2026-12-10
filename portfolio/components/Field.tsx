@@ -1,3 +1,4 @@
+import { tr } from '../../utils/i18n'
 import { useId, type ReactNode } from 'react'
 
 export const INPUT_CLASS =
@@ -37,11 +38,11 @@ export function FormActions({ error, onCancel }: { error: string | null; onCance
   return (
     <div className="col-span-full mt-2 flex items-center gap-6">
       <button type="submit" data-sfx="none" className="rounded-lg bg-white px-4 py-2 text-[13px] font-medium text-black hover:bg-white/90 transition-colors">
-        Сохранить
+        {tr('Сохранить')}
       </button>
       {onCancel && (
         <button type="button" onClick={onCancel} className="text-mute hover:text-fg">
-          Отмена
+          {tr('Отмена')}
         </button>
       )}
       {error && (

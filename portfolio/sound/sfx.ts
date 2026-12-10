@@ -1,3 +1,4 @@
+import { tr } from '../../utils/i18n'
 import { createSoundKit, type SoundKit, type SoundName } from './soundKit'
 import { classifyClick } from './classify'
 
@@ -10,25 +11,25 @@ export const SFX_EVENTS = [
 export type SfxEvent = (typeof SFX_EVENTS)[number]
 
 export const SFX_LABEL: Record<SfxEvent, string> = {
-  select: 'Нажатие',
-  move: 'Переключение вкладки',
-  back: 'Отмена и закрытие',
-  open: 'Открытие панели',
-  timeframe: 'Смена таймфрейма',
-  toolPick: 'Инструмент рисования',
-  toggle: 'Переключатель и индикатор',
-  delete: 'Удаление',
-  send: 'Вопрос ИИ отправлен',
-  aiDone: 'ИИ ответил',
-  saved: 'Актив сохранён',
-  newHigh: 'Новый рекорд капитала',
-  heatUp: 'Жара растёт',
-  loss: 'Капитал упал',
-  chalk: 'Штрих ИИ на графике',
-  action: 'ИИ выполнил действие',
-  note: 'ИИ записал в журнал',
-  alert: 'Сработал ценовой алерт',
-  income: 'Пополнение кошелька',
+  select: tr('Нажатие'),
+  move: tr('Переключение вкладки'),
+  back: tr('Отмена и закрытие'),
+  open: tr('Открытие панели'),
+  timeframe: tr('Смена таймфрейма'),
+  toolPick: tr('Инструмент рисования'),
+  toggle: tr('Переключатель и индикатор'),
+  delete: tr('Удаление'),
+  send: tr('Вопрос ИИ отправлен'),
+  aiDone: tr('ИИ ответил'),
+  saved: tr('Актив сохранён'),
+  newHigh: tr('Новый рекорд капитала'),
+  heatUp: tr('Жара растёт'),
+  loss: tr('Капитал упал'),
+  chalk: tr('Штрих ИИ на графике'),
+  action: tr('ИИ выполнил действие'),
+  note: tr('ИИ записал в журнал'),
+  alert: tr('Сработал ценовой алерт'),
+  income: tr('Пополнение кошелька'),
 }
 
 /** Files the owner placed in public/sounds. Missing ones fall back to the synth. */

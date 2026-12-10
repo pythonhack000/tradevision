@@ -1,3 +1,4 @@
+import { tr } from '../../utils/i18n'
 import { useEffect, useState } from 'react'
 import { sfx } from '../sound/sfx'
 import { motion } from 'motion/react'
@@ -49,10 +50,10 @@ export function CapitalGauge() {
   const money = (usd: number) => formatMoney(convert(usd, 'USD', primary, rates), primary)
   const centre = active
     ? { title: KIND_LABEL[active], amount: money(byKind[active]), pct: `${Math.max(1, Math.round(shares[active] * 100))}%` }
-    : { title: 'Всего', amount: money(totalUsd), pct: `${segments.length} ${segments.length === 1 ? 'тип' : segments.length < 5 ? 'типа' : 'типов'} активов` }
+    : { title: tr('Всего'), amount: money(totalUsd), pct: tr('{0} {1} активов', segments.length, segments.length === 1 ? tr('тип') : segments.length < 5 ? tr('типа') : tr('типов')) }
 
   return (
-    <section aria-label="Распределение капитала" className="mt-10 flex flex-col items-center gap-8 sm:flex-row sm:items-center sm:gap-12">
+    <section aria-label={tr('Распределение капитала')} className="mt-10 flex flex-col items-center gap-8 sm:flex-row sm:items-center sm:gap-12">
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} width={SIZE} height={SIZE} className="shrink-0 overflow-visible" role="img"
         aria-label={segments.map((s) => `${KIND_LABEL[s.item]} ${Math.round(shares[s.item] * 100)}%`).join(', ')}>
         {/* Gauge ticks, larger every quarter. */}

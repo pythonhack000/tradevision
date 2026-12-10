@@ -1,12 +1,13 @@
+import { LOCALE, tr } from '../../utils/i18n'
 import { useMemo, useState, type PointerEvent } from 'react'
 import type { Snapshot } from '../store'
 import { formatMoney } from '../domain/money'
 
 const RANGES = [
-  { days: 7, label: '7 дней' },
-  { days: 30, label: 'Месяц' },
-  { days: 90, label: '3 месяца' },
-  { days: 0, label: 'Всё' },
+  { days: 7, label: tr('7 дней') },
+  { days: 30, label: tr('Месяц') },
+  { days: 90, label: tr('3 месяца') },
+  { days: 0, label: tr('Всё') },
 ] as const
 const W = 800
 const H = 180
@@ -22,7 +23,7 @@ export function sliceHistory(history: readonly Snapshot[], days: number, today: 
 }
 
 function dayLabel(day: string): string {
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' })
 }
 
 /** Net worth over time with ranges and a readout under the pointer. */
@@ -33,7 +34,7 @@ export function CapitalChart({ history }: { history: readonly Snapshot[] }) {
   const points = useMemo(() => sliceHistory(history, days, today), [history, days, today])
 
   if (points.length < 2) {
-    return <p className="text-sm text-[var(--text-secondary)]">График появится со второго дня: снимок капитала пишется при каждом заходе.</p>
+    return <p className="text-sm text-[var(--text-secondary)]">{tr('График появится со второго дня: снимок капитала пишется при каждом заходе.')}</p>
   }
 
   const values = points.flatMap((p) => (p.investedUsd ? [p.usd, p.investedUsd] : [p.usd]))
@@ -69,14 +70,14 @@ export function CapitalChart({ history }: { history: readonly Snapshot[] }) {
         <p data-money className="text-sm tabular-nums">
           <span className="text-white">{formatMoney(shown.usd, 'USD')}</span>
           <span className="ml-2 text-[var(--text-secondary)]">{dayLabel(shown.day)}</span>
-          {shown.investedUsd ? <span className="ml-3 text-[var(--text-secondary)]">вложено {formatMoney(shown.investedUsd, 'USD')}</span> : null}
+          {shown.investedUsd ? <span className="ml-3 text-[var(--text-secondary)]">{tr('вложено ')}{formatMoney(shown.investedUsd, 'USD')}</span> : null}
           {hover === null && (
             <span className="ml-3" style={{ color }}>
-              {isUp ? '+' : '−'}{formatMoney(Math.abs(delta), 'USD')} за период{first > 0 ? `, ${isUp ? '+' : '−'}${Math.abs((delta / first) * 100).toFixed(1)}%` : ''}
+              {isUp ? '+' : '−'}{formatMoney(Math.abs(delta), 'USD')}{tr(' за период')}{first > 0 ? `, ${isUp ? '+' : '−'}${Math.abs((delta / first) * 100).toFixed(1)}%` : ''}
             </span>
           )}
         </p>
-        <div role="tablist" aria-label="Период графика" className="flex gap-4 text-[13px]">
+        <div role="tablist" aria-label={tr('Период графика')} className="flex gap-4 text-[13px]">
           {RANGES.map((r) => (
             <button key={r.days} type="button" role="tab" aria-selected={days === r.days} onClick={() => setDays(r.days)}
               className={`relative pb-1 ${days === r.days ? 'text-white' : 'text-[var(--text-secondary)] hover:text-white'}`}>
@@ -87,7 +88,7 @@ export function CapitalChart({ history }: { history: readonly Snapshot[] }) {
         </div>
       </div>
       <svg data-money viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="mt-3 h-44 w-full touch-none"
-        role="img" aria-label="История капитала" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+        role="img" aria-label={tr('История капитала')} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
         <defs>
           <linearGradient id="capFill" x1="0" x2="0" y1="0" y2="1">
             <stop offset="0%" stopColor={color} stopOpacity="0.18" />
@@ -106,7 +107,7 @@ export function CapitalChart({ history }: { history: readonly Snapshot[] }) {
           </>
         )}
       </svg>
-      {investedLine && <p className="mt-2 text-[12px] text-[var(--text-secondary)]">Пунктир — сколько вложено, сплошная — сколько это стоит.</p>}
+      {investedLine && <p className="mt-2 text-[12px] text-[var(--text-secondary)]">{tr('Пунктир — сколько вложено, сплошная — сколько это стоит.')}</p>}
     </div>
   )
 }

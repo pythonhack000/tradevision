@@ -1,23 +1,24 @@
+import { tr } from '../utils/i18n'
 import type { Kind } from './data/types'
 
 export const KIND_LABEL: Record<Kind, string> = {
-  stocks: 'Акции',
-  crypto: 'Крипта',
-  forex: 'Валюта',
-  metals: 'Металлы',
-  realEstate: 'Недвижимость',
-  vehicle: 'Транспорт',
-  business: 'Бизнес',
-  cash: 'Наличные',
-  other: 'Другое',
-  debt: 'Долги',
+  stocks: tr('Акции'),
+  crypto: tr('Крипта'),
+  forex: tr('Валюта'),
+  metals: tr('Металлы'),
+  realEstate: tr('Недвижимость'),
+  vehicle: tr('Транспорт'),
+  business: tr('Бизнес'),
+  cash: tr('Наличные'),
+  other: tr('Другое'),
+  debt: tr('Долги'),
 }
 
 export function timeAgo(asOf: number, now = Date.now()): string {
-  if (asOf === 0) return 'нет связи'
+  if (asOf === 0) return tr('нет связи')
   const min = Math.round((now - asOf) / 60000)
-  if (min < 1) return 'только что'
-  if (min < 60) return `${min} мин назад`
+  if (min < 1) return tr('только что')
+  if (min < 60) return tr('{0} мин назад', min)
   const h = Math.round(min / 60)
-  return h < 24 ? `${h} ч назад` : `${Math.round(h / 24)} д назад`
+  return h < 24 ? tr('{0} ч назад', h) : tr('{0} д назад', Math.round(h / 24))
 }

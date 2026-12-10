@@ -55,7 +55,7 @@ export const elementToDataURL = async (
     
     // Add watermark if requested
     if (options.includeWatermark) {
-        const watermark = options.watermarkText || 'TradeVision AI';
+        const watermark = options.watermarkText || 'TradeBoard';
         
         // Draw semi-transparent background for watermark
         const watermarkPadding = 16;
@@ -101,7 +101,7 @@ export const downloadChart = async (
     options: ExportOptions = {}
 ): Promise<void> => {
     const { 
-        filename = `tradevision-chart-${Date.now()}`,
+        filename = `tradeboard-chart-${Date.now()}`,
         format = 'png'
     } = options;
     
@@ -184,6 +184,6 @@ export const exportChartWithMetadata = async (
         ...options,
         filename,
         includeWatermark: true,
-        watermarkText: `${symbol} • ${timeframe} • TradeVision AI`
+        watermarkText: `${symbol} • ${timeframe} • TradeBoard`
     });
 };

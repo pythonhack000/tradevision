@@ -1,3 +1,4 @@
+import { LOCALE, tr } from '../../utils/i18n'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { motion } from 'motion/react'
 import type { CryptoAsset } from '../data/types'
@@ -72,13 +73,13 @@ function WalletTile({ wallet: w, usd, primary, rates, flashKey, onOpen }: TilePr
       </span>
       <span data-money className="relative block">
         <span className="block text-[26px] font-semibold leading-none text-white tabular-nums">
-          {w.qty.toLocaleString('ru-RU', { maximumFractionDigits: w.qty >= 100 ? 2 : 6 })} <span className="text-[14px] text-white/50">{w.symbol}</span>
+          {w.qty.toLocaleString(LOCALE, { maximumFractionDigits: w.qty >= 100 ? 2 : 6 })} <span className="text-[14px] text-white/50">{w.symbol}</span>
         </span>
-        <span className="mt-1 block text-[13px] text-white/50 tabular-nums">{usd > 0 ? formatMoney(convert(usd, 'USD', primary, rates), primary) : 'нет цены'}</span>
+        <span className="mt-1 block text-[13px] text-white/50 tabular-nums">{usd > 0 ? formatMoney(convert(usd, 'USD', primary, rates), primary) : tr('нет цены')}</span>
       </span>
       <span className="relative flex items-center justify-between text-[12px] text-white/45">
         <span className="font-mono">{w.address!.slice(0, 5)}…{w.address!.slice(-5)}</span>
-        <span>{CHAIN_INFO[w.chain!].label.replace('USDT в сети ', '')}</span>
+        <span>{CHAIN_INFO[w.chain!].label.replace(tr('USDT в сети '), '')}</span>
       </span>
     </button>
   )
@@ -93,8 +94,8 @@ export function WalletStrip({ onOpen, onAdd }: Props) {
   const moves = usePortfolio((s) => s.walletMoves)
 
   return (
-    <section className="mt-10" aria-label="Кошельки">
-      <h2 className="mb-3 text-sm text-[var(--text-secondary)]">Кошельки</h2>
+    <section className="mt-10" aria-label={tr('Кошельки')}>
+      <h2 className="mb-3 text-sm text-[var(--text-secondary)]">{tr('Кошельки')}</h2>
       <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 py-3 sm:mx-0 sm:px-1">
         {wallets.map((w, i) => (
           <motion.div key={w.id} className="shrink-0 snap-start"
@@ -106,7 +107,7 @@ export function WalletStrip({ onOpen, onAdd }: Props) {
         <button type="button" onClick={onAdd} data-sfx="open"
           className="tb-keep-border flex h-[168px] w-[200px] shrink-0 snap-start flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-white/20 text-white/60 hover:border-[var(--tb-accent)] hover:text-[var(--tb-accent)]">
           <span className="text-[28px] leading-none">+</span>
-          <span className="text-[13px]">Кошелёк по адресу</span>
+          <span className="text-[13px]">{tr('Кошелёк по адресу')}</span>
         </button>
       </div>
     </section>

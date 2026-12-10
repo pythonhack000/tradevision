@@ -1,3 +1,4 @@
+import { tr } from '../utils/i18n'
 import type { Receipt } from './executor'
 
 const MAX_FOLLOW_UPS = 3
@@ -9,12 +10,12 @@ export function followUps(receipts: readonly Receipt[], timeframe: string): stri
   const has = (prefix: string) => done.some((l) => l.startsWith(prefix))
   const out: string[] = []
 
-  if ((has('Уровень') || has('Зона')) && !has('Алерт')) out.push('Поставь алерты на эти уровни')
-  if ((has('Лонг') || has('Шорт')) && !has('Запись')) out.push('Запиши этот сетап в журнал')
-  if (done.length === 0) out.push('Покажи это на графике')
+  if ((has(tr('Уровень')) || has(tr('Зона'))) && !has(tr('Алерт'))) out.push(tr('Поставь алерты на эти уровни'))
+  if ((has(tr('Лонг')) || has(tr('Шорт'))) && !has(tr('Запись'))) out.push(tr('Запиши этот сетап в журнал'))
+  if (done.length === 0) out.push(tr('Покажи это на графике'))
   const higher = HIGHER_TF[timeframe]
-  out.push(higher ? `Переключись на ${higher} и сравни` : 'Что сломает этот сценарий?')
-  out.push('Что сломает этот сценарий?')
+  out.push(higher ? tr('Переключись на {0} и сравни', higher) : tr('Что сломает этот сценарий?'))
+  out.push(tr('Что сломает этот сценарий?'))
 
   return [...new Set(out)].slice(0, MAX_FOLLOW_UPS)
 }

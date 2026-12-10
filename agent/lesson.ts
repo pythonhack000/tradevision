@@ -3,7 +3,7 @@ import { parseCommands, stripCommands, type ParsedCommand } from './commands'
 
 export type LessonStep = { text: string; commands: ParsedCommand[] }
 
-const STEP_START = /^\s*(?:\*\*)?\s*шаг\s*(\d+)\s*[:.)]\s*(?:\*\*)?\s*/i
+const STEP_START = /^\s*(?:\*\*)?\s*(?:шаг|step)\s*(\d+)\s*[:.)]\s*(?:\*\*)?\s*/i
 /** Reading time per character, and the bounds a step stays on screen. */
 const MS_PER_CHAR = 55
 const MIN_STEP_MS = 2600

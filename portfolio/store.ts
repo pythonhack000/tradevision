@@ -1,3 +1,4 @@
+import { tr } from '../utils/i18n'
 import { create } from 'zustand'
 import { createIdbAssetRepository } from './data/idbAssetRepository'
 import { createPriceService, type MetalsQuote, type RatesQuote } from './data/priceService'
@@ -75,7 +76,7 @@ export const usePortfolio = create<VaultState>((set, get) => ({
       set({ assets: await repo.list() })
     } catch (error) {
       console.error('Failed to load assets', error)
-      set({ error: 'Не удалось открыть локальное хранилище. Данные на месте, но браузер не даёт к ним доступ.' })
+      set({ error: tr('Не удалось открыть локальное хранилище. Данные на месте, но браузер не даёт к ним доступ.') })
     }
     set({ isLoading: false })
     await Promise.all([get().refreshPrices(), get().refreshWallets()])

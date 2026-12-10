@@ -1,6 +1,7 @@
 
+import { tr } from '../utils/i18n';
 import React from 'react';
-import { TrendingUp, Sparkles, Settings2, Wallet, Newspaper } from './Icons';
+import { TrendingUp, GraduationCap, Settings2, Wallet, Newspaper } from './Icons';
 import { ChartMode } from '../types';
 
 interface SidebarProps {
@@ -24,7 +25,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange: changeMode
       <button 
         className={getButtonClass('standard')} 
         onClick={() => onModeChange('standard')}
-        title="График"
+        title={tr('График')}
       >
         <TrendingUp className="h-5 w-5" />
       </button>
@@ -33,15 +34,15 @@ const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange: changeMode
         className={getButtonClass('ai')} 
         onClick={() => onModeChange('ai')}
         data-sfx="open"
-        title="ИИ-помощник"
+        title={tr('Лилит, учитель')}
       >
-        <Sparkles className="h-5 w-5" />
+        <GraduationCap className="h-5 w-5" />
       </button>
 
       <button
         className={getButtonClass('portfolio')}
         onClick={() => onModeChange('portfolio')}
-        title="Мой капитал"
+        title={tr('Мой капитал')}
       >
         <Wallet className="h-5 w-5" />
       </button>
@@ -49,7 +50,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange: changeMode
       <button
         className={getButtonClass('news')}
         onClick={() => onModeChange('news')}
-        title="Новости"
+        title={tr('Новости')}
       >
         <Newspaper className="h-5 w-5" />
       </button>
@@ -60,7 +61,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange: changeMode
         onClick={onSettingsClick}
         data-sfx="open"
         className="w-full p-2 sm:p-3 flex justify-center items-center text-gray-400 hover:text-white hover:bg-[#252525] active:bg-[#2d2d2d] transition-colors touch-active mb-2"
-        title="Настройки"
+        title={tr('Настройки')}
       >
         <Settings2 className="h-4 w-4 sm:h-5 sm:w-5" />
       </button>

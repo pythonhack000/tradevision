@@ -89,3 +89,10 @@ describe('stripCommands', () => {
     )
   })
 })
+
+describe('stripCommands litter', () => {
+  it('drops the code fence and comments a model wraps around its tags', () => {
+    const reply = 'Going up.\n```\n[DRAW:HORIZONTAL:100:floor] // support\n```\nDone.'
+    expect(stripCommands(reply).split(/\n+/)).toEqual(['Going up.', 'Done.'])
+  })
+})

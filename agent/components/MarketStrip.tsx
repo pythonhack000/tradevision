@@ -1,8 +1,9 @@
+import { tr } from '../../utils/i18n'
 import type { ChartAnalysisResult } from '../../services/chartAnalysis'
 import { formatPrice } from '../format'
 
-const TREND = { bullish: 'растёт', bearish: 'падает', ranging: 'во флэте' } as const
-const VOLATILITY = { low: 'тихо', normal: 'обычная', high: 'высокая', extreme: 'дикая' } as const
+const TREND = { bullish: tr('растёт'), bearish: tr('падает'), ranging: tr('во флэте') } as const
+const VOLATILITY = { low: tr('тихо'), normal: tr('обычная'), high: tr('высокая'), extreme: tr('дикая') } as const
 
 type Props = { symbol: string; timeframe: string; price: number; analysis: ChartAnalysisResult | null }
 
@@ -17,8 +18,8 @@ export function MarketStrip({ symbol, timeframe, price, analysis }: Props) {
         <span className="text-white/50 text-right">
           {TREND[analysis.trend.direction]}
           <span className="text-white/25"> {analysis.trend.strength}%</span>
-          {', волатильность '}
-          {analysis.volatility.isSqueezing ? 'сжата' : VOLATILITY[analysis.volatility.regime]}
+          {tr(', волатильность ')}
+          {analysis.volatility.isSqueezing ? tr('сжата') : VOLATILITY[analysis.volatility.regime]}
         </span>
       )}
     </div>

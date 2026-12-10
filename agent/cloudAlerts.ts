@@ -1,3 +1,4 @@
+import { tr } from '../utils/i18n'
 import { create } from 'zustand'
 import { useAlerts, type AgentAlert } from './alerts'
 import { deviceKey, read, write } from './deviceKey'
@@ -13,8 +14,8 @@ const MAX_SYNCED = 100
 const SYMBOL = /^[A-Z0-9]{3,15}$/
 
 const ERRORS: Record<string, string> = {
-  bot_not_configured: 'Бот ещё не настроен на сервере: нужен токен в секретах Supabase.',
-  server_error: 'Сервер алертов ответил ошибкой, попробуй позже.',
+  bot_not_configured: tr('Бот ещё не настроен на сервере: нужен токен в секретах Supabase.'),
+  server_error: tr('Сервер алертов ответил ошибкой, попробуй позже.'),
 }
 
 async function call<T>(action: string, extra: Record<string, unknown> = {}): Promise<T> {
@@ -52,7 +53,7 @@ type CloudState = {
 
 function message(error: unknown): string {
   const code = error instanceof Error ? error.message : ''
-  return ERRORS[code] ?? 'Нет связи с сервером алертов.'
+  return ERRORS[code] ?? tr('Нет связи с сервером алертов.')
 }
 
 export const useCloudAlerts = create<CloudState>((set, get) => ({

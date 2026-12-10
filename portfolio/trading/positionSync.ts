@@ -1,5 +1,6 @@
 // Mirrors open positions to the server so the minute checker can close them at the stop or the take
 // while the site is closed (and tell Telegram), and books the ones it closed.
+import { tr } from '../../utils/i18n'
 import { deviceKey } from '../../agent/deviceKey'
 import { bookClose } from './bookClose'
 import { useTrading } from './tradingStore'
@@ -17,7 +18,7 @@ export function toWire(): Record<string, unknown>[] {
     .filter((p) => SYMBOL.test(p.symbol) && (p.side === 'long' ? p.stop < p.entry : p.stop > p.entry))
     .map((p) => ({
       id: p.id, symbol: p.symbol, side: p.side, entry: p.entry, stop: p.stop, take: p.take, units: p.units, gate: p.gate,
-      openedAt: p.openedAt, accountName: accounts.find((a) => a.id === p.accountId)?.name ?? 'Счёт',
+      openedAt: p.openedAt, accountName: accounts.find((a) => a.id === p.accountId)?.name ?? tr('Счёт'),
     }))
 }
 

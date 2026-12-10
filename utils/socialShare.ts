@@ -74,7 +74,7 @@ export async function shareToDiscord(
       color: 0x5865F2, // Discord blurple
       timestamp: new Date().toISOString(),
       footer: {
-        text: 'TradeVision AI',
+        text: 'TradeBoard',
       },
       ...(imageDataUrl && { image: { url: imageDataUrl } }),
     };

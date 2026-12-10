@@ -1,3 +1,4 @@
+import { LOCALE, tr } from '../../utils/i18n'
 import { useCallback, useState } from 'react'
 import { KINDS, type Asset, type Kind } from '../data/types'
 import { KIND_LABEL, timeAgo } from '../labels'
@@ -22,17 +23,17 @@ const SHADES = ['var(--tb-accent)', 'rgba(238,237,230,0.75)', 'rgba(238,237,230,
 function describe(asset: Asset): string {
   switch (asset.kind) {
     case 'metals':
-      return `${METAL_LABEL[asset.metal]} ${purityLabel(asset.purity)}, ${asset.grams} г, чистого ${fineGrams(asset.grams, asset.purity).toFixed(2)} г`
+      return tr('{0} {1}, {2} г, чистого {3} г', METAL_LABEL[asset.metal], purityLabel(asset.purity), asset.grams, fineGrams(asset.grams, asset.purity).toFixed(2))
     case 'realEstate':
-      return [asset.mortgage ? `ипотека ${formatMoney(asset.mortgage, asset.ccy)}` : null, asset.address].filter(Boolean).join(', ') || 'оценка вручную'
+      return [asset.mortgage ? tr('ипотека {0}', formatMoney(asset.mortgage, asset.ccy)) : null, asset.address].filter(Boolean).join(', ') || tr('оценка вручную')
     case 'crypto':
       if (asset.address && asset.chain) {
-        const synced = asset.syncedAt ? `обновлён ${timeAgo(asset.syncedAt)}` : 'ещё не читался'
-        return `${asset.qty.toLocaleString('ru-RU', { maximumFractionDigits: 6 })} ${asset.symbol}, ${CHAIN_INFO[asset.chain].label}, ${synced}`
+        const synced = asset.syncedAt ? tr('обновлён {0}', timeAgo(asset.syncedAt)) : tr('ещё не читался')
+        return `${asset.qty.toLocaleString(LOCALE, { maximumFractionDigits: 6 })} ${asset.symbol}, ${CHAIN_INFO[asset.chain].label}, ${synced}`
       }
-      return `${asset.qty.toLocaleString('ru-RU', { maximumFractionDigits: 8 })} ${asset.symbol}`
+      return `${asset.qty.toLocaleString(LOCALE, { maximumFractionDigits: 8 })} ${asset.symbol}`
     case 'debt':
-      return `должен ${formatMoney(asset.value, asset.ccy)}`
+      return tr('должен {0}', formatMoney(asset.value, asset.ccy))
     default:
       return formatMoney(asset.value, asset.ccy)
   }
@@ -81,10 +82,10 @@ function Row({ asset, valueUsd, primary, rates, onOpenWallet }: RowProps) {
         <p data-money className="mt-0.5 truncate text-[12px] text-mute tabular-nums">{describe(asset)}</p>
       </div>
       <div className="text-right">
-        <p data-money className={`text-[15px] tabular-nums ${valueUsd < 0 ? 'text-down' : 'text-white'}`}>{valueUsd === 0 && asset.kind === 'crypto' ? 'нет цены' : money(valueUsd)}</p>
+        <p data-money className={`text-[15px] tabular-nums ${valueUsd < 0 ? 'text-down' : 'text-white'}`}>{valueUsd === 0 && asset.kind === 'crypto' ? tr('нет цены') : money(valueUsd)}</p>
         {day && Math.abs(day.pct) >= 0.0005 && (
           <p className={`mt-0.5 text-[12px] tabular-nums ${day.usd >= 0 ? 'text-up' : 'text-down'}`}>
-            {day.pct >= 0 ? '+' : '−'}{Math.abs(day.pct * 100).toFixed(1)}% за сутки
+            {day.pct >= 0 ? '+' : '−'}{Math.abs(day.pct * 100).toFixed(1)}{tr('% за сутки')}
           </p>
         )}
         {gain && (
@@ -96,20 +97,20 @@ function Row({ asset, valueUsd, primary, rates, onOpenWallet }: RowProps) {
       <div className="col-span-2 flex gap-4 text-[12px]">
         {mode === 'confirm' ? (
           <>
-            <span className="text-mute">Убрать «{asset.name}»?</span>
-            <button type="button" onClick={() => void remove(asset.id)} className="text-down">Да, убрать</button>
-            <button type="button" onClick={() => setMode('view')} className="text-mute hover:text-fg">Нет</button>
+            <span className="text-mute">{tr('Убрать «')}{asset.name}»?</span>
+            <button type="button" onClick={() => void remove(asset.id)} className="text-down">{tr('Да, убрать')}</button>
+            <button type="button" onClick={() => setMode('view')} className="text-mute hover:text-fg">{tr('Нет')}</button>
           </>
         ) : (
           <>
-            <button type="button" onClick={() => setMode('edit')} className="text-mute hover:text-fg">{gain ? 'Изменить' : 'Изменить, указать «Вложил»'}</button>
+            <button type="button" onClick={() => setMode('edit')} className="text-mute hover:text-fg">{gain ? tr('Изменить') : tr('Изменить, указать «Вложил»')}</button>
             {wallet && (
               <>
-                <button type="button" onClick={() => void copyAddress()} className="text-mute hover:text-fg">{isCopied ? 'Скопировано' : 'Скопировать адрес'}</button>
-                <a href={explorerUrl(wallet.chain, wallet.address)} target="_blank" rel="noopener noreferrer" className="text-mute hover:text-fg">Открыть в обозревателе</a>
+                <button type="button" onClick={() => void copyAddress()} className="text-mute hover:text-fg">{isCopied ? tr('Скопировано') : tr('Скопировать адрес')}</button>
+                <a href={explorerUrl(wallet.chain, wallet.address)} target="_blank" rel="noopener noreferrer" className="text-mute hover:text-fg">{tr('Открыть в обозревателе')}</a>
               </>
             )}
-            <button type="button" onClick={() => setMode('confirm')} className="text-mute hover:text-down">Убрать</button>
+            <button type="button" onClick={() => setMode('confirm')} className="text-mute hover:text-down">{tr('Убрать')}</button>
           </>
         )}
       </div>
@@ -139,7 +140,7 @@ export function HoldingsList({ onAddWallet }: { onAddWallet: () => void }) {
   }
 
   return (
-    <section aria-label="Активы">
+    <section aria-label={tr('Активы')}>
       <WalletStrip onOpen={setOpenWalletId} onAdd={onAddWallet} />
 
       {groups.map((kind: Kind) => (
@@ -150,7 +151,7 @@ export function HoldingsList({ onAddWallet }: { onAddWallet: () => void }) {
               {KIND_LABEL[kind]}
               {kind === 'crypto' && hasWallets && (
                 <button type="button" onClick={() => void refresh()} disabled={isRefreshing} className="ml-2 text-[12px] hover:text-fg disabled:opacity-40">
-                  {isRefreshing ? 'обновляю…' : 'обновить кошельки'}
+                  {isRefreshing ? tr('обновляю…') : tr('обновить кошельки')}
                 </button>
               )}
             </h3>

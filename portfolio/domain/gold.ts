@@ -1,3 +1,4 @@
+import { tr } from '../../utils/i18n'
 import type { Metal, Purity } from '../data/types'
 
 export const TROY_OUNCE_GRAMS = 31.1034768
@@ -26,10 +27,10 @@ export const PURITY_OPTIONS: Record<Metal, readonly PurityOption[]> = {
 }
 
 export const METAL_LABEL: Record<Metal, string> = {
-  XAU: 'Золото',
-  XAG: 'Серебро',
-  XPT: 'Платина',
-  XPD: 'Палладий',
+  XAU: tr('Золото'),
+  XAG: tr('Серебро'),
+  XPT: tr('Платина'),
+  XPD: tr('Палладий'),
 }
 
 export function purityLabel(purity: Purity): string {

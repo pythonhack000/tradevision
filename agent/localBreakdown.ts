@@ -1,3 +1,4 @@
+import { tr } from '../utils/i18n'
 import type { CandleData } from '../types'
 import { analyzeChart } from '../services/chartAnalysis'
 import { formatPrice } from './format'
@@ -6,7 +7,7 @@ import { isWithinNoise } from './noise'
 /** Candles needed before the built-in analyzer draws anything. */
 export const MIN_CANDLES_FOR_BREAKDOWN = 30
 const SWING_LOOKBACK = 30
-const TREND = { bullish: 'растёт', bearish: 'падает', ranging: 'во флэте' } as const
+const TREND = { bullish: tr('растёт'), bearish: tr('падает'), ranging: tr('во флэте') } as const
 
 type Level = { price: number; touches: number }
 
@@ -17,7 +18,7 @@ function nearest(levels: readonly { price: number; touches: number }[], price: n
 }
 
 function touches(n: number): string {
-  return n > 1 ? `${n} касания` : 'одно касание'
+  return n > 1 ? tr('{0} касания', n) : tr('одно касание')
 }
 
 export type Plan = {
@@ -43,13 +44,13 @@ export function plan(candles: readonly CandleData[]): Plan | null {
   const sup = nearest(a.levels.support, price, 'below') ?? { price: swingLow, touches: 1 }
   const dir = a.trend.direction
   const path =
-    dir === 'bullish' ? { prices: [price, price - (price - sup.price) * 0.5, res.price], text: 'откат к середине и добивание сопротивления', tag: 'откат и рост' }
-    : dir === 'bearish' ? { prices: [price, price + (res.price - price) * 0.5, sup.price], text: 'отскок вверх и продолжение к поддержке', tag: 'отскок и вниз' }
-    : { prices: [price, res.price, sup.price], text: 'пила от сопротивления к поддержке', tag: 'пила в диапазоне' }
-  const circle = dir === 'bearish' ? { price: swingHigh, tag: 'отсюда продавили' } : { price: swingLow, tag: 'тут выкупили' }
+    dir === 'bullish' ? { prices: [price, price - (price - sup.price) * 0.5, res.price], text: tr('откат к середине и добивание сопротивления'), tag: tr('откат и рост') }
+    : dir === 'bearish' ? { prices: [price, price + (res.price - price) * 0.5, sup.price], text: tr('отскок вверх и продолжение к поддержке'), tag: tr('отскок и вниз') }
+    : { prices: [price, res.price, sup.price], text: tr('пила от сопротивления к поддержке'), tag: tr('пила в диапазоне') }
+  const circle = dir === 'bearish' ? { price: swingHigh, tag: tr('отсюда продавили') } : { price: swingLow, tag: tr('тут выкупили') }
   const breaks = dir === 'bearish'
-    ? { condition: 'above' as const, price: res.price, text: `закрепление выше ${formatPrice(res.price)}` }
-    : { condition: 'below' as const, price: sup.price, text: `закрепление ниже ${formatPrice(sup.price)}` }
+    ? { condition: 'above' as const, price: res.price, text: tr('закрепление выше {0}', formatPrice(res.price)) }
+    : { condition: 'below' as const, price: sup.price, text: tr('закрепление ниже {0}', formatPrice(sup.price)) }
   return { price, dir, strength: a.trend.strength, res, sup, circle, path, breaks }
 }
 
@@ -63,20 +64,20 @@ export function localBreakdown(candles: readonly CandleData[], symbol: string, t
   const p = plan(candles)
   if (!p) return null
   return [
-    `**${symbol} ${timeframe}: рынок ${TREND[p.dir]}**, сила тренда ${p.strength}%.`,
+    tr('**{0} {1}: рынок {2}**, сила тренда {3}%.', symbol, timeframe, TREND[p.dir], p.strength),
     '',
-    `- **Сопротивление ${formatPrice(p.res.price)}**: ${touches(p.res.touches)}`,
-    `- **Поддержка ${formatPrice(p.sup.price)}**: ${touches(p.sup.touches)}`,
-    `- **Ключевая свеча ${formatPrice(p.circle.price)}**: ${p.circle.tag}`,
+    tr('- **Сопротивление {0}**: {1}', formatPrice(p.res.price), touches(p.res.touches)),
+    tr('- **Поддержка {0}**: {1}', formatPrice(p.sup.price), touches(p.sup.touches)),
+    tr('- **Ключевая свеча {0}**: {1}', formatPrice(p.circle.price), p.circle.tag),
     '',
-    `**Сценарий**: ${p.path.text}.`,
-    `**Что его ломает**: ${p.breaks.text}.`,
+    tr('**Сценарий**: {0}.', p.path.text),
+    tr('**Что его ломает**: {0}.', p.breaks.text),
     ...(isWithinNoise(candles, p.price, p.path.prices[p.path.prices.length - 1])
-      ? ['', '**Честно**: цель ближе одного ATR, это ход внутри обычной свечи. В бэктесте такие прогнозы попадают в 49%, как монетка. Это урок чтения графика, не сигнал.']
+      ? ['', tr('**Честно**: цель ближе одного ATR, это ход внутри обычной свечи. В бэктесте такие прогнозы попадают в 49%, как монетка. Это урок чтения графика, не сигнал.')]
       : []),
     '',
-    `[DRAW:HORIZONTAL:${fx(p.res.price)}:сопротивление, ${touches(p.res.touches)}]`,
-    `[DRAW:HORIZONTAL:${fx(p.sup.price)}:поддержка, ${touches(p.sup.touches)}]`,
+    tr('[DRAW:HORIZONTAL:{0}:сопротивление, {1}]', fx(p.res.price), touches(p.res.touches)),
+    tr('[DRAW:HORIZONTAL:{0}:поддержка, {1}]', fx(p.sup.price), touches(p.sup.touches)),
     `[DRAW:CIRCLE:${fx(p.circle.price)}:${p.circle.tag}]`,
     `[DRAW:PATH:${p.path.prices.map(fx).join(':')}:${p.path.tag}]`,
   ].join('\n')
@@ -86,13 +87,13 @@ export function localBreakdown(candles: readonly CandleData[], symbol: string, t
 export function localLesson(candles: readonly CandleData[], symbol: string): string | null {
   const p = plan(candles)
   if (!p) return null
-  const who = p.dir === 'bearish' ? 'продавцы' : 'покупатели'
+  const who = p.dir === 'bearish' ? tr('продавцы') : tr('покупатели')
   return [
-    `Урок по ${symbol}, пять шагов.`,
-    `Шаг 1: Сначала найди свечу, где рынок развернулся. Тут ${who} показали силу. [DRAW:CIRCLE:${fx(p.circle.price)}:${p.circle.tag}]`,
-    `Шаг 2: Над ценой сопротивление ${formatPrice(p.res.price)}: здесь рост уже останавливался, ${touches(p.res.touches)}. [DRAW:HORIZONTAL:${fx(p.res.price)}:сопротивление]`,
-    `Шаг 3: Под ценой поддержка ${formatPrice(p.sup.price)}: здесь падение ловили покупатели. [DRAW:HORIZONTAL:${fx(p.sup.price)}:поддержка]`,
-    `Шаг 4: Рынок сейчас ${TREND[p.dir]}. Самый вероятный путь: ${p.path.text}. [DRAW:PATH:${p.path.prices.map(fx).join(':')}:${p.path.tag}]`,
-    `Шаг 5: План ломается при ${p.breaks.text}. Не гадай: ставлю алерт, он сам скажет. [ALERT:${p.breaks.condition === 'above' ? 'ABOVE' : 'BELOW'}:${fx(p.breaks.price)}:сценарий из урока сломан]`,
+    tr('Урок по {0}, пять шагов.', symbol),
+    tr('Шаг 1: Сначала найди свечу, где рынок развернулся. Тут {0} показали силу. [DRAW:CIRCLE:{1}:{2}]', who, fx(p.circle.price), p.circle.tag),
+    tr('Шаг 2: Над ценой сопротивление {0}: здесь рост уже останавливался, {1}. [DRAW:HORIZONTAL:{2}:сопротивление]', formatPrice(p.res.price), touches(p.res.touches), fx(p.res.price)),
+    tr('Шаг 3: Под ценой поддержка {0}: здесь падение ловили покупатели. [DRAW:HORIZONTAL:{1}:поддержка]', formatPrice(p.sup.price), fx(p.sup.price)),
+    tr('Шаг 4: Рынок сейчас {0}. Самый вероятный путь: {1}. [DRAW:PATH:{2}:{3}]', TREND[p.dir], p.path.text, p.path.prices.map(fx).join(':'), p.path.tag),
+    tr('Шаг 5: План ломается при {0}. Не гадай: ставлю алерт, он сам скажет. [ALERT:{1}:{2}:сценарий из урока сломан]', p.breaks.text, p.breaks.condition === 'above' ? 'ABOVE' : 'BELOW', fx(p.breaks.price)),
   ].join('\n')
 }

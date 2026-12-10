@@ -1,3 +1,4 @@
+import { LOCALE, tr } from '../../utils/i18n'
 import { createPortal } from 'react-dom'
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -35,7 +36,7 @@ export function WalletCard({ wallet, onClose }: Props) {
     let isCurrent = true
     fetchTransfers(wallet.chain, wallet.address)
       .then((list) => isCurrent && setTransfers(list))
-      .catch((e) => { console.warn('Transfers not loaded', e); if (isCurrent) setError('Блокчейн не отдал историю. Открой её в обозревателе.') })
+      .catch((e) => { console.warn('Transfers not loaded', e); if (isCurrent) setError(tr('Блокчейн не отдал историю. Открой её в обозревателе.')) })
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
     return () => { isCurrent = false; window.removeEventListener('keydown', onKey) }
@@ -67,39 +68,39 @@ export function WalletCard({ wallet, onClose }: Props) {
             <div className="flex items-baseline justify-between gap-4">
               <div className="min-w-0">
                 <h2 className="truncate text-[18px] font-semibold text-white">{wallet.name}</h2>
-                <p className="text-[13px] text-mute">{info.label}{wallet.syncedAt ? `, обновлён ${timeAgo(wallet.syncedAt)}` : ''}</p>
+                <p className="text-[13px] text-mute">{info.label}{wallet.syncedAt ? tr(', обновлён {0}', timeAgo(wallet.syncedAt)) : ''}</p>
               </div>
-              <button type="button" onClick={onClose} className="text-[13px] text-mute hover:text-fg">Закрыть</button>
+              <button type="button" onClick={onClose} className="text-[13px] text-mute hover:text-fg">{tr('Закрыть')}</button>
             </div>
 
             <p data-money className="mt-5 text-[34px] font-semibold leading-none text-white tabular-nums">
-              {wallet.qty.toLocaleString('ru-RU', { maximumFractionDigits: 6 })} <span className="text-[20px] text-mute">{wallet.symbol}</span>
+              {wallet.qty.toLocaleString(LOCALE, { maximumFractionDigits: 6 })} <span className="text-[20px] text-mute">{wallet.symbol}</span>
             </p>
             <p data-money className="mt-1.5 text-[14px] text-mute tabular-nums">{formatMoney(convert(usd, 'USD', primary, rates), primary)}</p>
 
-            <section className="mt-6 grid gap-5 sm:grid-cols-[176px_1fr] items-start" aria-label="Пополнить">
-              <QrCode value={wallet.address} label={`QR-код адреса ${short(wallet.address)}`} />
+            <section className="mt-6 grid gap-5 sm:grid-cols-[176px_1fr] items-start" aria-label={tr('Пополнить')}>
+              <QrCode value={wallet.address} label={tr('QR-код адреса {0}', short(wallet.address))} />
               <div className="min-w-0">
-                <p className="text-[14px] text-white">Пополнить</p>
+                <p className="text-[14px] text-white">{tr('Пополнить')}</p>
                 <p className="mt-1 text-[13px] leading-relaxed text-[var(--tb-accent)]">
-                  Отправляй сюда только {info.symbol} в сети {wallet.chain === 'tron' ? 'TRON (TRC-20)' : info.label}. Другая сеть или монета пропадут.
+                  {tr('Отправляй сюда только ')}{info.symbol}{tr(' в сети ')}{wallet.chain === 'tron' ? 'TRON (TRC-20)' : info.label}{tr('. Другая сеть или монета пропадут.')}
                 </p>
                 <p className="mt-3 break-all rounded-lg bg-white/[0.04] px-3 py-2 font-mono text-[12px] text-white/80">{wallet.address}</p>
                 <div className="mt-3 flex flex-wrap gap-4 text-[13px]">
-                  <button type="button" onClick={() => void copy()} className="text-white hover:text-[var(--tb-accent)]">{isCopied ? 'Скопировано' : 'Скопировать адрес'}</button>
-                  <a href={explorerUrl(wallet.chain, wallet.address)} target="_blank" rel="noopener noreferrer" className="text-mute hover:text-fg">Открыть в обозревателе</a>
+                  <button type="button" onClick={() => void copy()} className="text-white hover:text-[var(--tb-accent)]">{isCopied ? tr('Скопировано') : tr('Скопировать адрес')}</button>
+                  <a href={explorerUrl(wallet.chain, wallet.address)} target="_blank" rel="noopener noreferrer" className="text-mute hover:text-fg">{tr('Открыть в обозревателе')}</a>
                 </div>
               </div>
             </section>
 
-            <section className="mt-7" aria-label="Последние переводы">
-              <h3 className="border-b border-line pb-2 text-[13px] text-mute">Последние переводы</h3>
+            <section className="mt-7" aria-label={tr('Последние переводы')}>
+              <h3 className="border-b border-line pb-2 text-[13px] text-mute">{tr('Последние переводы')}</h3>
               {!hasTransferHistory(wallet.chain) && (
-                <p className="py-3 text-[13px] text-mute">Для этой сети историю смотри в обозревателе.</p>
+                <p className="py-3 text-[13px] text-mute">{tr('Для этой сети историю смотри в обозревателе.')}</p>
               )}
-              {hasTransferHistory(wallet.chain) && !transfers && !error && <p className="py-3 text-[13px] text-mute">Читаю блокчейн…</p>}
+              {hasTransferHistory(wallet.chain) && !transfers && !error && <p className="py-3 text-[13px] text-mute">{tr('Читаю блокчейн…')}</p>}
               {error && <p className="py-3 text-[13px] text-down">{error}</p>}
-              {transfers?.length === 0 && <p className="py-3 text-[13px] text-mute">Переводов ещё не было.</p>}
+              {transfers?.length === 0 && <p className="py-3 text-[13px] text-mute">{tr('Переводов ещё не было.')}</p>}
               <ul className="divide-y divide-line">
                 {transfers?.map((t) => {
                   const link = txUrl(wallet.chain!, t.id)
@@ -107,11 +108,11 @@ export function WalletCard({ wallet, onClose }: Props) {
                   const body = (
                     <>
                       <span className="min-w-0">
-                        <span className="block text-[13px] text-white">{isIn ? 'Пришло' : 'Ушло'}{t.counterparty ? ` ${isIn ? 'от' : 'на'} ${short(t.counterparty)}` : ''}</span>
+                        <span className="block text-[13px] text-white">{isIn ? tr('Пришло') : tr('Ушло')}{t.counterparty ? ` ${isIn ? tr('от') : tr('на')} ${short(t.counterparty)}` : ''}</span>
                         <span className="block text-[12px] text-mute">{timeAgo(t.at)}</span>
                       </span>
                       <span data-money className={`text-[14px] tabular-nums ${isIn ? 'text-up' : 'text-down'}`}>
-                        {isIn ? '+' : '−'}{Math.abs(t.amount).toLocaleString('ru-RU', { maximumFractionDigits: 6 })} {wallet.symbol}
+                        {isIn ? '+' : '−'}{Math.abs(t.amount).toLocaleString(LOCALE, { maximumFractionDigits: 6 })} {wallet.symbol}
                       </span>
                     </>
                   )

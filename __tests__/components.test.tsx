@@ -134,9 +134,9 @@ describe('ErrorBoundary Component', () => {
       </ErrorBoundary>
     );
     
-    expect(screen.getByText('Something went wrong')).toBeInTheDocument();
-    expect(screen.getByText('Try Again')).toBeInTheDocument();
-    expect(screen.getByText('Reload App')).toBeInTheDocument();
+    expect(screen.getByText('Что-то сломалось')).toBeInTheDocument();
+    expect(screen.getByText('Ещё раз')).toBeInTheDocument();
+    expect(screen.getByText('Перезагрузить')).toBeInTheDocument();
   });
 
   it('renders custom fallback when provided', () => {
@@ -157,10 +157,10 @@ describe('ErrorBoundary Component', () => {
     );
     
     // Error should be shown
-    expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+    expect(screen.getByText('Что-то сломалось')).toBeInTheDocument();
     
     // Try Again button should be clickable
-    const tryAgainButton = screen.getByText('Try Again');
+    const tryAgainButton = screen.getByText('Ещё раз');
     expect(tryAgainButton).toBeInTheDocument();
     
     // Clicking it shouldn't throw

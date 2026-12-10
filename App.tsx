@@ -1,8 +1,9 @@
 
+import { LOCALE, tr } from './utils/i18n';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { FirstVisit } from './components/FirstVisit';
 import Sidebar from './components/Sidebar';
 import SettingsPanel from './components/SettingsPanel';
-import { useThemeStore } from './store/appStore';
 import TopBar from './components/TopBar';
 import DrawingToolbar from './components/DrawingToolbar';
 import Chart from './components/Chart';
@@ -25,7 +26,7 @@ import { exportChartWithMetadata } from './utils/chartExport';
 import FloatingDrawingToolbar, { DEFAULT_FAVORITES, FavoriteDrawingTool } from './components/FloatingDrawingToolbar';
 import { useHaptics } from './hooks/useHaptics';
 import { CapitalView } from './portfolio/components/CapitalView';
-import { Wallet, Newspaper } from './components/Icons';
+import { GraduationCap, Wallet, Newspaper } from './components/Icons';
 import { NewsView } from './components/news/NewsView';
 import { sfx, type SfxEvent } from './portfolio/sound/sfx';
 import { radio } from './portfolio/sound/radio';
@@ -71,16 +72,6 @@ function notifyInBackground(title: string, body: string) {
 
 const App: React.FC = () => {
     const haptics = useHaptics();
-    const { theme, setTheme } = useThemeStore();
-
-    // Apply theme on mount and when it changes
-    useEffect(() => {
-        const resolved = theme === 'system'
-            ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-            : theme;
-        document.documentElement.classList.remove('light', 'dark');
-        document.documentElement.classList.add(resolved);
-    }, [theme]);
 
     // App State
     const [mode, setMode] = useState<ChartMode>('standard');
@@ -129,7 +120,7 @@ const App: React.FC = () => {
     const [isSymbolSearchOpen, setIsSymbolSearchOpen] = useState(false);
 
     // Floating Drawing Toolbar State
-    const [isFloatingToolbarVisible, setIsFloatingToolbarVisible] = useState(true);
+    const [isFloatingToolbarVisible, setIsFloatingToolbarVisible] = useState(false);
     const [favoriteDrawingTools, setFavoriteDrawingTools] = useState<FavoriteDrawingTool[]>(() => {
         const saved = localStorage.getItem('tv_favorite_drawing_tools');
         return saved ? JSON.parse(saved) : DEFAULT_FAVORITES;
@@ -256,7 +247,7 @@ const App: React.FC = () => {
                 if (result.source === 'mock') {
                     setToast({
                         type: 'alert',
-                        message: `⚠️ Showing simulated data: ${result.error || 'Could not connect to exchange'}`
+                        message: tr('Биржа не ответила, показываю демо-данные')
                     });
                 }
 
@@ -455,9 +446,9 @@ const App: React.FC = () => {
         const move = walletMoves[0];
         if (!move) return;
         const isIn = move.delta > 0;
-        const amount = `${isIn ? '+' : '−'}${Math.abs(move.delta).toLocaleString('ru-RU', { maximumFractionDigits: 6 })} ${move.symbol}`;
-        const more = walletMoves.length > 1 ? `, и ещё ${walletMoves.length - 1}` : '';
-        setToast({ type: 'success', title: isIn ? 'Пришли деньги' : 'Ушли деньги', sound: isIn ? 'income' : 'delete', message: `${move.name}: ${amount}${more}` });
+        const amount = `${isIn ? '+' : '−'}${Math.abs(move.delta).toLocaleString(LOCALE, { maximumFractionDigits: 6 })} ${move.symbol}`;
+        const more = walletMoves.length > 1 ? tr(', и ещё {0}', walletMoves.length - 1) : '';
+        setToast({ type: 'success', title: isIn ? tr('Пришли деньги') : tr('Ушли деньги'), sound: isIn ? 'income' : 'delete', message: `${move.name}: ${amount}${more}` });
     }, [walletMoves]);
     // On a phone the AI panel covers the chart; a lesson needs the board, so show it.
     const lessonMessageId = useLesson((st) => st.messageId);
@@ -467,20 +458,20 @@ const App: React.FC = () => {
     const [queuedPrompt, setQueuedPrompt] = useState<string | null>(null);
     const discussBriefing = () => {
         if (!briefing) return;
-        setQueuedPrompt(`Вот что изменилось, пока меня не было:\n${briefingText(briefing)}\n\nЧто из этого важно и что мне делать сегодня? Коротко.`);
+        setQueuedPrompt(tr('Вот что изменилось, пока меня не было:\n{0}\n\nЧто из этого важно и что мне делать сегодня? Коротко.', briefingText(briefing)));
         setMode('ai');
         dismissBriefing();
     };
 
     const handleAlertsFired = useCallback((fired: AgentAlert[], price: number) => {
         const first = fired[0];
-        const level = `${first.symbol} ${first.condition === 'above' ? 'выше' : 'ниже'} ${formatPrice(first.targetPrice)}, сейчас ${formatPrice(price)}`;
+        const level = tr('{0} {1} {2}, сейчас {3}', first.symbol, first.condition === 'above' ? tr('выше') : tr('ниже'), formatPrice(first.targetPrice), formatPrice(price));
         const message = first.note ? `${level}. ${first.note}` : level;
         radio.duck('alert', true);
         setTimeout(() => radio.duck('alert', false), ALERT_DUCK_MS);
-        setToast({ type: 'alert', title: 'Сработал алерт', sound: 'alert', message: fired.length > 1 ? `${message} и ещё ${fired.length - 1}` : message });
+        setToast({ type: 'alert', title: tr('Сработал алерт'), sound: 'alert', message: fired.length > 1 ? tr('{0} и ещё {1}', message, fired.length - 1) : message });
         haptics.notification('warning');
-        notifyInBackground('TRADEBOARD: сработал алерт', message);
+        notifyInBackground(tr('TRADEBOARD: сработал алерт'), message);
     }, [haptics]);
     useAlertWatcher(symbol, livePrice, handleAlertsFired, isBriefingReady);
     usePositionWatcher();
@@ -497,7 +488,7 @@ const App: React.FC = () => {
         if (!from) return;
         const bar = getSecondsInTimeframe(timeframe);
         const drawing: DrawingObject = {
-            id: `${STUDENT_DRAWING_PREFIX}${Date.now()}`, tool: 'trendline', label: 'мой прогноз',
+            id: `${STUDENT_DRAWING_PREFIX}${Date.now()}`, tool: 'trendline', label: tr('мой прогноз'),
             start: { time: from.time, price: from.close }, end: { time: from.time + STUDENT_HORIZON_BARS * bar, price },
             style: { lineColor: '#ffffff', lineWidth: 2, lineStyle: 1, fillColor: '#ffffff', fillOpacity: 0, fillEnabled: false, showLabel: true, fontSize: 12 },
         };
@@ -557,6 +548,7 @@ const App: React.FC = () => {
     return (
         <div className="h-[100dvh] w-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-secondary)] overflow-hidden font-inter">
             {toast && <Toast message={toast.message} type={toast.type} sound={toast.sound} title={toast.title} onClose={() => setToast(null)} />}
+            <FirstVisit />
             <AnimatePresence>
                 {briefing && replay.mode === 'off' && <BriefingCard key="briefing" briefing={briefing} onDiscuss={discussBriefing} onClose={dismissBriefing} />}
             </AnimatePresence>
@@ -570,11 +562,13 @@ const App: React.FC = () => {
                 onSave={handleSave}
                 onScreenshot={handleScreenshot}
                 onSymbolSearch={() => setIsSymbolSearchOpen(true)}
-                currentPrice={currentPrice}
+                isChartVisible={mode === 'standard' || mode === 'ai'}
+                isTeacherOpen={mode === 'ai'}
+                onToggleTeacher={() => setMode(mode === 'ai' ? 'standard' : 'ai')}
                 isReplay={replay.mode !== 'off'}
                 onReplay={() => (replay.mode === 'off' ? replay.startPicking() : replay.stop())}
             />
-            <div className="flex flex-1 overflow-hidden relative min-h-0 sm:pb-0 pb-16">
+            <div className="flex flex-1 overflow-hidden relative min-h-0 sm:pb-0 pb-[calc(4rem+max(0.5rem,env(safe-area-inset-bottom)))]">
                 {/* Sidebar - hidden on mobile */}
                 <Sidebar
                     currentMode={mode}
@@ -607,12 +601,12 @@ const App: React.FC = () => {
                          {dataSource === 'mock' && !isLoading && (
                             <div className="absolute top-2 left-1/2 -translate-x-1/2 z-40 px-3 py-1.5 bg-[var(--bg-panel)] border border-[var(--border-color)] rounded-lg flex items-center gap-2">
                                 <span className="w-1.5 h-1.5 bg-[var(--tb-accent)] rounded-full"></span>
-                                <span className="text-[var(--text-secondary)] text-[11px]">Демо-данные: биржа не ответила</span>
+                                <span className="text-[var(--text-secondary)] text-[11px]">{tr('Демо-данные: биржа не ответила')}</span>
                             </div>
                          )}
                          <LessonOverlay hostRef={agentHostRef} />
                          <ReplayBar candles={liveData} drawings={drawings} symbol={symbol} timeframe={timeframe} barSeconds={getSecondsInTimeframe(timeframe)}
-                            onAskLilith={() => { setMode('ai'); setQueuedPrompt('Разбери график и покажи, куда пойдёт цена.'); }} />
+                            onAskLilith={() => { setMode('ai'); setQueuedPrompt(tr('Разбери график и покажи, куда пойдёт цена.')); }} />
                          {isLoading && (
                             <div className="absolute inset-0 z-50 bg-[var(--bg-primary)]">
                                 <ChartSkeleton />
@@ -696,7 +690,7 @@ const App: React.FC = () => {
                         <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
                         </svg>
-                        <span className="text-[10px] font-medium">График</span>
+                        <span className="text-[11px] font-medium">{tr('График')}</span>
                     </button>
                     <button
                         onClick={() => {
@@ -712,7 +706,7 @@ const App: React.FC = () => {
                         <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
                         </svg>
-                        <span className="text-[10px] font-medium">Рисовать</span>
+                        <span className="text-[11px] font-medium">{tr('Рисовать')}</span>
                     </button>
                     <button
                         onClick={() => setMode(mode === 'ai' ? 'standard' : 'ai')}
@@ -722,10 +716,8 @@ const App: React.FC = () => {
                                 : 'text-[var(--text-secondary)]'
                         }`}
                     >
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z" />
-                        </svg>
-                        <span className="text-[10px] font-medium">ИИ</span>
+                        <GraduationCap className="w-6 h-6" strokeWidth={1.5} />
+                        <span className="text-[11px] font-medium">{tr('Лилит')}</span>
                     </button>
                     <button
                         onClick={() => {
@@ -738,7 +730,7 @@ const App: React.FC = () => {
                         }`}
                     >
                         <Wallet className="w-6 h-6" />
-                        <span className="text-[10px] font-medium">Капитал</span>
+                        <span className="text-[11px] font-medium">{tr('Капитал')}</span>
                     </button>
                     <button
                         onClick={() => setMode(mode === 'news' ? 'standard' : 'news')}
@@ -749,7 +741,7 @@ const App: React.FC = () => {
                         }`}
                     >
                         <Newspaper className="w-6 h-6" />
-                        <span className="text-[10px] font-medium">Новости</span>
+                        <span className="text-[11px] font-medium">{tr('Новости')}</span>
                     </button>
                 </div>
             </nav>

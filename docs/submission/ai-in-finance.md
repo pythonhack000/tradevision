@@ -65,8 +65,7 @@ Full tables: `backtest/results/report.md`.
 
 ## What we changed because of it
 
-The chart now marks any scenario target closer than one ATR with "в шуме одной свечи · бэктест: 49%,
-монетка" (inside one candle's noise, backtest: 49%, a coin flip), and the written breakdown says the same.
+The chart now marks any scenario target closer than one ATR with "inside one candle's noise, backtest: 49%, a coin flip", and the written breakdown says the same.
 The drawings stay, because they teach how to read a chart, but they no longer look like signals.
 
 ## Honest limits
@@ -87,8 +86,8 @@ forecasts should not be traded.
 
 ## Prior work and AI assistance
 
-The app's interface and the teacher speak Russian; the results page above is in English.
-
+The app and the teacher speak English and Russian. Lilith swears by default; the first screen warns about it and offers a
+mode without profanity.
 
 - TradeBoard existed before this event: charts, the AI teacher, replay and alerts were built in November 2026.
 - Built for this event (from 2026-12-09): the backtest, its tests and report, the English results page, the honesty note on the chart and
@@ -101,6 +100,6 @@ The app's interface and the teacher speak Russian; the results page above is in 
 ## Try it
 
 - Results page (English): https://pythonhack000.github.io/tradevision/backtest.html
-- Live app: https://pythonhack000.github.io/tradevision/
+- Live app: https://pythonhack000.github.io/tradevision/?lang=en
 - Code: https://github.com/pythonhack000/tradevision
 - Reproduce the numbers: `npm install && npm run backtest` (no keys, no network needed).

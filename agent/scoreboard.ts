@@ -1,4 +1,5 @@
 // Replay score: who called the move, Lilith or the student, per timeframe, plus Lilith's public record.
+import { tr } from '../utils/i18n'
 import { postCloud } from '../services/cloudAI'
 
 /** 2025-07-01 UTC: earlier rounds are not scored, the models may remember what came next. Same as the server. */
@@ -28,11 +29,11 @@ export function scoreLine(stats: Stats | null, timeframe: string): string | null
   const her = score(stats.mine, 'lilith', timeframe)
   const all = score(stats.lilithAll, 'lilith', timeframe)
   const parts = [
-    me.total ? `ты ${me.hits}/${me.total} (${me.pct}%)` : null,
-    her.total ? `Лилит ${her.hits}/${her.total} (${her.pct}%)` : null,
-    all.total ? `Лилит у всех ${all.pct}% из ${all.total}` : null,
+    me.total ? tr('ты {0}/{1} ({2}%)', me.hits, me.total, me.pct) : null,
+    her.total ? tr('Лилит {0}/{1} ({2}%)', her.hits, her.total, her.pct) : null,
+    all.total ? tr('Лилит у всех {0}% из {1}', all.pct, all.total) : null,
   ].filter(Boolean)
-  return parts.length ? `Счёт на ${timeframe}: ${parts.join(' · ')}` : null
+  return parts.length ? tr('Счёт на {0}: {1}', timeframe, parts.join(' · ')) : null
 }
 
 export async function fetchStats(): Promise<Stats | null> {

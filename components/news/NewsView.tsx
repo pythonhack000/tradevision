@@ -1,5 +1,6 @@
 // The news screen: this week's economic calendar (ForexFactory) and the crypto feed with Lilith's
 // read of it. Trades and the chart symbol light up the events that can move them.
+import { LANG, LOCALE, tr } from '../../utils/i18n'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useTrading } from '../../portfolio/trading/tradingStore'
 import {
@@ -22,39 +23,39 @@ const DIRECTION_COLOR: Record<Direction, string> = {
   up: 'text-[var(--tb-money)]', down: 'text-[var(--accent-red)]', flat: 'text-[var(--text-secondary)]',
 }
 
-const time = (at: number) => new Date(at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+const time = (at: number) => new Date(at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })
 
 function ago(at: number, now: number): string {
   const minutes = Math.max(1, Math.round((now - at) / 60_000))
-  if (minutes < 60) return `${minutes} мин назад`
+  if (minutes < 60) return tr('{0} мин назад', minutes)
   const hours = Math.round(minutes / 60)
-  return hours < 24 ? `${hours} ч назад` : `${Math.round(hours / 24)} д назад`
+  return hours < 24 ? tr('{0} ч назад', hours) : tr('{0} д назад', Math.round(hours / 24))
 }
 
 function ImpactMark({ impact }: { impact: CalendarEvent['impact'] }) {
-  const label = impact === 'High' ? 'Сильная' : impact === 'Medium' ? 'Средняя' : 'Слабая'
+  const label = impact === 'High' ? tr('Сильная') : impact === 'Medium' ? tr('Средняя') : tr('Слабая')
   const style = impact === 'High' ? 'bg-[var(--tb-accent)]' : impact === 'Medium' ? 'border border-[var(--tb-accent)]' : 'bg-white/15'
-  return <span role="img" aria-label={`${label} новость`} title={label} className={`inline-block h-2 w-2 shrink-0 rounded-full ${style}`} />
+  return <span role="img" aria-label={tr('{0} новость', label)} title={label} className={`inline-block h-2 w-2 shrink-0 rounded-full ${style}`} />
 }
 
 function CalendarTab({ events, watched, now }: { events: CalendarEvent[]; watched: Set<string>; now: number }) {
   const [isImportantOnly, setIsImportantOnly] = useState(true)
   const days = useMemo(() => calendarDays(events, isImportantOnly), [events, isImportantOnly])
   const next = nextImportant(events, now)
-  if (!events.length) return <p className="text-sm text-[var(--text-secondary)]">Календарь сейчас не отвечает. Загляни через пару минут.</p>
+  if (!events.length) return <p className="text-sm text-[var(--text-secondary)]">{tr('Календарь сейчас не отвечает. Загляни через пару минут.')}</p>
   return (
     <div>
       {next && (
         <p className="mb-6 text-[15px]">
-          <span className="text-[var(--text-secondary)]">Следующая сильная: </span>
+          <span className="text-[var(--text-secondary)]">{tr('Следующая сильная: ')}</span>
           <span className="font-semibold">{next.currency} {next.title}</span>
           <span className="text-[var(--tb-accent)]"> {untilText(next.at, now)}</span>
-          {watched.has(next.currency) && <span className="text-[var(--text-secondary)]"> · бьёт по твоим сделкам</span>}
+          {watched.has(next.currency) && <span className="text-[var(--text-secondary)]">{tr(' · бьёт по твоим сделкам')}</span>}
         </p>
       )}
       <label className="mb-4 flex w-fit cursor-pointer items-center gap-2 text-[13px] text-[var(--text-secondary)]">
         <input type="checkbox" checked={isImportantOnly} onChange={(e) => setIsImportantOnly(e.target.checked)} className="accent-[var(--tb-accent)]" />
-        Только сильные новости
+        {tr('Только сильные новости')}
       </label>
       {days.map((day) => (
         <section key={day.key} className="mb-6">
@@ -72,7 +73,7 @@ function CalendarTab({ events, watched, now }: { events: CalendarEvent[]; watche
                     {e.title}
                     {(e.forecast || e.previous) && (
                       <span className="ml-2 text-[12px] text-[var(--text-secondary)]">
-                        {e.forecast && `прогноз ${e.forecast}`}{e.forecast && e.previous && ', '}{e.previous && `было ${e.previous}`}
+                        {e.forecast && tr('прогноз {0}', e.forecast)}{e.forecast && e.previous && ', '}{e.previous && tr('было {0}', e.previous)}
                       </span>
                     )}
                   </span>
@@ -82,57 +83,57 @@ function CalendarTab({ events, watched, now }: { events: CalendarEvent[]; watche
           </ul>
         </section>
       ))}
-      <p className="text-[12px] text-[var(--text-secondary)]">Время твоё местное. Источник: ForexFactory.</p>
+      <p className="text-[12px] text-[var(--text-secondary)]">{tr('Время твоё местное. Источник: ForexFactory.')}</p>
     </div>
   )
 }
 
 function CryptoTab({ news, now, onAskLilith }: { news: News['crypto']; now: number; onAskLilith: NewsViewProps['onAskLilith'] }) {
-  if (!news) return <p className="text-sm text-[var(--text-secondary)]">Ленты сейчас молчат. Загляни через пару минут.</p>
+  if (!news) return <p className="text-sm text-[var(--text-secondary)]">{tr('Ленты сейчас молчат. Загляни через пару минут.')}</p>
   const { mood, fearGreed } = news
   const score = scoreText(news.score, now)
-  const ask = () => onAskLilith(mood
-    ? `Ты написала по крипто-новостям: «${mood.summary}». Разбери, как это бьёт по графику, который у меня открыт, и стоит ли сейчас что-то делать.`
-    : 'Разбери свежие крипто-новости и скажи, куда клонит рынок.')
+  const ask = () => onAskLilith(mood && LANG === 'ru'
+    ? tr('Ты написала по крипто-новостям: «{0}». Разбери, как это бьёт по графику, который у меня открыт, и стоит ли сейчас что-то делать.', mood.summary)
+    : tr('Разбери свежие крипто-новости и скажи, куда клонит рынок.'))
   return (
     <div>
       <section className="mb-8">
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
           {mood && (
             <p className="text-[28px] font-semibold leading-none">
-              Фон: <span className={DIRECTION_COLOR[mood.direction]}>{DIRECTION_LABEL[mood.direction]}</span>
+              {tr('Фон: ')}<span className={DIRECTION_COLOR[mood.direction]}>{DIRECTION_LABEL[mood.direction]}</span>
             </p>
           )}
           {fearGreed && (
             <p className="text-[14px] text-[var(--text-secondary)]">
-              Страх и жадность: <span className="font-semibold text-white tabular-nums">{fearGreed.value}</span>, {fearGreedLabel(fearGreed.label)}
+              {tr('Страх и жадность: ')}<span className="font-semibold text-white tabular-nums">{fearGreed.value}</span>, {fearGreedLabel(fearGreed.label)}
             </p>
           )}
         </div>
         {score && <p className="mt-2 text-[13px] text-[var(--text-secondary)]">{score}</p>}
         {mood ? (
           <>
-            <p className="mt-4 max-w-2xl whitespace-pre-line text-[15px] leading-relaxed">{mood.summary}</p>
+            {LANG === 'ru' && <p className="mt-4 max-w-2xl whitespace-pre-line text-[15px] leading-relaxed">{mood.summary}</p>}
             {mood.coins.length > 0 && (
               <ul className="mt-4 space-y-1.5">
                 {mood.coins.map((c) => (
                   <li key={c.symbol} className="flex gap-3 text-[14px]">
                     <span className="w-14 shrink-0 font-semibold">{c.symbol}</span>
                     <span className={`w-14 shrink-0 ${DIRECTION_COLOR[c.direction]}`}>{DIRECTION_LABEL[c.direction]}</span>
-                    <span className="text-[var(--text-secondary)]">{c.why}</span>
+                    {LANG === 'ru' && <span className="text-[var(--text-secondary)]">{c.why}</span>}
                   </li>
                 ))}
               </ul>
             )}
           </>
         ) : (
-          <p className="mt-4 text-sm text-[var(--text-secondary)]">Лилит ещё не разобрала ленту, вывод появится при следующем обновлении.</p>
+          <p className="mt-4 text-sm text-[var(--text-secondary)]">{tr('Лилит ещё не разобрала ленту, вывод появится при следующем обновлении.')}</p>
         )}
         <div className="mt-5 flex flex-wrap items-center gap-4">
           <button type="button" data-sfx="open" onClick={ask} className="rounded-xl bg-white px-4 py-2.5 text-[14px] font-semibold text-black hover:bg-white/90">
-            Обсудить с Лилит
+            {tr('Обсудить с Лилит')}
           </button>
-          <span className="text-[12px] text-[var(--text-secondary)]">Это настроение заголовков, а не сигнал на вход. Обновлено {ago(news.updatedAt, now)}.</span>
+          <span className="text-[12px] text-[var(--text-secondary)]">{tr('Это настроение заголовков, а не сигнал на вход. Обновлено ')}{ago(news.updatedAt, now)}.</span>
         </div>
       </section>
       <ul className="divide-y divide-white/[0.06]">
@@ -143,7 +144,7 @@ function CryptoTab({ news, now, onAskLilith }: { news: News['crypto']; now: numb
           </li>
         ))}
       </ul>
-      <p className="mt-4 text-[12px] text-[var(--text-secondary)]">Источники: {news.sources.join(', ')}.</p>
+      <p className="mt-4 text-[12px] text-[var(--text-secondary)]">{tr('Источники: ')}{news.sources.join(', ')}.</p>
     </div>
   )
 }
@@ -161,7 +162,7 @@ export function NewsView({ currentSymbol, onAskLilith }: NewsViewProps) {
       .then((n) => { if (isActive) { setNews(n); setError(null) } })
       .catch((e: unknown) => {
         console.warn('News load failed', e)
-        if (isActive) setError('Новости не загрузились. Проверь интернет, я попробую ещё раз через пять минут.')
+        if (isActive) setError(tr('Новости не загрузились. Проверь интернет, я попробую ещё раз через пять минут.'))
       })
     void load()
     const refresh = setInterval(load, REFRESH_MS)
@@ -178,19 +179,19 @@ export function NewsView({ currentSymbol, onAskLilith }: NewsViewProps) {
     <div className="h-full w-full overflow-y-auto bg-[var(--bg-primary)] text-white">
       <div className="animate-fade-in mx-auto max-w-3xl px-4 pb-28 pt-8 sm:px-8">
         <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <h2 className="text-[28px] font-semibold">Новости</h2>
-          <div role="tablist" aria-label="Раздел новостей" className="flex gap-5 text-[14px]">
+          <h2 className="text-[28px] font-semibold">{tr('Новости')}</h2>
+          <div role="tablist" aria-label={tr('Раздел новостей')} className="flex gap-5 text-[14px]">
             {(['calendar', 'crypto'] as const).map((t) => (
               <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
                 className={`relative pb-1 ${tab === t ? 'text-white' : 'text-[var(--text-secondary)] hover:text-white'}`}>
-                {t === 'calendar' ? 'Календарь' : 'Крипта'}
+                {t === 'calendar' ? tr('Календарь') : tr('Крипта')}
                 {tab === t && <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[var(--tb-accent)]" aria-hidden="true" />}
               </button>
             ))}
           </div>
         </header>
         {error && <p role="alert" className="mb-4 text-sm text-[var(--accent-red)]">{error}</p>}
-        {!news && !error && <p className="text-sm text-[var(--text-secondary)]">Гружу новости…</p>}
+        {!news && !error && <p className="text-sm text-[var(--text-secondary)]">{tr('Гружу новости…')}</p>}
         {news && tab === 'calendar' && <CalendarTab events={news.calendar} watched={watched} now={now} />}
         {news && tab === 'crypto' && <CryptoTab news={news.crypto} now={now} onAskLilith={onAskLilith} />}
       </div>

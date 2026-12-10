@@ -6,6 +6,7 @@
  * knowledge-base-backed Settings view for provider config and reference material.
  */
 
+import { tr } from '../utils/i18n';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { sfx } from '../portfolio/sound/sfx';
 import { useAIStore, AVAILABLE_MODELS, type AIChatMessage, type KnowledgeLibrary, type KnowledgeEntry, type AIProviderSetup } from '../store/aiStore';
@@ -50,9 +51,9 @@ interface UltimateAIPanelProps {
 
 type PanelView = 'chat' | 'journal' | 'alerts' | 'settings';
 const TABS: { id: Exclude<PanelView, 'settings'>; label: string }[] = [
-  { id: 'chat', label: 'Чат' },
-  { id: 'journal', label: 'Журнал' },
-  { id: 'alerts', label: 'Алерты' },
+  { id: 'chat', label: tr('Чат') },
+  { id: 'journal', label: tr('Журнал') },
+  { id: 'alerts', label: tr('Алерты') },
 ];
 
 /** Delay between a tag appearing in the typed text and its action, so the eye follows the words. */
@@ -320,7 +321,7 @@ const SettingsPanel: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
   const sections = [
     { id: 'providers' as const, label: 'Providers' },
-    { id: 'memory' as const, label: 'Память' },
+    { id: 'memory' as const, label: tr('Память') },
     { id: 'library' as const, label: 'Knowledge' },
     { id: 'preferences' as const, label: 'Settings' },
   ];
@@ -329,7 +330,7 @@ const SettingsPanel: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     <div className="flex-1 flex flex-col overflow-hidden">
       <div className="flex-shrink-0 px-3 py-2 border-b border-white/[0.06] flex items-center gap-2 bg-white/[0.02]">
         <button onClick={onBack} className="w-7 h-7 rounded-lg hover:bg-white/[0.06] flex items-center justify-center text-white/40 hover:text-white/80 transition-colors"><IconBack /></button>
-        <span className="text-xs font-semibold text-white/80">Настройки</span>
+        <span className="text-xs font-semibold text-white/80">{tr('Настройки')}</span>
       </div>
 
       <div className="flex-shrink-0 flex border-b border-white/[0.06]">
@@ -378,7 +379,7 @@ const SettingsPanel: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                     {info.needsUrl && (
                       <div className="mb-2">
                         <input type="text" value={setup?.baseUrl || 'http://localhost:11434'}
-                          onChange={(e) => store.setProvider(pid, { baseUrl: e.target.value, enabled: true })} placeholder="Ссылка"
+                          onChange={(e) => store.setProvider(pid, { baseUrl: e.target.value, enabled: true })} placeholder={tr('Ссылка')}
                           className="w-full bg-black/30 border border-white/[0.08] rounded-lg px-3 py-1.5 text-[10px] text-white/80 font-mono focus:outline-none focus:border-white/20" />
                       </div>
                     )}
@@ -409,7 +410,7 @@ const SettingsPanel: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             <div className="flex items-center justify-between">
               <div className="text-[9px] text-white/25">{store.libraries.length} libraries · {totalEntries} entries · {totalWords.toLocaleString()} words</div>
               <div className="flex items-center gap-1">
-                <button onClick={() => setImportJsonMode(true)} className="px-1.5 py-0.5 rounded text-[8px] text-white/25 hover:text-white/60 hover:bg-white/5 transition-colors" title="Импорт библиотеки из JSON">
+                <button onClick={() => setImportJsonMode(true)} className="px-1.5 py-0.5 rounded text-[8px] text-white/25 hover:text-white/60 hover:bg-white/5 transition-colors" title={tr('Импорт библиотеки из JSON')}>
                   <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
                 </button>
                 <button onClick={() => setIsAddingLib(true)} className="px-2 py-1 rounded-md bg-white/10 text-white/60 text-[9px] font-medium hover:bg-white/15 transition-colors">+ New</button>
@@ -419,7 +420,7 @@ const SettingsPanel: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             {/* Search */}
             <div className="relative">
               <svg className="w-3 h-3 absolute left-2.5 top-1/2 -translate-y-1/2 text-white/20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-              <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Поиск по записям"
+              <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder={tr('Поиск по записям')}
                 className="w-full bg-black/20 border border-white/[0.06] rounded-lg pl-7 pr-3 py-1.5 text-[10px] text-white/70 placeholder:text-white/15 focus:outline-none focus:border-white/15" />
               {searchQuery && <button onClick={() => setSearchQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-white/20 hover:text-white/50 text-[10px]">×</button>}
             </div>
@@ -427,31 +428,31 @@ const SettingsPanel: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             {/* Import JSON Modal */}
             {importJsonMode && (
               <div className="rounded-xl border border-white/15 bg-white/[0.03] backdrop-blur-sm p-3 space-y-2">
-                <div className="text-[10px] font-medium text-white/60">Импорт библиотеки из JSON</div>
+                <div className="text-[10px] font-medium text-white/60">{tr('Импорт библиотеки из JSON')}</div>
                 <textarea value={importJsonText} onChange={e => setImportJsonText(e.target.value)} placeholder='{"name": "My Library", "entries": [{"title": "...", "content": "..."}]}' rows={6}
                   className="w-full bg-black/30 border border-white/[0.08] rounded-lg px-3 py-1.5 text-[9px] text-white/70 placeholder:text-white/15 focus:outline-none focus:border-white/20 resize-none font-mono" />
                 <div className="flex gap-1.5">
-                  <button onClick={handleImportJson} disabled={!importJsonText.trim()} className="flex-1 py-1.5 rounded-lg bg-white text-[#0a0a0c] text-[9px] font-medium disabled:opacity-30">Импорт</button>
+                  <button onClick={handleImportJson} disabled={!importJsonText.trim()} className="flex-1 py-1.5 rounded-lg bg-white text-[#0a0a0c] text-[9px] font-medium disabled:opacity-30">{tr('Импорт')}</button>
                   <button onClick={() => fileInputRef.current?.click()} className="flex-1 py-1.5 rounded-lg bg-white/[0.08] text-white/50 text-[9px] flex items-center justify-center gap-1">
                     <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" /></svg>
                     Upload File
                   </button>
-                  <button onClick={() => { setImportJsonMode(false); setImportJsonText(''); }} className="px-3 py-1.5 rounded-lg bg-white/[0.06] text-white/40 text-[9px]">Отмена</button>
+                  <button onClick={() => { setImportJsonMode(false); setImportJsonText(''); }} className="px-3 py-1.5 rounded-lg bg-white/[0.06] text-white/40 text-[9px]">{tr('Отмена')}</button>
                 </div>
-                <div className="text-[8px] text-white/15">Форматы: JSON, CSV (title,content), TXT, Markdown</div>
+                <div className="text-[8px] text-white/15">{tr('Форматы: JSON, CSV (title,content), TXT, Markdown')}</div>
               </div>
             )}
 
             {/* New Library Form */}
             {isAddingLib && (
               <div className="rounded-xl border border-white/15 bg-white/[0.03] backdrop-blur-sm p-3 space-y-2">
-                <input value={newLibName} onChange={e => setNewLibName(e.target.value)} placeholder="Название библиотеки" autoFocus
+                <input value={newLibName} onChange={e => setNewLibName(e.target.value)} placeholder={tr('Название библиотеки')} autoFocus
                   className="w-full bg-black/30 border border-white/[0.08] rounded-lg px-3 py-1.5 text-[10px] text-white/80 placeholder:text-white/20 focus:outline-none focus:border-white/20" />
-                <input value={newLibDesc} onChange={e => setNewLibDesc(e.target.value)} placeholder="Описание"
+                <input value={newLibDesc} onChange={e => setNewLibDesc(e.target.value)} placeholder={tr('Описание')}
                   className="w-full bg-black/30 border border-white/[0.08] rounded-lg px-3 py-1.5 text-[10px] text-white/80 placeholder:text-white/20 focus:outline-none focus:border-white/20" />
                 <div className="flex gap-2">
-                  <button onClick={handleAddLibrary} className="flex-1 py-1.5 rounded-lg bg-white text-[#0a0a0c] text-[10px] font-medium">Создать</button>
-                  <button onClick={() => setIsAddingLib(false)} className="flex-1 py-1.5 rounded-lg bg-white/[0.06] text-white/50 text-[10px]">Отмена</button>
+                  <button onClick={handleAddLibrary} className="flex-1 py-1.5 rounded-lg bg-white text-[#0a0a0c] text-[10px] font-medium">{tr('Создать')}</button>
+                  <button onClick={() => setIsAddingLib(false)} className="flex-1 py-1.5 rounded-lg bg-white/[0.06] text-white/50 text-[10px]">{tr('Отмена')}</button>
                 </div>
               </div>
             )}
@@ -483,12 +484,12 @@ const SettingsPanel: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                     {/* Library actions bar */}
                     <div className="flex items-center gap-1 pb-1 border-b border-white/[0.04]">
                       <button onClick={() => setIsAddingEntry(lib.id)} className="px-2 py-1 rounded text-[8px] text-white/30 hover:text-white/70 hover:bg-white/5 transition-colors">+ Entry</button>
-                      <button onClick={() => setImportMode(lib.id)} className="px-2 py-1 rounded text-[8px] text-white/30 hover:text-white/70 hover:bg-white/5 transition-colors">Вставить</button>
-                      <button onClick={() => fileInputRef.current?.click()} className="px-2 py-1 rounded text-[8px] text-white/30 hover:text-white/70 hover:bg-white/5 transition-colors">Загрузить</button>
-                      <button onClick={() => handleExportLibrary(lib.id)} className="px-2 py-1 rounded text-[8px] text-white/30 hover:text-white/70 hover:bg-white/5 transition-colors">Экспорт</button>
+                      <button onClick={() => setImportMode(lib.id)} className="px-2 py-1 rounded text-[8px] text-white/30 hover:text-white/70 hover:bg-white/5 transition-colors">{tr('Вставить')}</button>
+                      <button onClick={() => fileInputRef.current?.click()} className="px-2 py-1 rounded text-[8px] text-white/30 hover:text-white/70 hover:bg-white/5 transition-colors">{tr('Загрузить')}</button>
+                      <button onClick={() => handleExportLibrary(lib.id)} className="px-2 py-1 rounded text-[8px] text-white/30 hover:text-white/70 hover:bg-white/5 transition-colors">{tr('Экспорт')}</button>
                       <div className="flex-1" />
                       {!['smc', 'ict', 'risk', 'indicators'].includes(lib.id) && (
-                        <button onClick={() => store.deleteLibrary(lib.id)} className="px-2 py-1 rounded text-[8px] text-white/15 hover:text-red-400/70 hover:bg-red-500/5 transition-colors">Удалить</button>
+                        <button onClick={() => store.deleteLibrary(lib.id)} className="px-2 py-1 rounded text-[8px] text-white/15 hover:text-red-400/70 hover:bg-red-500/5 transition-colors">{tr('Удалить')}</button>
                       )}
                     </div>
 
@@ -505,14 +506,14 @@ const SettingsPanel: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                             className="w-full bg-black/40 border border-white/[0.08] rounded px-2 py-1 text-[9px] text-white/70 focus:outline-none focus:border-white/20 resize-y font-mono" />
                           <select value={editingEntry.category} onChange={e => setEditingEntry({ ...editingEntry, category: e.target.value as any })}
                             className="w-full bg-black/40 border border-white/[0.08] rounded px-2 py-1 text-[9px] text-white/70">
-                            <option value="strategy">Стратегия</option><option value="indicator">Индикатор</option>
-                            <option value="pattern">Паттерн</option><option value="risk">Риск</option>
-                            <option value="general">Общее</option><option value="textbook">Учебник</option>
-                            <option value="transcript">Транскрипт</option><option value="custom-strategy">Своя стратегия</option>
+                            <option value="strategy">{tr('Стратегия')}</option><option value="indicator">{tr('Индикатор')}</option>
+                            <option value="pattern">{tr('Паттерн')}</option><option value="risk">{tr('Риск')}</option>
+                            <option value="general">{tr('Общее')}</option><option value="textbook">{tr('Учебник')}</option>
+                            <option value="transcript">{tr('Транскрипт')}</option><option value="custom-strategy">{tr('Своя стратегия')}</option>
                           </select>
                           <div className="flex gap-1">
-                            <button onClick={handleSaveEdit} className="flex-1 py-1 rounded bg-white text-[#0a0a0c] text-[9px] font-medium">Сохранить</button>
-                            <button onClick={() => setEditingEntry(null)} className="flex-1 py-1 rounded bg-white/[0.06] text-white/40 text-[9px]">Отмена</button>
+                            <button onClick={handleSaveEdit} className="flex-1 py-1 rounded bg-white text-[#0a0a0c] text-[9px] font-medium">{tr('Сохранить')}</button>
+                            <button onClick={() => setEditingEntry(null)} className="flex-1 py-1 rounded bg-white/[0.06] text-white/40 text-[9px]">{tr('Отмена')}</button>
                           </div>
                         </div>
                       ) : (
@@ -542,23 +543,23 @@ const SettingsPanel: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                     ))}
 
                     {entries.length === 0 && !searchQuery && (
-                      <div className="text-center py-4 text-[9px] text-white/15">Записей пока нет, добавь текст выше</div>
+                      <div className="text-center py-4 text-[9px] text-white/15">{tr('Записей пока нет, добавь текст выше')}</div>
                     )}
                     {entries.length === 0 && searchQuery && (
-                      <div className="text-center py-2 text-[9px] text-white/15">В библиотеке ничего не нашлось</div>
+                      <div className="text-center py-2 text-[9px] text-white/15">{tr('В библиотеке ничего не нашлось')}</div>
                     )}
 
                     {/* Bulk import mode */}
                     {importMode === lib.id && (
                       <div className="bg-black/20 rounded-lg p-2 space-y-1.5 border border-white/10">
-                        <div className="text-[9px] font-medium text-white/50">Вставь учебник, транскрипт или любой текст</div>
-                        <textarea value={bulkText} onChange={e => setBulkText(e.target.value)} placeholder="Вставь текст. Пустая строка между абзацами делит его на записи" rows={8}
+                        <div className="text-[9px] font-medium text-white/50">{tr('Вставь учебник, транскрипт или любой текст')}</div>
+                        <textarea value={bulkText} onChange={e => setBulkText(e.target.value)} placeholder={tr('Вставь текст. Пустая строка между абзацами делит его на записи')} rows={8}
                           className="w-full bg-black/40 border border-white/[0.08] rounded-lg px-2 py-1.5 text-[9px] text-white/70 focus:outline-none focus:border-white/20 resize-y font-mono" />
                         <div className="text-[8px] text-white/20">{bulkText.trim() ? `${bulkText.trim().split(/\s+/).length} words · ~${bulkText.split(/\n{2,}/).filter(s => s.trim().length > 20).length || 1} entries` : 'Textbooks, YouTube transcripts, notes, strategies'}</div>
                         <div className="flex gap-1">
                           <button onClick={() => handleBulkImport(lib.id)} disabled={!bulkText.trim()}
-                            className="flex-1 py-1.5 rounded-lg bg-white text-[#0a0a0c] text-[9px] font-medium disabled:opacity-30">Импорт</button>
-                          <button onClick={() => { setImportMode(null); setBulkText(''); }} className="flex-1 py-1.5 rounded-lg bg-white/[0.06] text-white/40 text-[9px]">Отмена</button>
+                            className="flex-1 py-1.5 rounded-lg bg-white text-[#0a0a0c] text-[9px] font-medium disabled:opacity-30">{tr('Импорт')}</button>
+                          <button onClick={() => { setImportMode(null); setBulkText(''); }} className="flex-1 py-1.5 rounded-lg bg-white/[0.06] text-white/40 text-[9px]">{tr('Отмена')}</button>
                         </div>
                       </div>
                     )}
@@ -566,20 +567,20 @@ const SettingsPanel: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                     {/* Add entry form */}
                     {isAddingEntry === lib.id && (
                       <div className="bg-black/20 rounded-lg p-2 space-y-1.5 border border-white/10">
-                        <input value={newEntryTitle} onChange={e => setNewEntryTitle(e.target.value)} placeholder="Название" autoFocus
+                        <input value={newEntryTitle} onChange={e => setNewEntryTitle(e.target.value)} placeholder={tr('Название')} autoFocus
                           className="w-full bg-black/40 border border-white/[0.08] rounded px-2 py-1 text-[9px] text-white/80 focus:outline-none focus:border-white/20" />
-                        <textarea value={newEntryContent} onChange={e => setNewEntryContent(e.target.value)} placeholder="Текст записи" rows={4}
+                        <textarea value={newEntryContent} onChange={e => setNewEntryContent(e.target.value)} placeholder={tr('Текст записи')} rows={4}
                           className="w-full bg-black/40 border border-white/[0.08] rounded px-2 py-1 text-[9px] text-white/70 focus:outline-none focus:border-white/20 resize-y" />
                         <select value={newEntryCategory} onChange={e => setNewEntryCategory(e.target.value as any)}
                           className="w-full bg-black/40 border border-white/[0.08] rounded px-2 py-1 text-[9px] text-white/70">
-                          <option value="strategy">Стратегия</option><option value="indicator">Индикатор</option>
-                          <option value="pattern">Паттерн</option><option value="risk">Риск</option>
-                          <option value="general">Общее</option><option value="textbook">Учебник</option>
-                          <option value="transcript">Транскрипт</option><option value="custom-strategy">Своя стратегия</option>
+                          <option value="strategy">{tr('Стратегия')}</option><option value="indicator">{tr('Индикатор')}</option>
+                          <option value="pattern">{tr('Паттерн')}</option><option value="risk">{tr('Риск')}</option>
+                          <option value="general">{tr('Общее')}</option><option value="textbook">{tr('Учебник')}</option>
+                          <option value="transcript">{tr('Транскрипт')}</option><option value="custom-strategy">{tr('Своя стратегия')}</option>
                         </select>
                         <div className="flex gap-1">
-                          <button onClick={() => handleAddEntry(lib.id)} className="flex-1 py-1 rounded bg-white text-[#0a0a0c] text-[9px] font-medium">Добавить</button>
-                          <button onClick={() => setIsAddingEntry(null)} className="flex-1 py-1 rounded bg-white/[0.06] text-white/40 text-[9px]">Отмена</button>
+                          <button onClick={() => handleAddEntry(lib.id)} className="flex-1 py-1 rounded bg-white text-[#0a0a0c] text-[9px] font-medium">{tr('Добавить')}</button>
+                          <button onClick={() => setIsAddingEntry(null)} className="flex-1 py-1 rounded bg-white/[0.06] text-white/40 text-[9px]">{tr('Отмена')}</button>
                         </div>
                       </div>
                     )}
@@ -595,7 +596,7 @@ const SettingsPanel: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         {activeSection === 'preferences' && (
           <div className="space-y-3">
             <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-sm p-3 space-y-2.5">
-              <div className="text-[10px] font-semibold text-white/70 mb-1">Поведение ИИ</div>
+              <div className="text-[10px] font-semibold text-white/70 mb-1">{tr('Поведение ИИ')}</div>
               <SettingToggle label="Include chart data in prompts" value={store.useChartContext} onChange={store.setUseChartContext} />
               <SettingToggle label="Use knowledge libraries" value={store.useLibraryContext} onChange={store.setUseLibraryContext} />
               <SettingToggle label="Auto-draw on chart" value={store.autoDrawOnChart} onChange={store.setAutoDrawOnChart} />
@@ -603,17 +604,17 @@ const SettingsPanel: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             </div>
             <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-sm p-3">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[10px] text-white/40">Температура</span>
+                <span className="text-[10px] text-white/40">{tr('Температура')}</span>
                 <span className="text-[10px] font-mono text-white/25">{store.temperature.toFixed(1)}</span>
               </div>
               <input type="range" min="0" max="1" step="0.1" value={store.temperature}
                 onChange={e => store.setTemperature(parseFloat(e.target.value))}
                 className="w-full h-1 rounded-full appearance-none bg-white/[0.06] accent-white" />
-              <div className="flex justify-between mt-1"><span className="text-[8px] text-white/15">Точнее</span><span className="text-[8px] text-white/15">Свободнее</span></div>
+              <div className="flex justify-between mt-1"><span className="text-[8px] text-white/15">{tr('Точнее')}</span><span className="text-[8px] text-white/15">{tr('Свободнее')}</span></div>
             </div>
             <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-sm p-3">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[10px] text-white/40">Длина ответа</span>
+                <span className="text-[10px] text-white/40">{tr('Длина ответа')}</span>
                 <span className="text-[10px] font-mono text-white/25">{store.maxTokens}</span>
               </div>
               <input type="range" min="512" max="8192" step="512" value={store.maxTokens}
@@ -819,7 +820,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
       console.error('AI request failed', error);
       setMessages(prev => [...prev, {
         id: crypto.randomUUID(), role: 'assistant',
-        content: `Ошибка: ${error instanceof Error ? error.message : 'ответ не пришёл'}. Проверь ключ в настройках или переключись на встроенный анализатор.`,
+        content: tr('Ошибка: {0}. Проверь ключ в настройках или переключись на встроенный анализатор.', error instanceof Error ? error.message : tr('ответ не пришёл')),
         timestamp: Date.now(),
       }]);
     } finally { setIsProcessing(false); sfx.play('aiDone'); }
@@ -871,23 +872,23 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
     >
       <header className="flex-shrink-0 flex items-center justify-between gap-3 px-4 pt-3">
         <div className="min-w-0">
-          <div className="text-[14px] font-semibold text-white">Лилит</div>
+          <div className="text-[14px] font-semibold text-white">{tr('Лилит')}</div>
           <button type="button" onClick={() => setView('settings')} className="block max-w-full truncate text-[12px] text-white/40 hover:text-white/75">
-            {usesOwnKey ? activeModel?.name : 'учит, проверяет входы, разбирает сделки'}
+            {usesOwnKey ? activeModel?.name : tr('учит, проверяет входы, разбирает сделки')}
           </button>
         </div>
         <div className="flex items-center gap-1">
-          <button type="button" onClick={() => setView(view === 'settings' ? 'chat' : 'settings')} aria-label="Настройки ИИ"
+          <button type="button" onClick={() => setView(view === 'settings' ? 'chat' : 'settings')} aria-label={tr('Настройки ИИ')}
             className={`w-8 h-8 rounded-lg flex items-center justify-center ${view === 'settings' ? 'bg-white/10 text-white' : 'text-white/40 hover:bg-white/[0.06] hover:text-white'}`}>
             <IconSettings />
           </button>
           {onClose && (
-            <button type="button" onClick={onClose} aria-label="Закрыть панель" className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:bg-white/[0.06] hover:text-white"><IconClose /></button>
+            <button type="button" onClick={onClose} aria-label={tr('Закрыть панель')} className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:bg-white/[0.06] hover:text-white"><IconClose /></button>
           )}
         </div>
       </header>
 
-      <nav role="tablist" aria-label="Разделы ИИ" className="flex-shrink-0 flex gap-5 px-4 mt-2 border-b border-white/[0.06]">
+      <nav role="tablist" aria-label={tr('Разделы ИИ')} className="flex-shrink-0 flex gap-5 px-4 mt-2 border-b border-white/[0.06]">
         {TABS.map((tab) => {
           const isActive = view === tab.id;
           return (
@@ -915,8 +916,11 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5 scrollbar-thin" aria-live="polite">
             {messages.length === 0 && (
               <div className="pt-2">
-                <p className="text-[14px] text-white/85 leading-relaxed">
-                  Пиши как есть, режимы выбирать не надо. «Научи», «устрой экзамен», «хочу войти в лонг», «разбери мою сделку», «поставь алерт»: сама пойму и сама нарисую на графике. Любое моё действие можно отменить.
+                <p className="font-['Caveat'] text-[26px] leading-[1.2] text-[var(--chalk)]">
+                  {tr('Пиши как есть. «Научи», «устрой экзамен», «хочу войти в лонг», «разбери мою сделку».')}
+                </p>
+                <p className="mt-4 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                  {tr('Сама пойму и сама нарисую на графике. Любое моё действие можно отменить.')}
                 </p>
               </div>
             )}
@@ -944,7 +948,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
                       onComplete={() => { animatedMessageIds.current.add(msg.id); setTypingId((id) => (id === msg.id ? null : id)); }} />
                   )}
                   {msg.provider === 'cloud' && msg.model && !isTyping && (
-                    <p className="mt-1.5 text-[9px] text-white/30" title="Модель, которая ответила">Лилит · {msg.model}</p>
+                    <p className="mt-1.5 text-[9px] text-white/30" title={tr('Модель, которая ответила')}>{tr('Лилит · ')}{msg.model}</p>
                   )}
                   {msg.receipts && (
                     <ReceiptList receipts={receipts} pending={pending}
@@ -966,7 +970,7 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
             })}
 
             {isProcessing && (
-              <div aria-label="ИИ думает" className="py-1"><span className="tb-thinking" aria-hidden="true" /></div>
+              <div aria-label={tr('ИИ думает')} className="py-1"><span className="tb-thinking" aria-hidden="true" /></div>
             )}
             <div ref={messagesEndRef} />
           </div>
@@ -975,15 +979,15 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
             onSubmit={(e) => { e.preventDefault(); void handleSend(); }}>
             <div className="flex items-end gap-2 rounded-xl border border-white/[0.1] bg-white/[0.03] px-3 py-2 focus-within:border-white/25">
               <textarea ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={handleKeyDown} rows={1}
-                aria-label="Сообщение ИИ" placeholder={`Спроси про ${currentSymbol} или скажи, что сделать`}
+                aria-label={tr('Сообщение ИИ')} placeholder={tr('Спроси про {0} или скажи, что сделать', currentSymbol)}
                 className="flex-1 resize-none bg-transparent py-1 text-[13px] leading-relaxed text-white/90 placeholder:text-white/30 focus:outline-none" />
-              <button type="submit" data-sfx="none" disabled={!input.trim() || isProcessing} aria-label="Отправить"
+              <button type="submit" data-sfx="none" disabled={!input.trim() || isProcessing} aria-label={tr('Отправить')}
                 className="mb-0.5 h-8 w-8 flex-shrink-0 rounded-lg bg-white text-black flex items-center justify-center disabled:opacity-20">
                 <IconSend />
               </button>
             </div>
             <div className="mt-2 flex items-center justify-end px-1 text-[12px] text-white/35">
-              {messages.length > 0 && <button type="button" onClick={clearChat} className="hover:text-white/80">Новый разговор</button>}
+              {messages.length > 0 && <button type="button" onClick={clearChat} className="hover:text-white/80">{tr('Новый разговор')}</button>}
             </div>
           </form>
         </>

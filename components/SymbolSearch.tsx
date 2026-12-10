@@ -1,5 +1,6 @@
+import { tr } from '../utils/i18n';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Search, X, Star, TrendingUp } from './Icons';
+import { Search, X, Star } from './Icons';
 import { SymbolInfo } from '../types';
 import { MARKET_SYMBOLS } from '../services/markets';
 
@@ -156,7 +157,7 @@ const SymbolSearch: React.FC<SymbolSearchProps> = ({ isOpen, onClose, onSelect, 
               value={query}
               onChange={e => { setQuery(e.target.value); setSelectedIndex(0); }}
               onKeyDown={handleKeyDown}
-              placeholder="Поиск инструмента"
+              placeholder={tr('Поиск инструмента')}
               className="w-full pl-10 sm:pl-12 pr-10 py-3 bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-[var(--accent-blue)] transition-colors text-base sm:text-lg"
             />
             {query && (
@@ -166,21 +167,21 @@ const SymbolSearch: React.FC<SymbolSearchProps> = ({ isOpen, onClose, onSelect, 
             )}
           </div>
           <div className="hidden sm:flex gap-2 mt-3 text-xs text-gray-500">
-            <span className="px-2 py-1 bg-[var(--bg-primary)] rounded">↑↓ Navigate</span>
-            <span className="px-2 py-1 bg-[var(--bg-primary)] rounded">Enter выбрать</span>
-            <span className="px-2 py-1 bg-[var(--bg-primary)] rounded">Esc закрыть</span>
+            <span className="px-2 py-1 bg-[var(--bg-primary)] rounded">{tr('↑↓ выбор')}</span>
+            <span className="px-2 py-1 bg-[var(--bg-primary)] rounded">{tr('Enter открыть')}</span>
+            <span className="px-2 py-1 bg-[var(--bg-primary)] rounded">{tr('Esc закрыть')}</span>
           </div>
         </div>
 
         <div ref={listRef} className="flex-1 overflow-y-auto overscroll-contain max-h-[60vh] sm:max-h-[400px]">
           {!query && favoriteSymbols.length > 0 && (
-            <div className="px-4 py-2 text-xs text-gray-500 font-semibold bg-[var(--bg-panel)] sticky top-0">Избранное</div>
+            <div className="px-4 py-2 text-xs text-gray-500 font-semibold bg-[var(--bg-panel)] sticky top-0">{tr('Избранное')}</div>
           )}
           
           {displayList.length === 0 ? (
             <div className="p-8 text-center text-gray-500">
               <Search className="h-10 w-10 mx-auto mb-2 opacity-30" />
-              <p>Ничего не нашлось</p>
+              <p>{tr('Ничего не нашлось')}</p>
             </div>
           ) : (
             displayList.map((symbol, index) => {
@@ -192,31 +193,25 @@ const SymbolSearch: React.FC<SymbolSearchProps> = ({ isOpen, onClose, onSelect, 
               return (
                 <React.Fragment key={symbol.symbol}>
                   {showDivider && (
-                    <div className="px-4 py-2 text-xs text-gray-500 font-semibold bg-[var(--bg-panel)] sticky top-0">Все инструменты</div>
+                    <div className="px-4 py-2 text-xs text-gray-500 font-semibold bg-[var(--bg-panel)] sticky top-0">{tr('Все инструменты')}</div>
                   )}
                   <div
                     onClick={() => handleSelect(symbol.symbol)}
-                    className={`flex items-center justify-between px-3 sm:px-4 py-3 cursor-pointer transition-colors touch-active ${isSelected ? 'bg-[var(--accent-blue)]/20 border-l-2 border-[var(--accent-blue)]' : 'border-l-2 border-transparent hover:bg-[var(--bg-panel)]'} ${isActive ? 'bg-[var(--bg-panel)]' : ''}`}
+                    className={`flex items-center justify-between px-3 sm:px-4 py-3 cursor-pointer transition-colors touch-active ${isSelected ? 'bg-white/[0.07] border-l-2 border-[var(--tb-accent)]' : 'border-l-2 border-transparent hover:bg-[var(--bg-panel)]'} ${isActive ? 'bg-[var(--bg-panel)]' : ''}`}
                   >
                     <div className="flex items-center gap-2 sm:gap-3">
                       <button onClick={(e) => toggleFavorite(symbol.symbol, e)} className={`p-1 ${isFavorite ? 'text-neutral-400' : 'text-gray-600 hover:text-gray-400'}`}>
                         <Star className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} />
                       </button>
-                      <div className="w-8 h-8 rounded-full bg-[var(--bg-primary)] flex items-center justify-center flex-shrink-0">
-                        <TrendingUp className="h-4 w-4 text-gray-400" />
-                      </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="text-white font-semibold text-sm sm:text-base">{symbol.symbol}</span>
-                          {isActive && <span className="text-[10px] px-1.5 py-0.5 bg-[var(--accent-blue)] rounded text-white flex-shrink-0">Активные</span>}
+                          {isActive && <span className="text-[10px] text-[var(--tb-accent)] flex-shrink-0">{tr('открыт')}</span>}
                         </div>
                         <span className="text-xs sm:text-sm text-gray-500 truncate block">{symbol.name}</span>
                       </div>
                     </div>
-                    <div className="text-right flex-shrink-0 ml-2">
-                      <span className="text-[10px] sm:text-xs text-gray-500">{symbol.exchange}</span>
-                      <div className="text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 bg-[var(--bg-primary)] rounded text-gray-400 mt-1">{symbol.type}</div>
-                    </div>
+                    <span className="ml-2 flex-shrink-0 text-xs text-[var(--text-secondary)]">{symbol.exchange}</span>
                   </div>
                 </React.Fragment>
               );
@@ -225,7 +220,7 @@ const SymbolSearch: React.FC<SymbolSearchProps> = ({ isOpen, onClose, onSelect, 
         </div>
         
         <div className="sm:hidden p-3 border-t border-[var(--border-color)] bg-[var(--bg-panel)] safe-area-bottom">
-          <button onClick={onClose} className="w-full py-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-[var(--text-secondary)] font-medium touch-active">Отмена</button>
+          <button onClick={onClose} className="w-full py-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-[var(--text-secondary)] font-medium touch-active">{tr('Отмена')}</button>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 // Stocks, metals, oil and forex: real candles from Yahoo Finance through the tv-market function.
 // Crypto stays on Binance. App symbols map to Yahoo tickers here.
+import { tr } from '../utils/i18n'
 import type { CandleData, SymbolInfo, Timeframe } from '../types'
 
 const MARKET_URL = import.meta.env.VITE_TV_MARKET_URL ?? 'https://fzxsjayanbuteheazmxe.supabase.co/functions/v1/tv-market'
@@ -7,9 +8,9 @@ const MARKET_URL = import.meta.env.VITE_TV_MARKET_URL ?? 'https://fzxsjayanbuteh
 export const MARKET_POLL_MS = 30_000
 
 export const MARKET_SYMBOLS: readonly (SymbolInfo & { ticker: string })[] = [
-  { symbol: 'XAUUSD', name: 'Золото', exchange: 'COMEX', type: 'futures', ticker: 'GC=F' },
-  { symbol: 'XAGUSD', name: 'Серебро', exchange: 'COMEX', type: 'futures', ticker: 'SI=F' },
-  { symbol: 'USOIL', name: 'Нефть WTI', exchange: 'NYMEX', type: 'futures', ticker: 'CL=F' },
+  { symbol: 'XAUUSD', name: tr('Золото'), exchange: 'COMEX', type: 'futures', ticker: 'GC=F' },
+  { symbol: 'XAGUSD', name: tr('Серебро'), exchange: 'COMEX', type: 'futures', ticker: 'SI=F' },
+  { symbol: 'USOIL', name: tr('Нефть WTI'), exchange: 'NYMEX', type: 'futures', ticker: 'CL=F' },
   { symbol: 'SPX', name: 'S&P 500', exchange: 'Index', type: 'stock', ticker: '^GSPC' },
   { symbol: 'NDX', name: 'Nasdaq 100', exchange: 'Index', type: 'stock', ticker: '^NDX' },
   { symbol: 'AAPL', name: 'Apple', exchange: 'NASDAQ', type: 'stock', ticker: 'AAPL' },
@@ -19,9 +20,9 @@ export const MARKET_SYMBOLS: readonly (SymbolInfo & { ticker: string })[] = [
   { symbol: 'AMZN', name: 'Amazon', exchange: 'NASDAQ', type: 'stock', ticker: 'AMZN' },
   { symbol: 'GOOGL', name: 'Alphabet', exchange: 'NASDAQ', type: 'stock', ticker: 'GOOGL' },
   { symbol: 'META', name: 'Meta', exchange: 'NASDAQ', type: 'stock', ticker: 'META' },
-  { symbol: 'EURUSD', name: 'Евро / Доллар', exchange: 'Forex', type: 'forex', ticker: 'EURUSD=X' },
-  { symbol: 'GBPUSD', name: 'Фунт / Доллар', exchange: 'Forex', type: 'forex', ticker: 'GBPUSD=X' },
-  { symbol: 'USDJPY', name: 'Доллар / Иена', exchange: 'Forex', type: 'forex', ticker: 'JPY=X' },
+  { symbol: 'EURUSD', name: tr('Евро / Доллар'), exchange: 'Forex', type: 'forex', ticker: 'EURUSD=X' },
+  { symbol: 'GBPUSD', name: tr('Фунт / Доллар'), exchange: 'Forex', type: 'forex', ticker: 'GBPUSD=X' },
+  { symbol: 'USDJPY', name: tr('Доллар / Иена'), exchange: 'Forex', type: 'forex', ticker: 'JPY=X' },
 ]
 
 /** Yahoo ticker for an app symbol, or null for crypto (served by Binance). */

@@ -196,6 +196,8 @@ export function stripCommands(text: string): string {
     .replace(TAG, '')
     .replace(/\[(DRAW|SIGNAL|ALERT|NOTE|SYMBOL|TF|IND|CLEAR|ASSET|BACKTEST|SCAN|PORTFOLIO):[^\]]*\]/g, '')
     .replace(/\[[A-Z]{2,9}(:[^\]\n]*)?$/, '')
+    // Some models wrap the tags in a code block with comments: without the tags only litter is left.
+    .replace(/^\s*(```\w*|`+|\/\/.*)\s*$/gm, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 }

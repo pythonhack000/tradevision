@@ -57,7 +57,7 @@ export const getEnvConfig = (): EnvConfig => {
         BINANCE_WS_URL: import.meta.env.VITE_BINANCE_WS_URL || 'wss://stream.binance.com:9443',
         
         // App Config
-        APP_NAME: import.meta.env.VITE_APP_NAME || 'TradeVision AI',
+        APP_NAME: import.meta.env.VITE_APP_NAME || 'TradeBoard',
         APP_VERSION: import.meta.env.VITE_APP_VERSION || '0.0.1',
         
         // Environment

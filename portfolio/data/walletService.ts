@@ -1,3 +1,4 @@
+import { tr } from '../../utils/i18n'
 /**
  * Live balances of public wallet addresses, straight from public blockchain nodes.
  * No keys, no accounts: an address is public, and only its balance is read.
@@ -12,7 +13,7 @@ export const CHAIN_INFO: Record<Chain, { symbol: string; label: string }> = {
   sol: { symbol: 'SOL', label: 'Solana' },
   ton: { symbol: 'TON', label: 'TON' },
   // On TRON people hold USDT, not TRX: the wallet tracks the USDT (TRC-20) balance.
-  tron: { symbol: 'USDT', label: 'USDT в сети TRON' },
+  tron: { symbol: 'USDT', label: tr('USDT в сети TRON') },
 }
 
 /** Public block explorer page for an address, to check transfers by hand. */

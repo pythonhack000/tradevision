@@ -1,3 +1,4 @@
+import { LOCALE, tr } from '../utils/i18n';
 import { localAgentReply } from '../agent/localAgent';
 import { localBreakdown, localLesson } from '../agent/localBreakdown';
 /**
@@ -587,14 +588,14 @@ function generateLocalResponse(
     return { text: agentReply, provider: 'local', model: 'local-analyzer', latency: Date.now() - startTime, cached: false };
   }
 
-  const wantsLesson = /урок|как новичку|lesson|по шагам/.test(userMessage);
+  const wantsLesson = /урок|как новичку|lesson|по шагам|teach|step by step/.test(userMessage);
   const lesson = wantsLesson && context?.candles ? localLesson(context.candles, context.symbol) : null;
   if (lesson) {
     return { text: lesson, provider: 'local', model: 'local-analyzer', latency: Date.now() - startTime, cached: false };
   }
 
   // A real breakdown from the candles beats the canned ±3% levels below.
-  const wantsBreakdown = /analyz|analysis|what do you see|разбер|разбор|анализ|что видишь|уров|level|поддерж|сопротив|support|resist/.test(userMessage);
+  const wantsBreakdown = /analy[sz]|break down|what do you see|разбер|разбор|анализ|что видишь|уров|level|поддерж|сопротив|support|resist/.test(userMessage);
   const breakdown = wantsBreakdown && context?.candles ? localBreakdown(context.candles, context.symbol, context.timeframe) : null;
   if (breakdown) {
     return { text: breakdown, provider: 'local', model: 'local-analyzer', latency: Date.now() - startTime, cached: false };
@@ -607,10 +608,10 @@ function generateLocalResponse(
   const hasPortfolio = systemMessage.includes('PORTFOLIO');
   
   const has = (...words: string[]) => words.some((w) => userMessage.includes(w));
-  const usd = (n: number) => `$${n.toLocaleString('ru-RU', { maximumFractionDigits: 2 })}`;
+  const usd = (n: number) => `$${n.toLocaleString(LOCALE, { maximumFractionDigits: 2 })}`;
   const pct = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(2)}%`;
-  const trendWord = (change: number) => (change > 2 ? 'растёт' : change < -2 ? 'падает' : 'во флэте');
-  const upgradeHint = 'Это встроенный анализатор, он считает простой теханализ. Для живого разговора и глубокого разбора подключи провайдера ИИ в настройках (шестерёнка): у Cerebras и Gemini есть бесплатный тариф.';
+  const trendWord = (change: number) => (change > 2 ? tr('растёт') : change < -2 ? tr('падает') : tr('во флэте'));
+  const upgradeHint = tr('Это встроенный анализатор, он считает простой теханализ. Для живого разговора и глубокого разбора подключи провайдера ИИ в настройках (шестерёнка): у Cerebras и Gemini есть бесплатный тариф.');
 
   // Pattern-based responses with chart data integration (Russian and English commands)
   if (has('analyz', 'analysis', 'what do you see', 'разбер', 'разбор', 'анализ', 'что видишь')) {
@@ -621,43 +622,43 @@ function generateLocalResponse(
       const support2 = price * 0.94;
       const resistance1 = price * 1.03;
       const resistance2 = price * 1.06;
-      response = `Разбор ${context.symbol} (${context.timeframe}):\n\n`;
-      response += `Цена ${usd(price)}, за сутки ${pct(change)}, рынок ${trendWord(change)}.\n\n`;
-      response += `Ключевые уровни:\n`;
-      response += `Сопротивление 2: ${usd(resistance2)}\n`;
-      response += `Сопротивление 1: ${usd(resistance1)}\n`;
-      response += `Поддержка 1: ${usd(support1)}\n`;
-      response += `Поддержка 2: ${usd(support2)}\n\n`;
+      response = tr('Разбор {0} ({1}):\n\n', context.symbol, context.timeframe);
+      response += tr('Цена {0}, за сутки {1}, рынок {2}.\n\n', usd(price), pct(change), trendWord(change));
+      response += tr('Ключевые уровни:\n');
+      response += tr('Сопротивление 2: {0}\n', usd(resistance2));
+      response += tr('Сопротивление 1: {0}\n', usd(resistance1));
+      response += tr('Поддержка 1: {0}\n', usd(support1));
+      response += tr('Поддержка 2: {0}\n\n', usd(support2));
       response += `[DRAW:HORIZONTAL:${resistance1.toFixed(2)}]\n`;
       response += `[DRAW:HORIZONTAL:${support1.toFixed(2)}]\n\n`;
       response += upgradeHint;
     } else {
-      response = 'Нужен загруженный график, тогда разберу.';
+      response = tr('Нужен загруженный график, тогда разберу.');
     }
   } else if (has('trend', 'direction', 'тренд', 'направлен')) {
     if (context) {
       const change = context.priceChange24h || 0;
-      response = `${context.symbol} сейчас ${trendWord(change)}, за сутки ${pct(change)}. `;
+      response = tr('{0} сейчас {1}, за сутки {2}. ', context.symbol, trendWord(change), pct(change));
       response += change > 2
-        ? 'Входы в лонг ищи на откатах к поддержке.'
+        ? tr('Входы в лонг ищи на откатах к поддержке.')
         : change < -2
-        ? 'Входы в шорт ищи на отскоках к сопротивлению.'
-        : 'Жди выхода из диапазона.';
+        ? tr('Входы в шорт ищи на отскоках к сопротивлению.')
+        : tr('Жди выхода из диапазона.');
     } else {
-      response = 'Для тренда нужны цены, загрузи график.';
+      response = tr('Для тренда нужны цены, загрузи график.');
     }
   } else if (has('support', 'resistance', 'level', 'уров', 'поддерж', 'сопротив')) {
     if (context?.currentPrice) {
       const price = context.currentPrice;
       const s1 = price * 0.97, s2 = price * 0.94;
       const r1 = price * 1.03, r2 = price * 1.06;
-      response = `Уровни ${context.symbol}:\n`;
+      response = tr('Уровни {0}:\n', context.symbol);
       response += `R2 ${usd(r2)}\nR1 ${usd(r1)}\n`;
-      response += `Сейчас ${usd(price)}\n`;
+      response += tr('Сейчас {0}\n', usd(price));
       response += `S1 ${usd(s1)}\nS2 ${usd(s2)}\n\n`;
       response += `[DRAW:HORIZONTAL:${r1.toFixed(2)}]\n[DRAW:HORIZONTAL:${s1.toFixed(2)}]`;
     } else {
-      response = 'Загрузи график, и я покажу поддержку и сопротивление.';
+      response = tr('Загрузи график, и я покажу поддержку и сопротивление.');
     }
   } else if (has('signal', 'setup', 'entry', 'сигнал', 'сетап', 'вход', 'сделк')) {
     if (context?.currentPrice) {
@@ -667,64 +668,64 @@ function generateLocalResponse(
       const entry = isLong ? price * 0.99 : price * 1.01;
       const sl = isLong ? price * 0.96 : price * 1.04;
       const tp = isLong ? price * 1.06 : price * 0.94;
-      response = `${context.symbol}, возможный ${isLong ? 'лонг' : 'шорт'}:\n\n`;
-      response += `Вход ${usd(entry)}\nСтоп-лосс ${usd(sl)}\nТейк-профит ${usd(tp)}\n`;
-      response += `Риск к прибыли 1:2\n\n`;
+      response = tr('{0}, возможный {1}:\n\n', context.symbol, isLong ? tr('лонг') : tr('шорт'));
+      response += tr('Вход {0}\nСтоп-лосс {1}\nТейк-профит {2}\n', usd(entry), usd(sl), usd(tp));
+      response += tr('Риск к прибыли 1:2\n\n');
       response += `[SIGNAL:${isLong ? 'LONG' : 'SHORT'}:${entry.toFixed(2)}:${sl.toFixed(2)}:${tp.toFixed(2)}]\n\n`;
-      response += 'Это простой алгоритмический сигнал, не совет. Решение и стоп твои.';
+      response += tr('Это простой алгоритмический сигнал, не совет. Решение и стоп твои.');
     } else {
-      response = 'Загрузи график, тогда дам сетап.';
+      response = tr('Загрузи график, тогда дам сетап.');
     }
   } else if (has('portfolio', 'position', 'holding', 'портфел', 'позици', 'капитал')) {
     response = hasPortfolio
-      ? `Данные портфеля вижу, но встроенный анализатор не умеет вести их в разговоре. Капитал и активы смотри во вкладке «Капитал» в сайдбаре.\n\n${upgradeHint}`
-      : 'Данных портфеля нет. Активы заводятся во вкладке «Капитал».';
+      ? tr('Данные портфеля вижу, но встроенный анализатор не умеет вести их в разговоре. Капитал и активы смотри во вкладке «Капитал» в сайдбаре.\n\n{0}', upgradeHint)
+      : tr('Данных портфеля нет. Активы заводятся во вкладке «Капитал».');
   } else if (has('alert', 'алерт', 'оповещ', 'уведом')) {
     if (context?.currentPrice) {
       const price = context.currentPrice;
       const above = price * 1.03;
       const below = price * 0.97;
-      response = `Ставлю алерты по ${context.symbol}:\n\n`;
+      response = tr('Ставлю алерты по {0}:\n\n', context.symbol);
       response += `[ALERT:ABOVE:${above.toFixed(2)}]\n[ALERT:BELOW:${below.toFixed(2)}]\n\n`;
-      response += `Сработают выше ${usd(above)} и ниже ${usd(below)}.`;
+      response += tr('Сработают выше {0} и ниже {1}.', usd(above), usd(below));
     } else {
-      response = 'Загрузи график, тогда поставлю алерты.';
+      response = tr('Загрузи график, тогда поставлю алерты.');
     }
   } else if (has('risk', 'volatility', 'риск', 'волатил')) {
     if (context?.currentPrice) {
       const volatility = Math.abs(context.priceChange24h || 2);
-      const risk = volatility > 5 ? 'высокий' : volatility > 2 ? 'средний' : 'низкий';
-      response = `Риск по ${context.symbol}:\n`;
-      response += `Волатильность за сутки ${volatility.toFixed(2)}%\n`;
-      response += `Уровень риска ${risk}\n`;
-      response += `Размер позиции ${risk === 'высокий' ? '0.5–1%' : risk === 'средний' ? '1–2%' : '2–3%'} капитала`;
+      const risk = volatility > 5 ? tr('высокий') : volatility > 2 ? tr('средний') : tr('низкий');
+      response = tr('Риск по {0}:\n', context.symbol);
+      response += tr('Волатильность за сутки {0}%\n', volatility.toFixed(2));
+      response += tr('Уровень риска {0}\n', risk);
+      response += tr('Размер позиции {0} капитала', risk === tr('высокий') ? '0.5–1%' : risk === tr('средний') ? '1–2%' : '2–3%');
     } else {
-      response = 'Загрузи график, тогда оценю риск.';
+      response = tr('Загрузи график, тогда оценю риск.');
     }
   } else if (has('backtest', 'strategy', 'strategies', 'бэктест', 'стратег')) {
-    response = 'Бэктестов на сайте пока нет. Могу разобрать график, дать сетап со стопом и записать план в журнал.';
+    response = tr('Бэктестов на сайте пока нет. Могу разобрать график, дать сетап со стопом и записать план в журнал.');
   } else if (has('help', 'what can you', 'помощ', 'что умеешь', 'команды')) {
-    response = `Что я умею:\n\n`;
-    response += `• «разбери график» — простой теханализ с уровнями на графике\n`;
-    response += `• «уровни» — поддержка и сопротивление\n`;
-    response += `• «сигнал» — вход, стоп и тейк\n`;
-    response += `• «алерт на 100к» — оповещение со звуком\n`;
-    response += `• «запиши: ...» — запись в журнал сделок\n`;
-    response += `• «открой eth», «4h» — переключить график\n`;
-    response += `• «капитал», «добавь 0.5 btc» — твой капитал\n`;
-    response += `• «сотри» — убрать мои рисунки\n`;
-    response += `• «риск» — волатильность и размер позиции\n\n`;
+    response = tr('Что я умею:\n\n');
+    response += tr('• «разбери график» — простой теханализ с уровнями на графике\n');
+    response += tr('• «уровни» — поддержка и сопротивление\n');
+    response += tr('• «сигнал» — вход, стоп и тейк\n');
+    response += tr('• «алерт на 100к» — оповещение со звуком\n');
+    response += tr('• «запиши: ...» — запись в журнал сделок\n');
+    response += tr('• «открой eth», «4h» — переключить график\n');
+    response += tr('• «капитал», «добавь 0.5 btc» — твой капитал\n');
+    response += tr('• «сотри» — убрать мои рисунки\n');
+    response += tr('• «риск» — волатильность и размер позиции\n\n');
     response += upgradeHint;
   } else {
     // Default — try to be helpful instead of just showing commands
     if (context?.currentPrice) {
       const price = context.currentPrice;
       const change = context.priceChange24h || 0;
-      response = `${context.symbol} стоит ${usd(price)}, за сутки ${pct(change)}, рынок ${trendWord(change)}.\n\n`;
-      response += `Попробуй: «разбери график», «уровни», «сигнал», «алерт на ...», «запиши: ...», «капитал».\n\n`;
+      response = tr('{0} стоит {1}, за сутки {2}, рынок {3}.\n\n', context.symbol, usd(price), pct(change), trendWord(change));
+      response += tr('Попробуй: «разбери график», «уровни», «сигнал», «алерт на ...», «запиши: ...», «капитал».\n\n');
       response += upgradeHint;
     } else {
-      response = `Загрузи график и попробуй: «разбери график», «уровни», «сигнал».\n\n${upgradeHint}`;
+      response = tr('Загрузи график и попробуй: «разбери график», «уровни», «сигнал».\n\n{0}', upgradeHint);
     }
   }
   

@@ -1,3 +1,4 @@
+import { LOCALE, tr } from '../utils/i18n'
 import { getBinanceSymbol } from '../services/dataService'
 import type { AgentAlert } from './alerts'
 import type { JournalNote } from './journal'
@@ -34,12 +35,12 @@ function pct(from: number, to: number): string {
 
 function away(ms: number): string {
   const h = Math.round(ms / HOUR)
-  return h < 48 ? `${h} ч` : `${Math.round(h / 24)} дн`
+  return h < 48 ? tr('{0} ч', h) : tr('{0} дн', Math.round(h / 24))
 }
 
 function greeting(now: number): string {
   const h = new Date(now).getHours()
-  return h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер'
+  return h < 5 ? tr('Доброй ночи') : h < 12 ? tr('Доброе утро') : h < 18 ? tr('Добрый день') : tr('Добрый вечер')
 }
 
 /** Nearest level above and below the price. */
@@ -59,14 +60,14 @@ export function buildBriefing(input: BriefInput): Briefing | null {
     const reached = alert.condition === 'above' ? range.high : range.low
     lines.push({
       id: `missed-${alert.id}`,
-      label: 'Алерт',
-      text: `${alert.symbol} ${alert.condition === 'above' ? 'выше' : 'ниже'} ${formatPrice(alert.targetPrice)} сработал, пока тебя не было. Цена доходила до ${formatPrice(reached)}.${alert.note ? ` Ты ставил его так: ${alert.note}` : ''}`,
+      label: tr('Алерт'),
+      text: tr('{0} {1} {2} сработал, пока тебя не было. Цена доходила до {3}.{4}', alert.symbol, alert.condition === 'above' ? tr('выше') : tr('ниже'), formatPrice(alert.targetPrice), formatPrice(reached), alert.note ? tr(' Ты ставил его так: {0}', alert.note) : ''),
     })
   }
 
   const lastPrice = input.last.prices[input.symbol]
   if (lastPrice && input.price > 0) {
-    lines.push({ id: 'price', label: input.symbol, text: `${formatPrice(input.price)}, ${pct(lastPrice, input.price)} с прошлого раза` })
+    lines.push({ id: 'price', label: input.symbol, text: tr('{0}, {1} с прошлого раза', formatPrice(input.price), pct(lastPrice, input.price)) })
   }
 
   if (input.totalUsd !== null && input.last.totalUsd && input.last.totalUsd > 0) {
@@ -74,7 +75,7 @@ export function buildBriefing(input: BriefInput): Briefing | null {
     const sign = diff >= 0 ? '+' : '−'
     lines.push({
       id: 'capital',
-      label: 'Капитал',
+      label: tr('Капитал'),
       text: `$${formatPrice(Math.round(input.totalUsd))}, ${sign}$${formatPrice(Math.abs(Math.round(diff)))} (${pct(input.last.totalUsd, input.totalUsd)})`,
     })
   }
@@ -82,20 +83,20 @@ export function buildBriefing(input: BriefInput): Briefing | null {
   const { above, below } = nearestLevels(input.levels, input.price)
   if (input.price > 0 && (above || below)) {
     const parts = [
-      above ? `сверху ${formatPrice(above)} (${pct(input.price, above)})` : null,
-      below ? `снизу ${formatPrice(below)} (${pct(input.price, below)})` : null,
+      above ? tr('сверху {0} ({1})', formatPrice(above), pct(input.price, above)) : null,
+      below ? tr('снизу {0} ({1})', formatPrice(below), pct(input.price, below)) : null,
     ].filter(Boolean)
-    lines.push({ id: 'levels', label: 'Уровни', text: parts.join(', ') })
+    lines.push({ id: 'levels', label: tr('Уровни'), text: parts.join(', ') })
   }
 
   const plan = input.notes.find((n) => n.symbol === input.symbol && input.now - n.createdAt < PLAN_MAX_AGE_MS)
   if (plan) {
-    const day = new Date(plan.createdAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
-    lines.push({ id: 'plan', label: 'Твой план', text: `${day}: ${plan.text}` })
+    const day = new Date(plan.createdAt).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' })
+    lines.push({ id: 'plan', label: tr('Твой план'), text: `${day}: ${plan.text}` })
   }
 
   if (lines.length === 0) return null
-  return { title: `${greeting(input.now)}. Тебя не было ${away(gap)}.`, lines }
+  return { title: tr('{0}. Тебя не было {1}.', greeting(input.now), away(gap)), lines }
 }
 
 /** Briefing as plain text, for handing it to the AI. */

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TradeBoard Backtest</title>
+<link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
 <meta name="description" content="An honest backtest of TradeBoard's chart analyzer on public data: 2,675 calls, no edge.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +20,8 @@ body { background: var(--bg); padding: 40px 16px 64px; }
 main { max-width: 860px; margin: 0 auto; display: grid; gap: 56px; }
 a { color: var(--ink); text-underline-offset: 3px; }
 a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.brand { font-family: Anton, Impact, sans-serif; letter-spacing: .02em; font-size: 18px; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 17px; letter-spacing: -.01em; text-decoration: none; }
+.brand svg { width: 24px; height: 24px; }
 header { display: grid; gap: 20px; }
 h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.1; font-weight: 600; letter-spacing: -.02em; max-width: 18ch; }
 h2 { font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
@@ -59,7 +61,7 @@ footer { color: var(--ink3); font-size: 13px; border-top: 1px solid var(--line);
 <body>
 <main>
   <header>
-    <a class="brand" href="./">TRADEBOARD</a>
+    <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 4h24v5H4zM14.5 9h3v19h-3z" fill="currentColor"/><path d="M12 12h8v12h-8z" fill="#ff6a2b"/></svg>TradeBoard</a>
     <h1>Does our chart analyzer predict anything?</h1>
     <p class="lede">TradeBoard's AI teacher draws a scenario path with a target on the chart. We tested those targets on four years of public crypto candles, with no look-ahead, the app's own grading rule and a coin flip to beat.</p>
     <div class="hero" aria-live="polite">

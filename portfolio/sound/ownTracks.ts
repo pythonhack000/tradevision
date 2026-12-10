@@ -1,3 +1,4 @@
+import { tr } from '../../utils/i18n'
 // The visitor's own station tracks: picked from their computer and kept only in this browser
 // (IndexedDB). Nothing is uploaded, so anyone can play their own music on the live site.
 
@@ -17,8 +18,8 @@ export function pickSource(hasOwn: boolean, hasFile: boolean): RadioSource {
 
 /** Why a picked file cannot be a station, or null when it can. */
 export function trackProblem(file: { type: string; size: number }): string | null {
-  if (!file.type.startsWith('audio/')) return 'Это не аудиофайл'
-  if (file.size > MAX_TRACK_BYTES) return 'Файл больше 40 МБ'
+  if (!file.type.startsWith('audio/')) return tr('Это не аудиофайл')
+  if (file.size > MAX_TRACK_BYTES) return tr('Файл больше 40 МБ')
   return null
 }
 

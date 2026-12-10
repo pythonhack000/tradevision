@@ -1,6 +1,7 @@
 
 <div align="center">
-   <h1>TRADEBOARD</h1>
+   <img src="public/icons/icon.svg" width="72" alt="TradeBoard logo">
+   <h1>TradeBoard</h1>
    <p>A minimal, black-and-white chart where an AI assistant answers by drawing directly on it — trendlines, levels, zones — animated like chalk, synced to a streamed explanation. Educational tool, not a signal service.</p>
    <a href="https://pythonhack000.github.io/tradevision/" target="_blank"><b>🌐 Live Demo</b></a>
 </div>

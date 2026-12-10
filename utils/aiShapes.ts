@@ -133,15 +133,16 @@ export function stackLabels(ys: readonly number[], gap: number): number[] {
   return placed
 }
 
-/** Handwritten label, no box: chalk-coloured script with a board-coloured halo. Anchored left or right at x, centred on y. */
-export function drawTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, alpha = 1, align: 'left' | 'right' = 'left') {
+/** Handwritten label, no box: chalk-coloured script with a board-coloured halo. Anchored left or right at x, centred on y. Moved left when it would run past `maxX`. */
+export function drawTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, alpha = 1, align: 'left' | 'right' = 'left', maxX = Infinity) {
   if (!text || alpha <= 0) return
   ctx.save()
   ctx.globalAlpha = Math.min(1, alpha)
   ctx.font = HAND_FONT
   ctx.textBaseline = 'middle'
   ctx.textAlign = align
-  ctx.translate(x, y)
+  const overflow = align === 'left' ? Math.max(0, x + ctx.measureText(text).width - maxX) : 0
+  ctx.translate(x - overflow, y)
   ctx.rotate(HAND_TILT)
   ctx.lineJoin = 'round'
   ctx.lineWidth = HALO_WIDTH

@@ -3,9 +3,10 @@
  * Application settings and preferences - Mobile-friendly with bottom sheet
  */
 
+import { LANG, VOICE, chooseVoice, switchLang, tr } from '../utils/i18n';
+import { LANG_OPTIONS, Segmented } from './Segmented';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { X, Moon, Sun, Monitor, Bell, Download, Trash2, RefreshCw } from './Icons';
-import { useThemeStore } from '../store/appStore';
+import { X, Bell, Download, Trash2 } from './Icons';
 import { clearAllData, exportData } from '../utils/db';
 import { SoundSettings } from '../portfolio/components/SoundSettings';
 import { sfx } from '../portfolio/sound/sfx';
@@ -16,10 +17,7 @@ interface SettingsPanelProps {
 }
 
 export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose }) => {
-  const { theme, setTheme } = useThemeStore();
-  const [notifications, setNotifications] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [autoRefresh, setAutoRefresh] = useState(true);
   const [confirmClear, setConfirmClear] = useState(false);
   
   const [isDragging, setIsDragging] = useState(false);
@@ -53,12 +51,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
   }, [isDragging, onClose]);
 
   useEffect(() => {
-    const savedNotifications = localStorage.getItem('tv_notifications');
     const savedSound = localStorage.getItem('tv_sound');
-    const savedAutoRefresh = localStorage.getItem('tv_auto_refresh');
-    if (savedNotifications !== null) setNotifications(savedNotifications === 'true');
     if (savedSound !== null) setSoundEnabled(savedSound === 'true');
-    if (savedAutoRefresh !== null) setAutoRefresh(savedAutoRefresh === 'true');
   }, []);
 
   const saveSettings = (key: string, value: boolean) => {
@@ -72,7 +66,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `tradevision-backup-${new Date().toISOString().split('T')[0]}.json`;
+      a.download = `tradeboard-backup-${new Date().toISOString().split('T')[0]}.json`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (error) {
@@ -112,7 +106,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
         </div>
         
         <div className="flex items-center justify-between p-4 border-b border-[var(--border-color)]">
-          <h2 className="text-lg font-semibold text-white">Настройки</h2>
+          <h2 className="text-lg font-semibold text-white">{tr('Настройки')}</h2>
           <button onClick={onClose} className="p-2 rounded-lg hover:bg-[var(--bg-panel)] transition-colors touch-active">
             <X className="w-5 h-5 text-[var(--text-secondary)]" />
           </button>
@@ -120,72 +114,46 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
 
         <div className="p-4 space-y-6 overflow-y-auto overscroll-contain flex-1 safe-area-bottom">
           <section>
-            <h3 className="text-sm font-semibold text-white mb-3">Внешний вид</h3>
-            <div className="space-y-2">
-              <label className="text-xs text-[var(--text-secondary)] block mb-2">Тема</label>
-              <div className="flex gap-2">
-                {[
-                  { value: 'light', icon: Sun, label: 'Light' },
-                  { value: 'dark', icon: Moon, label: 'Dark' },
-                  { value: 'system', icon: Monitor, label: 'System' },
-                ].map(({ value, icon: Icon, label }) => (
-                  <button
-                    key={value}
-                    onClick={() => setTheme(value as 'light' | 'dark' | 'system')}
-                    className={`flex-1 flex flex-col items-center gap-1 p-3 rounded-xl sm:rounded-lg border transition-colors touch-active ${
-                      theme === value
-                        ? 'bg-[var(--accent-blue)] border-[var(--accent-blue)] text-white'
-                        : 'bg-[var(--bg-panel)] border-[var(--border-color)] text-[var(--text-secondary)] hover:border-[var(--accent-blue)]'
-                    }`}
-                  >
-                    <Icon className="w-5 h-5" />
-                    <span className="text-xs">{label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
+            <h3 className="text-sm font-semibold text-white mb-3">{tr('Язык')}</h3>
+            <Segmented label={tr('Язык')} value={LANG} options={LANG_OPTIONS} onChange={switchLang} />
           </section>
 
           <section>
-            <h3 className="text-sm font-semibold text-white mb-3">Уведомления</h3>
+            <h3 className="text-sm font-semibold text-white mb-3">{tr('Как говорит Лилит')}</h3>
+            <Segmented label={tr('Как говорит Лилит')} value={VOICE} onChange={chooseVoice}
+              options={[{ value: 'savage', label: tr('С матом') }, { value: 'clean', label: tr('Без мата') }]} />
+          </section>
+
+          <section>
+            <h3 className="text-sm font-semibold text-white mb-3">{tr('Звук')}</h3>
             <div className="space-y-3">
-              <ToggleSetting icon={Bell} label="Price Alerts" description="Get notified when price targets are hit"
-                checked={notifications} onChange={(v) => { setNotifications(v); saveSettings('tv_notifications', v); }} />
-              <ToggleSetting icon={Bell} label="Sound Effects" description="Play sound for notifications"
+              <ToggleSetting icon={Bell} label={tr('Звуки интерфейса')} description={tr('Клики, алерты и сообщения')}
                 checked={soundEnabled} onChange={(v) => { setSoundEnabled(v); saveSettings('tv_sound', v); sfx.setMuted(!v); }} />
             </div>
           </section>
 
           <SoundSettings />
 
-          <section>
-            <h3 className="text-sm font-semibold text-white mb-3">Данные и обновление</h3>
-            <div className="space-y-3">
-              <ToggleSetting icon={RefreshCw} label="Auto Refresh" description="Automatically update chart data"
-                checked={autoRefresh} onChange={(v) => { setAutoRefresh(v); saveSettings('tv_auto_refresh', v); }} />
-            </div>
-          </section>
-
           <section className="hidden sm:block">
-            <h3 className="text-sm font-semibold text-white mb-3">Горячие клавиши</h3>
+            <h3 className="text-sm font-semibold text-white mb-3">{tr('Горячие клавиши')}</h3>
             <div className="bg-[var(--bg-panel)] rounded-lg p-3 space-y-2 text-sm">
-              <ShortcutRow keys={['?']} description="Show shortcuts" />
-              <ShortcutRow keys={['⌘', 'K']} description="Search" />
-              <ShortcutRow keys={['⌘', '/']} description="Toggle AI panel" />
-              <ShortcutRow keys={['Esc']} description="Close modals" />
-              <ShortcutRow keys={['1-5']} description="Switch timeframes" />
+              <ShortcutRow keys={['/']} description={tr('Поиск инструмента')} />
+              <ShortcutRow keys={['I']} description={tr('Открыть Лилит')} />
+              <ShortcutRow keys={['B']} description={tr('Кисть')} />
+              <ShortcutRow keys={['1', '6']} description={tr('Таймфреймы от 1m до 1D')} />
+              <ShortcutRow keys={['Esc']} description={tr('Вернуть курсор')} />
             </div>
           </section>
 
           <section>
-            <h3 className="text-sm font-semibold text-white mb-3">Данные</h3>
+            <h3 className="text-sm font-semibold text-white mb-3">{tr('Данные')}</h3>
             <div className="space-y-2">
               <button onClick={handleExportData}
                 className="w-full flex items-center gap-3 px-4 py-4 sm:py-3 bg-[var(--bg-panel)] border border-[var(--border-color)] rounded-xl sm:rounded-lg text-white hover:bg-[var(--bg-primary)] transition-colors touch-active">
-                <Download className="w-5 h-5 text-[var(--accent-blue)]" />
+                <Download className="w-5 h-5 text-[var(--text-secondary)]" />
                 <div className="text-left">
-                  <p className="text-sm font-medium">Выгрузить данные</p>
-                  <p className="text-xs text-[var(--text-secondary)]">Скачать список и настройки</p>
+                  <p className="text-sm font-medium">{tr('Выгрузить данные')}</p>
+                  <p className="text-xs text-[var(--text-secondary)]">{tr('Скачать список и настройки')}</p>
                 </div>
               </button>
               
@@ -195,15 +163,15 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
                 }`}>
                 <Trash2 className="w-5 h-5 text-red-400" />
                 <div className="text-left">
-                  <p className="text-sm font-medium">{confirmClear ? 'Click again to confirm' : 'Clear All Data'}</p>
-                  <p className="text-xs text-[var(--text-secondary)]">{confirmClear ? 'This action cannot be undone' : 'Reset app to default state'}</p>
+                  <p className="text-sm font-medium">{confirmClear ? tr('Нажми ещё раз, чтобы стереть') : tr('Стереть все данные')}</p>
+                  <p className="text-xs text-[var(--text-secondary)]">{confirmClear ? tr('Отменить не получится') : tr('Рисунки, чаты, капитал и настройки')}</p>
                 </div>
               </button>
             </div>
           </section>
 
           <div className="pt-4 border-t border-[var(--border-color)] text-center">
-            <p className="text-xs text-[var(--text-secondary)]">TRADEBOARD AI</p>
+            <p className="text-xs text-[var(--text-secondary)]">{tr('TradeBoard. Обучение, не финансовый совет')}</p>
           </div>
         </div>
       </div>
@@ -230,7 +198,7 @@ const ToggleSetting: React.FC<ToggleSettingProps> = ({ icon: Icon, label, descri
         </div>
       </div>
       <button onClick={() => onChange(!checked)}
-        className={`relative w-12 h-7 sm:w-11 sm:h-6 rounded-full transition-colors touch-active ${checked ? 'bg-[var(--accent-blue)]' : 'bg-[var(--border-color)]'}`}>
+        className={`relative w-12 h-7 sm:w-11 sm:h-6 rounded-full transition-colors touch-active ${checked ? 'bg-[var(--tb-accent)]' : 'bg-white/15'}`}>
         <span className={`absolute top-1 w-5 h-5 sm:w-4 sm:h-4 rounded-full bg-white transition-transform ${checked ? 'left-6' : 'left-1'}`} />
       </button>
     </div>

@@ -1,3 +1,4 @@
+import { tr } from '../../utils/i18n'
 // Trading account math: balance, P&L and the numbers a trader is judged by. Pure; amounts in the
 // account currency (USD).
 
@@ -75,8 +76,8 @@ export function accountStats(account: TradingAccount, movements: readonly Moveme
 /** Why an amount cannot be booked, or null when it can. */
 export function amountProblem(raw: string, kind: 'deposit' | 'withdraw' | 'trade' | 'start'): string | null {
   const value = Number(raw.replace(',', '.').replace(/\s/g, ''))
-  if (!raw.trim() || !Number.isFinite(value)) return 'Введи число'
-  if (kind === 'trade') return value === 0 ? 'Результат сделки не может быть нулём' : null
-  if (kind === 'start') return value < 0 ? 'Баланс не может быть отрицательным' : null
-  return value <= 0 ? 'Сумма должна быть больше нуля' : null
+  if (!raw.trim() || !Number.isFinite(value)) return tr('Введи число')
+  if (kind === 'trade') return value === 0 ? tr('Результат сделки не может быть нулём') : null
+  if (kind === 'start') return value < 0 ? tr('Баланс не может быть отрицательным') : null
+  return value <= 0 ? tr('Сумма должна быть больше нуля') : null
 }

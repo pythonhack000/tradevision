@@ -1,7 +1,9 @@
+import { tr } from '../utils/i18n';
 import React, { useState } from 'react';
 import {
-  Search, ChevronDown, CandlestickChart, Camera, TrendingUp
+  Search, ChevronDown, CandlestickChart, Camera, GraduationCap, TrendingUp
 } from './Icons';
+import { Logo } from './Logo';
 import { RadioPlayer } from '../portfolio/components/RadioPlayer';
 import { Timeframe, ChartType } from '../types';
 
@@ -14,7 +16,10 @@ interface TopBarProps {
   onSave: () => void;
   onSymbolSearch?: () => void;
   onScreenshot?: () => void;
-  currentPrice?: number;
+  /** False on the capital and news screens, where chart controls do nothing. */
+  isChartVisible: boolean;
+  isTeacherOpen: boolean;
+  onToggleTeacher: () => void;
   isReplay?: boolean;
   onReplay?: () => void;
 }
@@ -28,7 +33,9 @@ const TopBar: React.FC<TopBarProps> = ({
   onSave,
   onSymbolSearch,
   onScreenshot,
-  currentPrice,
+  isChartVisible,
+  isTeacherOpen,
+  onToggleTeacher,
   isReplay,
   onReplay,
 }) => {
@@ -54,7 +61,7 @@ const TopBar: React.FC<TopBarProps> = ({
   const getChartTypeOptionClass = (type: ChartType) => {
     const base = "w-full text-left px-4 py-3 text-sm rounded-lg flex items-center gap-3 transition-colors";
     if (chartType === type) {
-      return base + " bg-[var(--accent-blue)] text-white";
+      return base + " bg-white/[0.12] text-white";
     }
     return base + " text-gray-300 hover:bg-[#1a1a1a]";
   };
@@ -62,8 +69,7 @@ const TopBar: React.FC<TopBarProps> = ({
   return (
     <header className="flex-shrink-0 h-[44px] sm:h-[50px] flex items-center px-2 sm:px-4 border-b border-[var(--border-color)] bg-[var(--bg-secondary)] w-full overflow-x-auto scrollbar-hide">
       <div className="flex items-center space-x-2 sm:space-x-4 flex-shrink-0">
-        <span className="text-white font-semibold text-sm sm:text-lg tracking-tight hidden sm:inline">TRADEBOARD</span>
-        <span className="text-white font-semibold text-sm sm:text-lg tracking-tight sm:hidden">TB</span>
+        <Logo />
         <button
           onClick={onSymbolSearch}
           data-sfx="open"
@@ -73,14 +79,9 @@ const TopBar: React.FC<TopBarProps> = ({
           <span className="text-white text-xs sm:text-sm font-medium flex-1 text-left truncate">{symbol}</span>
           <span className="text-xs text-gray-600 group-hover:text-gray-400 hidden sm:inline">/</span>
         </button>
-        {typeof currentPrice === 'number' && currentPrice > 0 && (
-          <span className="hidden sm:inline text-white/70 text-xs font-mono tabular-nums">
-            {currentPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-          </span>
-        )}
       </div>
 
-      <div className="flex items-center space-x-0.5 sm:space-x-1 mx-2 sm:mx-4 border-l border-[var(--border-color)] pl-2 sm:pl-4 flex-shrink-0">
+      {isChartVisible && <div className="flex items-center space-x-0.5 sm:space-x-1 mx-2 sm:mx-4 border-l border-[var(--border-color)] pl-2 sm:pl-4 flex-shrink-0">
         {timeframes.map((tf) => (
           <button
             key={tf}
@@ -91,14 +92,14 @@ const TopBar: React.FC<TopBarProps> = ({
             {tf}
           </button>
         ))}
-      </div>
+      </div>}
 
-      <div className="flex items-center space-x-1 border-l border-r border-[var(--border-color)] px-1 sm:px-2 relative flex-shrink-0 hidden sm:flex">
+      {isChartVisible && <div className="flex items-center space-x-1 border-l border-[var(--border-color)] px-1 sm:px-2 relative flex-shrink-0 hidden sm:flex">
         <div className="relative">
           <button 
             onClick={() => setShowTypeMenu(!showTypeMenu)}
             className={getChartTypeButtonClass()} 
-            title="Тип графика"
+            title={tr('Тип графика')}
           >
             {chartType === 'Candlestick' && <CandlestickChart className="h-5 w-5" />}
             {chartType === 'Area' && <TrendingUp className="h-5 w-5" />}
@@ -111,7 +112,7 @@ const TopBar: React.FC<TopBarProps> = ({
               <div className="fixed inset-0 z-[100]" onClick={() => setShowTypeMenu(false)} />
               <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[280px] bg-[#0a0a0a] border border-[var(--border-color)] rounded-xl shadow-2xl z-[101] overflow-hidden">
                 <div className="p-3 border-b border-[var(--border-color)] flex justify-between items-center">
-                  <h3 className="text-white text-sm font-semibold">Тип графика</h3>
+                  <h3 className="text-white text-sm font-semibold">{tr('Тип графика')}</h3>
                   <button onClick={() => setShowTypeMenu(false)} className="text-gray-500 hover:text-white transition-colors">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -124,21 +125,21 @@ const TopBar: React.FC<TopBarProps> = ({
                     className={getChartTypeOptionClass('Candlestick')}
                   >
                     <CandlestickChart className="h-5 w-5" />
-                    <div><p className="font-medium">Свечи</p><p className="text-xs text-gray-500">Классические свечи</p></div>
+                    <div><p className="font-medium">{tr('Свечи')}</p><p className="text-xs text-gray-500">{tr('Классические свечи')}</p></div>
                   </button>
                   <button 
                     onClick={() => { onChartTypeChange('Line'); setShowTypeMenu(false); }}
                     className={getChartTypeOptionClass('Line')}
                   >
                     <TrendingUp className="h-5 w-5" />
-                    <div><p className="font-medium">Линия</p><p className="text-xs text-gray-500">Простая линия</p></div>
+                    <div><p className="font-medium">{tr('Линия')}</p><p className="text-xs text-gray-500">{tr('Простая линия')}</p></div>
                   </button>
                   <button 
                     onClick={() => { onChartTypeChange('Area'); setShowTypeMenu(false); }}
                     className={getChartTypeOptionClass('Area')}
                   >
                     <TrendingUp className="h-5 w-5" />
-                    <div><p className="font-medium">Область</p><p className="text-xs text-gray-500">Линия с заливкой</p></div>
+                    <div><p className="font-medium">{tr('Область')}</p><p className="text-xs text-gray-500">{tr('Линия с заливкой')}</p></div>
                   </button>
                 </div>
               </div>
@@ -150,21 +151,34 @@ const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onReplay}
-            title="Реплей: вернуться в прошлое и прокрутить время вперёд"
+            title={tr('Реплей: вернуться в прошлое и прокрутить время вперёд')}
             className={`ml-1 rounded px-2 sm:px-3 py-1 text-[10px] sm:text-xs font-medium transition-colors ${isReplay ? 'bg-[var(--tb-accent)] text-black' : 'text-[var(--text-secondary)] hover:text-white'}`}
           >
-            {isReplay ? 'Выйти из реплея' : 'Реплей'}
+            {isReplay ? tr('Выйти из реплея') : tr('Реплей')}
           </button>
         )}
-      </div>
+      </div>}
 
       <div className="flex-grow"></div>
 
       <div className="flex items-center space-x-1 sm:space-x-2">
         <RadioPlayer />
-        <span className="hidden xl:inline text-[10px] text-[var(--text-secondary)] mx-2">Обучение, не совет</span>
-        <button onClick={onScreenshot} className="p-1.5 sm:p-2 rounded hover:bg-[#252525] text-[var(--text-secondary)] hover:text-white hidden sm:block" title="Скриншот (Ctrl+Shift+S)"><Camera className="h-5 w-5" /></button>
-        <button onClick={onSave} className="px-2 sm:px-4 py-1 sm:py-1.5 text-black bg-white rounded-md text-[10px] sm:text-xs font-semibold hover:bg-gray-200 transition-colors hidden sm:block">Сохранить</button>
+        <span className="hidden xl:inline text-xs text-[var(--text-secondary)] mx-2">{tr('Обучение, не совет')}</span>
+        {isChartVisible && (
+          <>
+            <button onClick={onScreenshot} className="p-2 rounded hover:bg-[#252525] text-[var(--text-secondary)] hover:text-white hidden sm:block" title={tr('Скриншот (Ctrl+Shift+S)')}><Camera className="h-5 w-5" /></button>
+            <button onClick={onSave} className="px-3 py-1.5 rounded-md text-xs font-medium text-[var(--text-secondary)] hover:bg-[#252525] hover:text-white transition-colors hidden sm:block">{tr('Сохранить')}</button>
+          </>
+        )}
+        <button
+          onClick={onToggleTeacher}
+          data-sfx="open"
+          aria-pressed={isTeacherOpen}
+          className={`hidden sm:flex items-center gap-2 h-8 px-3 rounded-md text-xs font-semibold transition-colors ${isTeacherOpen ? 'bg-white/[0.12] text-white' : 'bg-[var(--tb-accent)] text-black'}`}
+        >
+          <GraduationCap className="h-4 w-4" />
+          {tr('Спросить Лилит')}
+        </button>
       </div>
     </header>
   );

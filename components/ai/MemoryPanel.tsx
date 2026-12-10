@@ -1,13 +1,14 @@
+import { tr } from '../../utils/i18n'
 import { useCallback, useEffect, useState } from 'react'
 import { deleteMemory, listMemory, type MemoryItem, type MemoryKind } from '../../agent/memorySync'
 
 const KIND_LABEL: Record<MemoryKind, string> = {
-  style: 'Стиль',
-  fact: 'Факты',
-  conclusion: 'Выводы',
-  lesson: 'Уроки',
-  note: 'Журнал',
-  knowledge: 'Знания',
+  style: tr('Стиль'),
+  fact: tr('Факты'),
+  conclusion: tr('Выводы'),
+  lesson: tr('Уроки'),
+  note: tr('Журнал'),
+  knowledge: tr('Знания'),
 }
 const KIND_ORDER: MemoryKind[] = ['style', 'fact', 'conclusion', 'lesson', 'note']
 
@@ -41,22 +42,22 @@ export function MemoryPanel() {
     }
   }
 
-  if (state.status === 'loading') return <p className="text-[11px] text-white/40">Загружаю память…</p>
+  if (state.status === 'loading') return <p className="text-[11px] text-white/40">{tr('Загружаю память…')}</p>
   if (state.status === 'error') {
     return (
       <div className="space-y-2">
-        <p className="text-[11px] text-white/50">Не достучалась до сервера памяти.</p>
-        <button type="button" onClick={() => void load()} className="text-[11px] text-white/70 underline">Ещё раз</button>
+        <p className="text-[11px] text-white/50">{tr('Не достучалась до сервера памяти.')}</p>
+        <button type="button" onClick={() => void load()} className="text-[11px] text-white/70 underline">{tr('Ещё раз')}</button>
       </div>
     )
   }
   if (!state.items.length) {
-    return <p className="text-[11px] text-white/40">ИИ пока ничего о тебе не запомнил. Поболтай с Лилит или запиши что-нибудь в журнал.</p>
+    return <p className="text-[11px] text-white/40">{tr('ИИ пока ничего о тебе не запомнил. Поболтай с Лилит или запиши что-нибудь в журнал.')}</p>
   }
 
   return (
     <div className="space-y-4">
-      <p className="text-[10px] text-white/35">Это то, что Лилит знает о тебе. Любую запись можно стереть.</p>
+      <p className="text-[10px] text-white/35">{tr('Это то, что Лилит знает о тебе. Любую запись можно стереть.')}</p>
       {KIND_ORDER.map((kind) => {
         const items = state.items.filter((i) => i.kind === kind)
         if (!items.length) return null
@@ -70,10 +71,10 @@ export function MemoryPanel() {
                     {item.symbol && <span className="mr-1 text-white/40">{item.symbol}</span>}
                     {item.text}
                   </span>
-                  <button type="button" aria-label="Стереть запись" disabled={deletingId === item.id}
+                  <button type="button" aria-label={tr('Стереть запись')} disabled={deletingId === item.id}
                     onClick={() => void handleDelete(item.id)}
                     className="shrink-0 px-1 text-[11px] text-white/30 hover:text-white/80 disabled:opacity-40">
-                    стереть
+                    {tr('стереть')}
                   </button>
                 </li>
               ))}

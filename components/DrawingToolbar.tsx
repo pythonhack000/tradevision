@@ -1,7 +1,8 @@
+import { tr } from '../utils/i18n';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   MousePointer2, Crosshair, TrendingUp, Minus, SeparatorVertical,
-  Square, GitMerge, Type, Magnet, LockOpen, Eye, Trash2, Star, ChevronRight,
+  Square, GitMerge, Type, Trash2, Star, ChevronRight,
   PenTool, Circle, Ruler, MoveUpRight, ArrowLeftRight, Radar, Waypoints, Triangle, ArrowUpRight
 } from './Icons';
 import { DrawingTool } from '../types';
@@ -22,32 +23,32 @@ interface ToolGroup { id: string; label: string; tools: ToolEntry[]; }
 // last tool picked from it), click to open a flyout with the rest of the
 // group's tools. Keeps the column short instead of one long scrolling list.
 const GROUPS: ToolGroup[] = [
-  { id: 'cursor', label: 'Курсоры', tools: [
-      { id: 'cursor', icon: <MousePointer2 className="h-5 w-5" />, label: 'Курсор' },
-      { id: 'crosshair', icon: <Crosshair className="h-5 w-5" />, label: 'Прицел' },
+  { id: 'cursor', label: tr('Курсоры'), tools: [
+      { id: 'cursor', icon: <MousePointer2 className="h-5 w-5" />, label: tr('Курсор') },
+      { id: 'crosshair', icon: <Crosshair className="h-5 w-5" />, label: tr('Прицел') },
   ]},
-  { id: 'lines', label: 'Линии', tools: [
-      { id: 'trendline', icon: <TrendingUp className="h-5 w-5" />, label: 'Трендовая линия' },
-      { id: 'ray', icon: <MoveUpRight className="h-5 w-5" />, label: 'Луч' },
-      { id: 'extendedLine', icon: <ArrowLeftRight className="h-5 w-5" />, label: 'Прямая' },
-      { id: 'arrow', icon: <ArrowUpRight className="h-5 w-5" />, label: 'Стрелка' },
-      { id: 'horizontal', icon: <Minus className="h-5 w-5" />, label: 'Горизонтальный уровень' },
-      { id: 'vertical', icon: <SeparatorVertical className="h-5 w-5" />, label: 'Вертикаль' },
+  { id: 'lines', label: tr('Линии'), tools: [
+      { id: 'trendline', icon: <TrendingUp className="h-5 w-5" />, label: tr('Трендовая линия') },
+      { id: 'ray', icon: <MoveUpRight className="h-5 w-5" />, label: tr('Луч') },
+      { id: 'extendedLine', icon: <ArrowLeftRight className="h-5 w-5" />, label: tr('Прямая') },
+      { id: 'arrow', icon: <ArrowUpRight className="h-5 w-5" />, label: tr('Стрелка') },
+      { id: 'horizontal', icon: <Minus className="h-5 w-5" />, label: tr('Горизонтальный уровень') },
+      { id: 'vertical', icon: <SeparatorVertical className="h-5 w-5" />, label: tr('Вертикаль') },
   ]},
-  { id: 'fib', label: 'Фибоначчи', tools: [
-      { id: 'fibonacci', icon: <GitMerge className="h-5 w-5" />, label: 'Коррекция Фибоначчи' },
-      { id: 'fibExtension', icon: <Waypoints className="h-5 w-5" />, label: 'Расширение Фибоначчи' },
-      { id: 'fibFan', icon: <Radar className="h-5 w-5" />, label: 'Веер Фибоначчи' },
+  { id: 'fib', label: tr('Фибоначчи'), tools: [
+      { id: 'fibonacci', icon: <GitMerge className="h-5 w-5" />, label: tr('Коррекция Фибоначчи') },
+      { id: 'fibExtension', icon: <Waypoints className="h-5 w-5" />, label: tr('Расширение Фибоначчи') },
+      { id: 'fibFan', icon: <Radar className="h-5 w-5" />, label: tr('Веер Фибоначчи') },
   ]},
-  { id: 'shapes', label: 'Фигуры', tools: [
-      { id: 'rectangle', icon: <Square className="h-5 w-5" />, label: 'Прямоугольник' },
-      { id: 'ellipse', icon: <Circle className="h-5 w-5" />, label: 'Эллипс' },
-      { id: 'triangle', icon: <Triangle className="h-5 w-5" />, label: 'Треугольник' },
+  { id: 'shapes', label: tr('Фигуры'), tools: [
+      { id: 'rectangle', icon: <Square className="h-5 w-5" />, label: tr('Прямоугольник') },
+      { id: 'ellipse', icon: <Circle className="h-5 w-5" />, label: tr('Эллипс') },
+      { id: 'triangle', icon: <Triangle className="h-5 w-5" />, label: tr('Треугольник') },
   ]},
-  { id: 'annotate', label: 'Пометки', tools: [
-      { id: 'brush', icon: <PenTool className="h-5 w-5" />, label: 'Кисть (B)' },
-      { id: 'text', icon: <Type className="h-5 w-5" />, label: 'Текст' },
-      { id: 'measure', icon: <Ruler className="h-5 w-5" />, label: 'Линейка' },
+  { id: 'annotate', label: tr('Пометки'), tools: [
+      { id: 'brush', icon: <PenTool className="h-5 w-5" />, label: tr('Кисть (B)') },
+      { id: 'text', icon: <Type className="h-5 w-5" />, label: tr('Текст') },
+      { id: 'measure', icon: <Ruler className="h-5 w-5" />, label: tr('Линейка') },
   ]},
 ];
 
@@ -131,19 +132,10 @@ const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onToolChang
 
       <div className="h-px w-6 sm:w-8 bg-[var(--border-color)] my-0.5 sm:my-1"></div>
 
-      <button className="p-2 sm:p-3 rounded text-[var(--text-secondary)] hover:bg-[#252525] hover:text-white active:bg-[#2d2d2d] touch-active" title="Магнит">
-        <Magnet className="h-4 w-4 sm:h-5 sm:w-5" />
-      </button>
-      <button className="p-2 sm:p-3 rounded text-[var(--text-secondary)] hover:bg-[#252525] hover:text-white active:bg-[#2d2d2d] touch-active" title="Закрепить">
-        <LockOpen className="h-4 w-4 sm:h-5 sm:w-5" />
-      </button>
-      <button className="p-2 sm:p-3 rounded text-[var(--text-secondary)] hover:bg-[#252525] hover:text-white active:bg-[#2d2d2d] touch-active" title="Скрыть">
-        <Eye className="h-4 w-4 sm:h-5 sm:w-5" />
-      </button>
       <button
         onClick={onClearDrawings}
         className="p-2 sm:p-3 rounded text-[var(--text-secondary)] hover:bg-[#252525] hover:text-red-400 active:bg-[#2d2d2d] touch-active"
-        title="Удалить всё"
+        title={tr('Удалить всё')}
       >
         <Trash2 className="h-4 w-4 sm:h-5 sm:w-5" />
       </button>
@@ -159,7 +151,7 @@ const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onToolChang
                 ? 'text-white tb-chalk-v'
                 : 'text-[var(--text-secondary)] hover:text-white'
             }`}
-            title="Избранные инструменты"
+            title={tr('Избранные инструменты')}
           >
             <Star className={`h-4 w-4 sm:h-5 sm:w-5 ${isFavoritesVisible ? 'fill-current' : ''}`} />
           </button>

@@ -3,6 +3,7 @@
  * Zustand store with localStorage persistence
  */
 
+import { tr } from '../utils/i18n';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { Receipt } from '../agent/executor';
@@ -103,9 +104,9 @@ export const AVAILABLE_MODELS: AIModelOption[] = [
   { id: 'gpt-4o-mini', name: 'GPT-4o Mini', provider: 'openai', model: 'gpt-4o-mini', description: 'Fast & affordable - great for quick queries', maxTokens: 4096, costPer1kTokens: 0.0003, capabilities: ['chat', 'analysis', 'code', 'streaming'] },
   { id: 'gpt-4-turbo', name: 'GPT-4 Turbo', provider: 'openai', model: 'gpt-4-turbo-preview', description: 'High performance with vision capabilities', maxTokens: 4096, costPer1kTokens: 0.01, capabilities: ['chat', 'analysis', 'vision', 'code', 'streaming'] },
   // Anthropic
-  { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', provider: 'anthropic', model: 'claude-opus-5-5', description: 'Самый умный: глубокий разбор и аккуратные команды', maxTokens: 16000, costPer1kTokens: 0.004, capabilities: ['chat', 'analysis', 'vision', 'code'] },
-  { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', provider: 'anthropic', model: 'claude-sonnet-5-5', description: 'Быстрее и дешевле, для частых вопросов', maxTokens: 16000, costPer1kTokens: 0.002, capabilities: ['chat', 'analysis', 'vision', 'code'] },
-  { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', provider: 'anthropic', model: 'claude-haiku-5-5', description: 'Самый быстрый и копеечный', maxTokens: 16000, costPer1kTokens: 0.0001, capabilities: ['chat', 'analysis', 'code'] },
+  { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', provider: 'anthropic', model: 'claude-opus-5-5', description: tr('Самый умный: глубокий разбор и аккуратные команды'), maxTokens: 16000, costPer1kTokens: 0.004, capabilities: ['chat', 'analysis', 'vision', 'code'] },
+  { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', provider: 'anthropic', model: 'claude-sonnet-5-5', description: tr('Быстрее и дешевле, для частых вопросов'), maxTokens: 16000, costPer1kTokens: 0.002, capabilities: ['chat', 'analysis', 'vision', 'code'] },
+  { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', provider: 'anthropic', model: 'claude-haiku-5-5', description: tr('Самый быстрый и копеечный'), maxTokens: 16000, costPer1kTokens: 0.0001, capabilities: ['chat', 'analysis', 'code'] },
   // Google
   { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', provider: 'gemini', model: 'gemini-2.5-flash', description: 'Latest & smartest — hybrid reasoning, free tier', maxTokens: 65536, costPer1kTokens: 0.0, capabilities: ['chat', 'analysis', 'vision', 'code', 'streaming'] },
   { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro', provider: 'gemini', model: 'gemini-2.5-pro', description: 'Most capable Gemini — deep analysis', maxTokens: 65536, costPer1kTokens: 0.00125, capabilities: ['chat', 'analysis', 'vision', 'code', 'streaming'] },
@@ -118,7 +119,7 @@ export const AVAILABLE_MODELS: AIModelOption[] = [
   { id: 'cerebras-llama-3.3-70b', name: 'Llama 3.3 70B', provider: 'cerebras', model: 'llama-3.3-70b', description: 'Fast inference via Cerebras - 70B parameters', maxTokens: 8192, capabilities: ['chat', 'analysis', 'code', 'streaming'] },
   { id: 'cerebras-llama-3.1-8b', name: 'Llama 3.1 8B', provider: 'cerebras', model: 'llama3.1-8b', description: 'Ultra-fast lightweight model on Cerebras', maxTokens: 8192, capabilities: ['chat', 'analysis', 'code', 'streaming'] },
   // Local
-  { id: 'local-analyzer', name: 'Встроенный анализатор', provider: 'local', model: 'local-analyzer', description: 'Без ключа, считает теханализ локально', maxTokens: 1024, capabilities: ['chat', 'analysis'] },
+  { id: 'local-analyzer', name: tr('Встроенный анализатор'), provider: 'local', model: 'local-analyzer', description: tr('Без ключа, считает теханализ локально'), maxTokens: 1024, capabilities: ['chat', 'analysis'] },
 ];
 
 // ============================================================================

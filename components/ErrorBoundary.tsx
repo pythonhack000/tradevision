@@ -1,3 +1,4 @@
+import { tr } from '../utils/i18n';
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Home } from './Icons';
 
@@ -67,11 +68,11 @@ class ErrorBoundary extends Component<Props, State> {
 
                         {/* Error Title */}
                         <h1 className="text-xl font-semibold text-white mb-2">
-                            Something went wrong
+                            {tr('Что-то сломалось')}
                         </h1>
                         
                         <p className="text-[var(--text-secondary)] text-sm mb-6">
-                            TradeVision encountered an unexpected error. Your data has been saved.
+                            {tr('Рисунки и настройки сохранены в этом браузере. Попробуй ещё раз или перезагрузи страницу.')}
                         </p>
 
                         {/* Error Details (Development only) */}
@@ -97,30 +98,19 @@ class ErrorBoundary extends Component<Props, State> {
                         <div className="flex flex-col sm:flex-row gap-3">
                             <button
                                 onClick={this.handleReset}
-                                className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-[var(--accent-blue)] hover:bg-[var(--accent-blue)]/80 text-white rounded-lg font-medium transition-colors"
+                                className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-[var(--tb-accent)] text-black rounded-lg font-medium transition-colors"
                             >
                                 <RefreshCw className="w-4 h-4" />
-                                Try Again
+                                {tr('Ещё раз')}
                             </button>
                             <button
                                 onClick={this.handleReload}
                                 className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-[var(--bg-panel)] hover:bg-[var(--bg-primary)] text-white border border-[var(--border-color)] rounded-lg font-medium transition-colors"
                             >
                                 <Home className="w-4 h-4" />
-                                Reload App
+                                {tr('Перезагрузить')}
                             </button>
                         </div>
-
-                        {/* Support Link */}
-                        <p className="mt-6 text-xs text-[var(--text-secondary)]">
-                            If this keeps happening, please{' '}
-                            <a 
-                                href="mailto:support@tradevision.ai" 
-                                className="text-[var(--accent-blue)] hover:underline"
-                            >
-                                contact support
-                            </a>
-                        </p>
                     </div>
                 </div>
             );

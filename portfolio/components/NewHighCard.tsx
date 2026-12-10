@@ -1,3 +1,4 @@
+import { tr } from '../../utils/i18n'
 import React, { useEffect } from 'react'
 import { motion } from 'motion/react'
 import { hudMoney } from './MoneyHud'
@@ -16,7 +17,7 @@ export function NewHighCard({ amountUsd, onDone }: { amountUsd: number; onDone: 
   return (
     <motion.div
       role="dialog"
-      aria-label={`Новый рекорд капитала ${hudMoney(amountUsd)}`}
+      aria-label={tr('Новый рекорд капитала {0}', hudMoney(amountUsd))}
       onClick={onDone}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -36,7 +37,7 @@ export function NewHighCard({ amountUsd, onDone }: { amountUsd: number; onDone: 
           transition={{ delay: 0.3 }}
           className="tb-mission-title"
         >
-          Новый рекорд
+          {tr('Новый рекорд')}
         </motion.p>
         <motion.p
           initial={{ opacity: 0, scale: 1.25 }}
@@ -47,7 +48,7 @@ export function NewHighCard({ amountUsd, onDone }: { amountUsd: number; onDone: 
           {hudMoney(amountUsd)}
         </motion.p>
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }} className="mt-5 text-sm text-white/60">
-          Капитал перевалил отметку. Нажми, чтобы закрыть.
+          {tr('Капитал перевалил отметку. Нажми, чтобы закрыть.')}
         </motion.p>
       </div>
     </motion.div>
