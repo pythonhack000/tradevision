@@ -4,6 +4,7 @@ import { config, json, safeEqual, sql } from '../_shared/db.ts'
 import { escapeHtml, isBotConfigured, sendMessage } from '../_shared/telegram.ts'
 import { lilithBriefComment } from '../_shared/ai/alertLilith.ts'
 import { fetchPrices } from '../_shared/market/prices.ts'
+import { speechOf, type Lang } from '../_shared/speech.ts'
 import {
   dushanbeDay, isQuietMorning, newsFor, newsLine, openLine, parseCalendar, yesterdayLine,
   type CalendarEvent, type OpenFact, type Yesterday,
@@ -25,13 +26,14 @@ async function loadCalendar(): Promise<CalendarEvent[]> {
   }
 }
 
-function briefText(label: string, open: OpenFact[], y: Yesterday, news: CalendarEvent[], comment: string | null): string {
-  const lines = [`<b>Утро, ${escapeHtml(label)}</b>`]
-  if (comment) lines.push('', `<i>Лилит:</i> ${escapeHtml(comment)}`)
-  if (open.length) lines.push('', 'Открыто:', ...open.map((p) => `• ${escapeHtml(openLine(p))}`))
-  const yLine = yesterdayLine(y)
+function briefText(label: string, open: OpenFact[], y: Yesterday, news: CalendarEvent[], comment: string | null, lang: Lang): string {
+  const isEn = lang === 'en'
+  const lines = [`<b>${isEn ? 'Morning' : 'Утро'}, ${escapeHtml(label)}</b>`]
+  if (comment) lines.push('', `<i>${isEn ? 'Lilith' : 'Лилит'}:</i> ${escapeHtml(comment)}`)
+  if (open.length) lines.push('', isEn ? 'Open:' : 'Открыто:', ...open.map((p) => `• ${escapeHtml(openLine(p, lang))}`))
+  const yLine = yesterdayLine(y, lang)
   if (yLine) lines.push('', escapeHtml(yLine))
-  if (news.length) lines.push('', 'Новости сегодня (по Душанбе):', ...news.map((e) => `• ${escapeHtml(newsLine(e))}`))
+  if (news.length) lines.push('', isEn ? 'News today (Dushanbe time):' : 'Новости сегодня (по Душанбе):', ...news.map((e) => `• ${escapeHtml(newsLine(e))}`))
   return lines.join('\n')
 }
 
@@ -45,7 +47,7 @@ Deno.serve(async (req) => {
     const day = dushanbeDay(now)
     // Only devices not briefed today: a retried cron run never sends twice.
     const devices = await sql`
-      select key_hash, chat_id from tv.devices
+      select key_hash, chat_id, lang, voice from tv.devices
       where chat_id is not null and (last_brief_on is null or last_brief_on < (now() at time zone 'Asia/Dushanbe')::date)`
     if (devices.length === 0) return json({ sent: 0 })
 
@@ -55,6 +57,7 @@ Deno.serve(async (req) => {
     let comments = MAX_COMMENTS_PER_RUN
     for (const d of devices) {
       const keyHash = d.key_hash as string
+      const speech = speechOf(d)
       const [positions, closed, alerts] = await Promise.all([
         sql`select symbol, side, entry, stop, take from tv.positions where key_hash = ${keyHash} and status = 'open'`,
         sql`select pnl, gate from tv.positions where key_hash = ${keyHash} and status = 'closed'
@@ -77,14 +80,14 @@ Deno.serve(async (req) => {
       }))
       const news = newsFor(calendar, symbols, day)
       const facts = [
-        open.length ? `Открытые сделки:\n${open.map(openLine).join('\n')}` : 'Открытых сделок нет.',
+        open.length ? `Открытые сделки:\n${open.map((p) => openLine(p)).join('\n')}` : 'Открытых сделок нет.',
         yesterdayLine(yesterday) ?? 'Вчера сделок не было.',
         news.length ? `Важные новости сегодня по его валютам:\n${news.map(newsLine).join('\n')}` : 'Важных новостей по его валютам сегодня нет.',
         alerts.length ? `Активные алерты по: ${alerts.map((a) => a.symbol).join(', ')}.` : '',
       ].filter(Boolean).join('\n\n')
-      const comment = comments-- > 0 ? await lilithBriefComment(keyHash, facts) : null
-      const button = siteUrl ? { text: 'Открыть сайт', url: siteUrl } : undefined
-      await sendMessage(Number(d.chat_id), briefText(day.label, open, yesterday, news, comment), button)
+      const comment = comments-- > 0 ? await lilithBriefComment(keyHash, speech, facts) : null
+      const button = siteUrl ? { text: speech.lang === 'en' ? 'Open the site' : 'Открыть сайт', url: siteUrl } : undefined
+      await sendMessage(Number(d.chat_id), briefText(dushanbeDay(now, speech.lang).label, open, yesterday, news, comment, speech.lang), button)
         .then(() => { sent++ })
         .catch((error) => console.error('tv-brief send failed', error))
     }

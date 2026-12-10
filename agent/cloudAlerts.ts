@@ -1,4 +1,4 @@
-import { tr } from '../utils/i18n'
+import { LANG, VOICE, tr } from '../utils/i18n'
 import { create } from 'zustand'
 import { useAlerts, type AgentAlert } from './alerts'
 import { deviceKey, read, write } from './deviceKey'
@@ -82,7 +82,8 @@ export const useCloudAlerts = create<CloudState>((set, get) => ({
     write(ENABLED_STORAGE, '1')
     try {
       await get().sync()
-      const { url } = await call<{ url: string }>('link')
+      // The bot learns the language and manners from the link itself.
+      const url = `${(await call<{ url: string }>('link')).url}_${LANG}_${VOICE}`
       if (tab) tab.location.href = url
       else window.location.assign(url)
       const started = Date.now()

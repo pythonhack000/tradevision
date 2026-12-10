@@ -1,5 +1,6 @@
 // The heads-up a quarter of an hour before high-impact news that moves an open trade. Pure.
 import { currenciesFor, type CalendarEvent } from '../brief/brief.ts'
+import { fmt, type Lang } from '../speech.ts'
 
 export const WARN_LEAD_MS = 15 * 60_000
 
@@ -24,18 +25,21 @@ export function stopDistancePct(p: WarnPosition): number | null {
   return (Math.abs(p.price - p.stop) / p.price) * 100
 }
 
-function fmt(n: number): string {
-  return n.toLocaleString('ru-RU', { maximumFractionDigits: n >= 1000 ? 0 : n >= 1 ? 2 : 6 })
-}
-
-export function warningHeadline(e: CalendarEvent, now: number): string {
+export function warningHeadline(e: CalendarEvent, now: number, lang: Lang = 'ru'): string {
   const minutes = Math.max(1, Math.round((e.at - now) / 60_000))
-  return `Через ${minutes} мин: ${e.currency} ${e.title}`
+  return `${lang === 'en' ? `In ${minutes} min` : `Через ${minutes} мин`}: ${e.currency} ${e.title}`
 }
 
-export function warningLine(p: WarnPosition): string {
+function englishLine(p: WarnPosition): string {
+  const distance = stopDistancePct(p)
+  const now = p.price === null ? '' : `now ${fmt(p.price, 'en')}, `
+  return `${p.symbol} ${p.side}: ${now}stop ${fmt(p.stop, 'en')}${distance === null ? '' : ` (${distance.toFixed(1)}% away)`}`
+}
+
+export function warningLine(p: WarnPosition, lang: Lang = 'ru'): string {
+  if (lang === 'en') return englishLine(p)
   const side = p.side === 'long' ? 'лонг' : 'шорт'
   const distance = stopDistancePct(p)
-  const now = p.price === null ? '' : `сейчас ${fmt(p.price)}, `
-  return `${p.symbol} ${side}: ${now}стоп ${fmt(p.stop)}${distance === null ? '' : ` (${distance.toFixed(1).replace('.', ',')}% от цены)`}`
+  const now = p.price === null ? '' : `сейчас ${fmt(p.price, 'ru')}, `
+  return `${p.symbol} ${side}: ${now}стоп ${fmt(p.stop, 'ru')}${distance === null ? '' : ` (${distance.toFixed(1).replace('.', ',')}% от цены)`}`
 }

@@ -1,6 +1,8 @@
 // Server side of the trades opened from «Хочу войти»: validation of what the browser sends, the
 // stop/take check between two price readings, and the Telegram text. Pure.
 
+import { fmt, type Lang } from '../speech.ts'
+
 export type PositionIn = {
   id: string
   accountName: string
@@ -59,10 +61,6 @@ export function positionPnl(p: Pick<PositionIn, 'side' | 'entry' | 'units'>, exi
   return Math.round((p.side === 'long' ? exit - p.entry : p.entry - exit) * p.units * 100) / 100
 }
 
-function fmt(n: number): string {
-  return n.toLocaleString('ru-RU', { maximumFractionDigits: n >= 1000 ? 0 : n >= 1 ? 2 : 6 })
-}
-
 export type ClosedFacts = {
   symbol: string; side: 'long' | 'short'; accountName: string; entry: number; exit: number
   reason: 'take' | 'stop'; pnl: number; gate: 'go' | 'no_go'
@@ -70,12 +68,14 @@ export type ClosedFacts = {
   againstWeek: { count: number; pnl: number }
 }
 
-export function closedHeadline(f: ClosedFacts): string {
+export function closedHeadline(f: ClosedFacts, lang: Lang = 'ru'): string {
   const what = f.reason === 'take' ? 'Тейк' : 'Стоп'
-  const money = `${f.pnl >= 0 ? '+' : '−'}$${fmt(Math.abs(f.pnl))}`
+  const money = `${f.pnl >= 0 ? '+' : '−'}$${fmt(Math.abs(f.pnl), lang)}`
+  if (lang === 'en') return `${f.reason === 'take' ? 'Take' : 'Stop'} on ${f.symbol} ${f.side}, ${money}`
   return `${what} по ${f.symbol} ${f.side === 'long' ? 'лонг' : 'шорт'}, ${money}`
 }
 
-export function closedDetails(f: ClosedFacts): string {
-  return `Вход ${fmt(f.entry)} → выход ${fmt(f.exit)}, счёт «${f.accountName}».${f.gate === 'no_go' ? ' Вход был против вердикта Лилит.' : ''}`
+export function closedDetails(f: ClosedFacts, lang: Lang = 'ru'): string {
+  if (lang === 'en') return `Entry ${fmt(f.entry, lang)} → exit ${fmt(f.exit, lang)}, account “${f.accountName}”.${f.gate === 'no_go' ? " The entry was against Lilith's verdict." : ''}`
+  return `Вход ${fmt(f.entry, lang)} → выход ${fmt(f.exit, lang)}, счёт «${f.accountName}».${f.gate === 'no_go' ? ' Вход был против вердикта Лилит.' : ''}`
 }

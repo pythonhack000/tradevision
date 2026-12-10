@@ -375,7 +375,7 @@ const Chart: React.FC<ChartProps> = ({
     const chart = createChart(chartContainerRef.current, {
       layout: { background: { type: ColorType.Solid, color: boardColor('--bg-primary', '#0a0a0a') }, textColor: boardColor('--text-secondary', '#7a7a7a'), attributionLogo: false, fontFamily: 'Inter, system-ui, sans-serif' },
       grid: { vertLines: { color: CHALK_DUST }, horzLines: { color: CHALK_DUST } },
-      localization: { priceFormatter: formatAxisPrice },
+      localization: { locale: LOCALE, priceFormatter: formatAxisPrice },
       width: chartContainerRef.current.clientWidth,
       height: chartContainerRef.current.clientHeight,
       timeScale: { 

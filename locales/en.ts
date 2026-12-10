@@ -839,6 +839,8 @@ export const EN: Readonly<Record<string, string>> = {
   'Без ключа, считает теханализ локально': 'No key, technical analysis runs locally',
   '{0}д {1}:{2}': '{0}d {1}:{2}',
   'Биржа не ответила, показываю демо-данные': 'The exchange did not answer, showing demo data',
+  'Сама вижу: слова и стрелка у меня не сошлись. Не верь этому прогнозу, спроси ещё раз.': 'My words and my arrow do not agree here. Do not trust this forecast, ask me again.',
+  'Лилит переписывает вывод под тебя…': 'Lilith is rewriting her take for you…',
   'Язык': 'Language',
   'Как говорит Лилит': 'How Lilith talks',
   'С матом': 'Swearing',

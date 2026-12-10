@@ -6,6 +6,7 @@
  * knowledge-base-backed Settings view for provider config and reference material.
  */
 
+import { correctionRequest, directionProblem } from '../agent/direction';
 import { tr } from '../utils/i18n';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { sfx } from '../portfolio/sound/sfx';
@@ -797,7 +798,17 @@ const UltimateAIPanel: React.FC<UltimateAIPanelProps> = ({
         aiService.setActiveProvider('cloud');
       }
 
-      const response = await aiService.chat(aiMessages, aiContext, false, buildPersonalContext());
+      let response = await aiService.chat(aiMessages, aiContext, false, buildPersonalContext());
+      const problem = response.provider === 'local' ? null : directionProblem(response.text, currentPrice);
+      if (problem) {
+        // Free models sometimes write "falls" over an arrow that goes up. One more try, then the truth.
+        const retry: AIMessage[] = [...aiMessages, { role: 'assistant', content: response.text }, { role: 'user', content: correctionRequest(problem) }];
+        const second = await aiService.chat(retry, aiContext, false, buildPersonalContext());
+        const isFixed = second.provider !== 'local' && !directionProblem(second.text, currentPrice);
+        response = isFixed ? second : { ...response, text: `${response.text}
+
+${tr('Сама вижу: слова и стрелка у меня не сошлись. Не верь этому прогнозу, спроси ещё раз.')}` };
+      }
 
       const lessonSteps = parseLesson(stripEmoji(response.text));
       const assistantMsg: AIChatMessage = {

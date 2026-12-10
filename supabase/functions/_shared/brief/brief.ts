@@ -1,6 +1,8 @@
 // The 9:00 Dushanbe morning brief: open trades against their stops, yesterday's result, and today's
 // high-impact news for the currencies those trades depend on. Pure; the handler lives in tv-brief.
 
+import { fmt, type Lang } from '../speech.ts'
+
 /** Dushanbe has no daylight saving: UTC+5 all year. */
 export const DUSHANBE_OFFSET_MS = 5 * 3600 * 1000
 
@@ -21,11 +23,11 @@ export function parseCalendar(raw: unknown): CalendarEvent[] {
 }
 
 /** Start and end (ms UTC) of the Dushanbe calendar day that contains `now`. */
-export function dushanbeDay(now: number): { start: number; end: number; label: string } {
+export function dushanbeDay(now: number, lang: Lang = 'ru'): { start: number; end: number; label: string } {
   const local = new Date(now + DUSHANBE_OFFSET_MS)
   const startLocal = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate())
   const start = startLocal - DUSHANBE_OFFSET_MS
-  const label = local.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+  const label = local.toLocaleDateString(lang === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' })
   return { start, end: start + 24 * 3600 * 1000, label }
 }
 
@@ -62,24 +64,29 @@ export function stopCushion(p: OpenFact): number | null {
   return left / risk
 }
 
-function fmt(n: number): string {
-  return n.toLocaleString('ru-RU', { maximumFractionDigits: n >= 1000 ? 0 : n >= 1 ? 2 : 6 })
-}
-
-export function openLine(p: OpenFact): string {
-  const side = p.side === 'long' ? 'лонг' : 'шорт'
-  if (p.price === null) return `${p.symbol} ${side}: вход ${fmt(p.entry)}, стоп ${fmt(p.stop)}, цены сейчас нет`
+export function openLine(p: OpenFact, lang: Lang = 'ru'): string {
   const cushion = stopCushion(p)
-  const cushionText = cushion === null ? '' : `, до стопа ${Math.max(0, Math.round(cushion * 100))}% запаса`
-  return `${p.symbol} ${side}: вход ${fmt(p.entry)}, сейчас ${fmt(p.price)}, стоп ${fmt(p.stop)}${p.take ? `, тейк ${fmt(p.take)}` : ''}${cushionText}`
+  const left = cushion === null ? null : Math.max(0, Math.round(cushion * 100))
+  if (lang === 'en') {
+    const now = p.price === null ? 'no price right now' : `now ${fmt(p.price, 'en')}`
+    return `${p.symbol} ${p.side}: entry ${fmt(p.entry, 'en')}, ${now}, stop ${fmt(p.stop, 'en')}${p.take ? `, take ${fmt(p.take, 'en')}` : ''}${left === null ? '' : `, ${left}% left to the stop`}`
+  }
+  const side = p.side === 'long' ? 'лонг' : 'шорт'
+  if (p.price === null) return `${p.symbol} ${side}: вход ${fmt(p.entry, lang)}, стоп ${fmt(p.stop, lang)}, цены сейчас нет`
+  const cushionText = left === null ? '' : `, до стопа ${left}% запаса`
+  return `${p.symbol} ${side}: вход ${fmt(p.entry, lang)}, сейчас ${fmt(p.price, lang)}, стоп ${fmt(p.stop, lang)}${p.take ? `, тейк ${fmt(p.take, lang)}` : ''}${cushionText}`
 }
 
 export type Yesterday = { trades: number; pnl: number; against: number; againstPnl: number }
 
-export function yesterdayLine(y: Yesterday): string | null {
+export function yesterdayLine(y: Yesterday, lang: Lang = 'ru'): string | null {
   if (y.trades === 0) return null
-  const money = `${y.pnl >= 0 ? '+' : '−'}$${fmt(Math.abs(y.pnl))}`
-  const against = y.against ? `, из них ${y.against} против Лилит (${y.againstPnl >= 0 ? '+' : '−'}$${fmt(Math.abs(y.againstPnl))})` : ''
+  const money = `${y.pnl >= 0 ? '+' : '−'}$${fmt(Math.abs(y.pnl), lang)}`
+  if (lang === 'en') {
+    const bad = y.against ? `, ${y.against} of them against Lilith (${y.againstPnl >= 0 ? '+' : '−'}$${fmt(Math.abs(y.againstPnl), 'en')})` : ''
+    return `Trades closed yesterday: ${y.trades}, total ${money}${bad}`
+  }
+  const against = y.against ? `, из них ${y.against} против Лилит (${y.againstPnl >= 0 ? '+' : '−'}$${fmt(Math.abs(y.againstPnl), lang)})` : ''
   return `Вчера закрыто сделок: ${y.trades}, итог ${money}${against}`
 }
 

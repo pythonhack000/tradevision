@@ -1,12 +1,13 @@
 // The news screen: this week's economic calendar (ForexFactory) and the crypto feed with Lilith's
 // read of it. Trades and the chart symbol light up the events that can move them.
-import { LANG, LOCALE, tr } from '../../utils/i18n'
+import { LOCALE, tr } from '../../utils/i18n'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useTrading } from '../../portfolio/trading/tradingStore'
 import {
   calendarDays, currenciesFor, DIRECTION_LABEL, fearGreedLabel, loadNews, nextImportant, scoreText, untilText,
   type CalendarEvent, type Direction, type News,
 } from '../../services/news'
+import { moodInVoice, needsRewrite } from '../../services/newsVoice'
 
 const REFRESH_MS = 5 * 60_000
 const CLOCK_MS = 30_000
@@ -88,20 +89,35 @@ function CalendarTab({ events, watched, now }: { events: CalendarEvent[]; watche
   )
 }
 
+/** Lilith's read in the person's language and manners. Null until it is ready or when there is none. */
+function useMood(source: NonNullable<News['crypto']>['mood'] | undefined) {
+  const [mood, setMood] = useState(needsRewrite ? null : source ?? null)
+  const key = source?.summary
+  useEffect(() => {
+    let isActive = true
+    setMood(needsRewrite ? null : source ?? null)
+    if (source && needsRewrite) void moodInVoice(source).then((m) => { if (isActive) setMood(m) })
+    return () => { isActive = false }
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  return mood
+}
+
 function CryptoTab({ news, now, onAskLilith }: { news: News['crypto']; now: number; onAskLilith: NewsViewProps['onAskLilith'] }) {
+  const mood = useMood(news?.mood)
   if (!news) return <p className="text-sm text-[var(--text-secondary)]">{tr('Ленты сейчас молчат. Загляни через пару минут.')}</p>
-  const { mood, fearGreed } = news
+  const { fearGreed } = news
+  const { direction } = news.mood ?? {}
   const score = scoreText(news.score, now)
-  const ask = () => onAskLilith(mood && LANG === 'ru'
+  const ask = () => onAskLilith(mood
     ? tr('Ты написала по крипто-новостям: «{0}». Разбери, как это бьёт по графику, который у меня открыт, и стоит ли сейчас что-то делать.', mood.summary)
     : tr('Разбери свежие крипто-новости и скажи, куда клонит рынок.'))
   return (
     <div>
       <section className="mb-8">
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
-          {mood && (
+          {direction && (
             <p className="text-[28px] font-semibold leading-none">
-              {tr('Фон: ')}<span className={DIRECTION_COLOR[mood.direction]}>{DIRECTION_LABEL[mood.direction]}</span>
+              {tr('Фон: ')}<span className={DIRECTION_COLOR[direction]}>{DIRECTION_LABEL[direction]}</span>
             </p>
           )}
           {fearGreed && (
@@ -113,21 +129,21 @@ function CryptoTab({ news, now, onAskLilith }: { news: News['crypto']; now: numb
         {score && <p className="mt-2 text-[13px] text-[var(--text-secondary)]">{score}</p>}
         {mood ? (
           <>
-            {LANG === 'ru' && <p className="mt-4 max-w-2xl whitespace-pre-line text-[15px] leading-relaxed">{mood.summary}</p>}
+            <p className="mt-4 max-w-2xl whitespace-pre-line text-[15px] leading-relaxed">{mood.summary}</p>
             {mood.coins.length > 0 && (
               <ul className="mt-4 space-y-1.5">
                 {mood.coins.map((c) => (
                   <li key={c.symbol} className="flex gap-3 text-[14px]">
                     <span className="w-14 shrink-0 font-semibold">{c.symbol}</span>
                     <span className={`w-14 shrink-0 ${DIRECTION_COLOR[c.direction]}`}>{DIRECTION_LABEL[c.direction]}</span>
-                    {LANG === 'ru' && <span className="text-[var(--text-secondary)]">{c.why}</span>}
+                    <span className="text-[var(--text-secondary)]">{c.why}</span>
                   </li>
                 ))}
               </ul>
             )}
           </>
         ) : (
-          <p className="mt-4 text-sm text-[var(--text-secondary)]">{tr('Лилит ещё не разобрала ленту, вывод появится при следующем обновлении.')}</p>
+          <p className="mt-4 text-sm text-[var(--text-secondary)]">{news.mood ? tr('Лилит переписывает вывод под тебя…') : tr('Лилит ещё не разобрала ленту, вывод появится при следующем обновлении.')}</p>
         )}
         <div className="mt-5 flex flex-wrap items-center gap-4">
           <button type="button" data-sfx="open" onClick={ask} className="rounded-xl bg-white px-4 py-2.5 text-[14px] font-semibold text-black hover:bg-white/90">
