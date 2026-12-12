@@ -31,7 +31,6 @@ import { AiLayer, isLayered } from '../utils/aiLayer';
 import { hitAi, moveAi } from '../utils/aiHit';
 import { formatPrice } from '../agent/format';
 
-/** Muted chalk for the noise note, so it reads as a caveat under the target, not a second target. */
 const DEFAULT_RIGHT_OFFSET = 20;
 /** Width kept free right of the last candle for a forecast, and the most bars that may take. */
 const AI_ROOM_PX = 300;

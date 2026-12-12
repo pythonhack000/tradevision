@@ -1,5 +1,6 @@
 import type { AutoscaleInfo, IPrimitivePaneView, ISeriesPrimitive, ISeriesPrimitiveAxisView, Logical, SeriesAttachedParameter, Time } from 'lightweight-charts'
 import { hasPoints, isAiDrawing } from '../agent/drawings'
+import { COIN_NOTE, NOISE_NOTE } from '../agent/noise'
 import type { CandleData, DrawingObject } from '../types'
 import { accentHex } from '../portfolio/accent'
 import { handlesOf, NOTE_CHARS } from './aiHit'
@@ -46,6 +47,9 @@ const HINT = 'rgba(238, 237, 230, 0.2)'
 const MAX_PRICE_RATIO = 1.5
 const FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1]
 const MAX_LABEL_NUDGES = 5
+/** The backtest caveat under a forecast target: smaller and dimmer, so it reads as a footnote, not a second target. */
+const CAVEAT_SIZE = 16
+const CAVEAT_ALPHA = 0.6
 const PATH_DOODLE_PX = 17
 const PICTURE_DROP = 32
 const TRADE_WORDS = { entry: tr('вход'), stop: tr('стоп'), take: tr('тейк') }
@@ -342,7 +346,7 @@ export class AiLayer implements ISeriesPrimitive<Time> {
       if (d.tool === 'aiNote') this.writeNote(ctx, d, alpha, taken)
       else if (d.pointLabels) this.writePointNames(ctx, d, alpha)
       else if (isPosition(d)) this.writeTrade(d, alpha, write)
-      else if (d.label) this.writeLabel(ctx, d, alpha, size, write)
+      else if (d.label || d.tool === 'aiPath') this.writeLabel(ctx, d, alpha, size, write)
     }
   }
 
@@ -396,7 +400,12 @@ export class AiLayer implements ISeriesPrimitive<Time> {
       if (!tip || !isSeen(tip.y)) return
       const move = (d.end.price / first - 1) * 100
       const text = `${label} ${move >= 0 ? '+' : '−'}${Math.abs(move).toFixed(1)}%`
-      return write(text, tip.x + 32, tip.y + (move >= 0 ? -30 : 34), accentHex(), alpha)
+      const y = tip.y + (move >= 0 ? -30 : 34)
+      if (label) write(text, tip.x + 32, y, accentHex(), alpha)
+      // Under the label, or with no label on the side away from the rocket or skull.
+      const caveatY = label ? y + LINE_HEIGHT : tip.y + (move >= 0 ? 34 : -30)
+      write(d.withinNoise ? NOISE_NOTE : COIN_NOTE, tip.x + 32, caveatY, CHALK, alpha * CAVEAT_ALPHA, undefined, CAVEAT_SIZE, label ? 1 : undefined)
+      return
     }
     if (d.tool === 'aiLines' || d.tool === 'aiPoly') {
       const pts = this.path(d)
