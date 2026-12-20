@@ -1,10 +1,11 @@
+import { BINANCE_API } from '../services/binance'
 import { useEffect, useRef } from 'react'
 import { getBinanceSymbol } from '../services/dataService'
 import { findTriggered, useAlerts, type AgentAlert } from './alerts'
 
 /** How often alerts on symbols that are not on screen get checked. */
 const BACKGROUND_POLL_MS = 20_000
-const TICKER_URL = 'https://api.binance.com/api/v3/ticker/price'
+const TICKER_URL = `${BINANCE_API}/ticker/price`
 
 async function fetchPrices(symbols: readonly string[]): Promise<Record<string, number>> {
   const bySource = new Map(symbols.map((s) => [getBinanceSymbol(s), s]))

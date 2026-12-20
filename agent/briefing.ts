@@ -1,3 +1,4 @@
+import { BINANCE_API } from '../services/binance'
 import { LOCALE, tr } from '../utils/i18n'
 import { getBinanceSymbol } from '../services/dataService'
 import type { AgentAlert } from './alerts'
@@ -106,7 +107,7 @@ export function briefingText(b: Briefing): string {
 
 /** Price range of a symbol since `fromMs`, from hourly candles. */
 export async function fetchRangeSince(symbol: string, fromMs: number): Promise<Range | null> {
-  const url = `https://api.binance.com/api/v3/klines?symbol=${getBinanceSymbol(symbol)}&interval=1h&startTime=${Math.floor(fromMs)}&limit=1000`
+  const url = `${BINANCE_API}/klines?symbol=${getBinanceSymbol(symbol)}&interval=1h&startTime=${Math.floor(fromMs)}&limit=1000`
   const res = await fetch(url)
   if (!res.ok) throw new Error(`Klines ${res.status}`)
   const rows: unknown = await res.json()

@@ -27,8 +27,11 @@ import FloatingDrawingToolbar, { DEFAULT_FAVORITES, FavoriteDrawingTool } from '
 import { useHaptics } from './hooks/useHaptics';
 import { loadNews } from './services/news';
 import { CapitalView } from './portfolio/components/CapitalView';
-import { GraduationCap, Wallet, Newspaper } from './components/Icons';
+import { GraduationCap, Wallet, Newspaper, Radar } from './components/Icons';
 import { NewsView } from './components/news/NewsView';
+import { SignalsView } from './signals/components/SignalsView';
+import { SIGNAL_DRAWING_PREFIX, signalDrawing, signalTimeframe } from './signals/onChart';
+import type { GradedCall } from './signals/check';
 import { sfx, type SfxEvent } from './portfolio/sound/sfx';
 import type { AgentHost } from './agent/executor';
 import type { AgentIndicator, SitePlace } from './agent/commands';
@@ -75,7 +78,7 @@ const App: React.FC = () => {
     const haptics = useHaptics();
 
     // App State
-    const [mode, setModeState] = useState<ChartMode>('standard');
+    const [mode, setModeState] = useState<ChartMode>(() => (new URLSearchParams(window.location.search).get('view') === 'signals' ? 'signals' : 'standard'));
     /** What lies under Lilith's panel: she can talk over the capital and the news too. */
     const [behind, setBehind] = useState<ChartMode>('standard');
     const section = mode === 'ai' ? behind : mode;
@@ -99,6 +102,8 @@ const App: React.FC = () => {
     // Data State
     const [fullData, setFullData] = useState<CandleData[]>([]);
     const [liveData, setLiveData] = useState<CandleData[]>([]);
+    /** Which symbol and timeframe `fullData` belongs to. */
+    const [loadedKey, setLoadedKey] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [dataSource, setDataSource] = useState<DataSource | null>(null);
 
@@ -253,6 +258,7 @@ const App: React.FC = () => {
                 if (isCancelled) return;
 
                 setFullData(result.data);
+                setLoadedKey(`${symbol}|${timeframe}`);
                 setLiveData(result.data);
                 setDataSource(result.source);
 
@@ -531,6 +537,26 @@ const App: React.FC = () => {
     const commitDrawingsRef = useRef(commitDrawings);
     commitDrawingsRef.current = commitDrawings;
 
+    /** A graded call waiting for its candles: the chart then opens at the moment of the post, ready to play. */
+    const [queuedSignal, setQueuedSignal] = useState<GradedCall | null>(null);
+    const showSignal = (call: GradedCall) => {
+        replay.stop();
+        setMode('standard');
+        setSymbol(`${call.coin}USD`);
+        setTimeframe(signalTimeframe(call, Date.now() / 1000));
+        setQueuedSignal(call);
+    };
+    useEffect(() => {
+        if (!queuedSignal || loadedKey !== `${queuedSignal.coin}USD|${signalTimeframe(queuedSignal, Date.now() / 1000)}`) return;
+        const at = queuedSignal.outcome.entryAt === null ? null : snapToCandle(fullData, queuedSignal.outcome.entryAt);
+        if (at === null) return;
+        setQueuedSignal(null);
+        const others = (drawingsMap.current[symbol] ?? []).filter((d) => !d.id.startsWith(SIGNAL_DRAWING_PREFIX));
+        const drawing = signalDrawing(queuedSignal, at);
+        commitDrawingsRef.current(symbol, drawing ? [...others, drawing] : others);
+        replay.pick(at);
+    }, [queuedSignal, loadedKey, fullData, symbol]);
+
     const latest = useRef({ indicators, chartIndicatorSettings });
     latest.current = { indicators, chartIndicatorSettings };
     const symbolRef = useRef(symbol);
@@ -655,6 +681,10 @@ const App: React.FC = () => {
                             <NewsView currentSymbol={symbol} onAskLilith={(prompt) => { setMode('ai'); setQueuedPrompt(prompt); }} />
                         </div>
                     )}
+                    {/* Hidden, not unmounted: a finished report survives a look at the chart. */}
+                    <div hidden={section !== 'signals'} className={`absolute inset-0 z-[45] ${mode === 'ai' ? 'sm:left-[400px]' : ''}`}>
+                        <SignalsView onShowOnChart={showSignal} onAskLilith={(prompt) => { setMode('ai'); setQueuedPrompt(prompt); }} />
+                    </div>
                     <div ref={chartContainerRef} className="flex-1 relative min-w-0 min-h-0 bg-[var(--bg-primary)]">
                          {/* Data Source Indicator */}
                          {dataSource === 'mock' && !isLoading && (
@@ -801,6 +831,17 @@ const App: React.FC = () => {
                     >
                         <Newspaper className="w-6 h-6" />
                         <span className="text-[11px] font-medium">{tr('Новости')}</span>
+                    </button>
+                    <button
+                        onClick={() => setMode(mode === 'signals' ? 'standard' : 'signals')}
+                        className={`relative flex-1 h-full flex flex-col items-center justify-center gap-1 transition-colors touch-active ${
+                            mode === 'signals'
+                                ? 'text-white tb-bar-top'
+                                : 'text-[var(--text-secondary)]'
+                        }`}
+                    >
+                        <Radar className="w-6 h-6" strokeWidth={1.5} />
+                        <span className="text-[11px] font-medium">{tr('Сигналы')}</span>
                     </button>
                 </div>
             </nav>

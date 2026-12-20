@@ -1,3 +1,4 @@
+import { BINANCE_API } from '../services/binance';
 import React, { useState, useEffect } from 'react';
 import { Wifi, WifiOff, RefreshCw } from './Icons';
 import { ConnectionStatus as ConnectionStatusType } from '../types';
@@ -56,7 +57,7 @@ const ConnectionStatusIndicator: React.FC<ConnectionStatusProps> = ({
         
         // Try to fetch a small resource to verify connection
         try {
-            await fetch('https://api.binance.com/api/v3/ping', { 
+            await fetch(`${BINANCE_API}/ping`, { 
                 mode: 'no-cors',
                 cache: 'no-store' 
             });

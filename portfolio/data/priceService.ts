@@ -1,3 +1,4 @@
+import { BINANCE_API } from '../../services/binance'
 import { CURRENCIES, METALS, type Metal, type Quote, type Rates } from './types'
 
 export const STALE_AFTER_MS = 5 * 60 * 1000
@@ -7,7 +8,7 @@ const CACHE_PREFIX = 'tb.quote.'
 
 const METAL_URL = 'https://api.gold-api.com/price/'
 const FX_URL = 'https://open.er-api.com/v6/latest/USD'
-const BINANCE_24H_URL = 'https://api.binance.com/api/v3/ticker/24hr'
+const BINANCE_24H_URL = `${BINANCE_API}/ticker/24hr`
 const STABLECOINS = new Set(['USDT', 'USDC', 'FDUSD', 'DAI'])
 
 export type RatesQuote = { rates: Rates; source: string; asOf: number }

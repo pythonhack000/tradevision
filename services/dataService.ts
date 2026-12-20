@@ -1,3 +1,4 @@
+import { BINANCE_API, BINANCE_STREAM } from './binance';
 import { fetchOlderCandles, KLINES_PAGE, parseKlines } from './history';
 import { fetchMarketCandles, marketTicker, pollMarket } from './markets';
 
@@ -137,7 +138,7 @@ export const fetchHistoricalData = async (symbol: string, timeframe: Timeframe):
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
             const response = await fetch(
-                `https://api.binance.com/api/v3/klines?symbol=${binanceSymbol}&interval=${interval}&limit=${KLINES_PAGE}`,
+                `${BINANCE_API}/klines?symbol=${binanceSymbol}&interval=${interval}&limit=${KLINES_PAGE}`,
                 { signal: controller.signal }
             );
             clearTimeout(timeoutId);
@@ -198,7 +199,7 @@ export const subscribeToLiveTicker = (
     if (ticker) return pollMarket(ticker, timeframe, onUpdate);
     const binanceSymbol = getBinanceSymbol(symbol).toLowerCase();
     const interval = binanceTimeframeMap[timeframe];
-    const wsUrl = `wss://stream.binance.com:9443/ws/${binanceSymbol}@kline_${interval}`;
+    const wsUrl = `${BINANCE_STREAM}/${binanceSymbol}@kline_${interval}`;
     
     let ws: WebSocket | null = null;
     let isCleanedUp = false;
@@ -254,7 +255,7 @@ export const subscribeToMultiTicker = (
     onUpdate: (data: Record<string, { price: number, change: number }>) => void
 ): (() => void) => {
     // !miniTicker@arr gives us 24h ticker data for all symbols
-    const wsUrl = 'wss://stream.binance.com:9443/ws/!miniTicker@arr';
+    const wsUrl = `${BINANCE_STREAM}/!miniTicker@arr`;
     let ws: WebSocket | null = null;
     let fallbackInterval: any = null;
     

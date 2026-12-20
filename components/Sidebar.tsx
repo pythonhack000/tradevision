@@ -1,7 +1,7 @@
 
 import { tr } from '../utils/i18n';
 import React from 'react';
-import { TrendingUp, GraduationCap, Settings2, Wallet, Newspaper } from './Icons';
+import { TrendingUp, GraduationCap, Settings2, Wallet, Newspaper, Radar } from './Icons';
 import { ChartMode } from '../types';
 
 interface SidebarProps {
@@ -53,6 +53,14 @@ const Sidebar: React.FC<SidebarProps> = ({ currentMode, onModeChange: changeMode
         title={tr('Новости')}
       >
         <Newspaper className="h-5 w-5" />
+      </button>
+
+      <button
+        className={getButtonClass('signals')}
+        onClick={() => onModeChange('signals')}
+        title={tr('Проверка сигналов')}
+      >
+        <Radar className="h-5 w-5" />
       </button>
 
       <div className="flex-grow"></div>

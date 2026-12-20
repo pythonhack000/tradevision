@@ -1,5 +1,6 @@
 // Older-history paging for the chart: Binance kline parsing and merging new pages in front.
 import type { CandleData } from '../types'
+import { BINANCE_API } from './binance'
 
 /** Binance returns at most this many klines per request. */
 export const KLINES_PAGE = 1000
@@ -31,7 +32,7 @@ export function prependedCount(previousFirst: number | undefined, next: readonly
 
 export async function fetchOlderCandles(binanceSymbol: string, interval: string, beforeTime: number, signal?: AbortSignal): Promise<CandleData[]> {
   const endTime = Math.floor(beforeTime * 1000) - 1
-  const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${binanceSymbol}&interval=${interval}&limit=${KLINES_PAGE}&endTime=${endTime}`, { signal })
+  const res = await fetch(`${BINANCE_API}/klines?symbol=${binanceSymbol}&interval=${interval}&limit=${KLINES_PAGE}&endTime=${endTime}`, { signal })
   if (!res.ok) throw new Error(`Binance API Error: ${res.status}`)
   return parseKlines(await res.json())
 }

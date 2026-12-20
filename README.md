@@ -70,6 +70,26 @@ Visit [http://localhost:3000](http://localhost:3000)
 
 ---
 
+## Signal check
+
+Someone in a Telegram chat sells "94% accurate" trading signals. Before paying, paste the messages or open the channel's
+Telegram Desktop export (`result.json`) at [?view=signals](https://pythonhack000.github.io/tradevision/?view=signals).
+The file is read in the browser and never uploaded.
+
+- Every call is graded on real Binance candles: 15-minute ones, and minute by minute when a candle holds both the target and the stop.
+- Next to the channel's win rate stands a control group: the same coin, side and distances, opened every two hours of the four weeks
+  before the post. A target 1% away with a stop 8% away wins about 86% of the time with no skill at all.
+- Numbers missing from the channel's post numbering are deleted posts. They are counted, and so are posts edited after the trade closed.
+- If the leverage liquidates the position before the channel's own stop, the trade is closed there.
+
+Does the check tell the truth? `npm run backtest:channels` feeds it 1,500 made-up channels whose skill is known. Channels of pure coin
+tosses were called "better than luck" 5.0% of the time, which is the 5% the test allows. A channel that really knows the right side for half of
+its calls was recognised 78.7% of the time, for a quarter of its calls 33.7%. So with 40 calls a small edge is often missed.
+Tables: [`backtest/results/channels.md`](backtest/results/channels.md).
+
+Limits: crypto pairs listed on Binance spot only, the first target counts as a win, a trade lives up to a week, and the parser reads the common
+English and Russian layouts. `public/sample-channel.json` is made up (`npm run sample:channel`).
+
 ## Does the analyzer actually work? (backtest)
 
 TradeBoard draws a scenario path on the chart: the trend, the nearest levels and a target. `npm run backtest`

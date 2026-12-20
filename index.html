@@ -74,6 +74,10 @@
         .tb-loading-line { position: relative; height: 2px; overflow: hidden; border-radius: 2px; background: rgb(255 255 255 / 0.08); }
         .tb-loading-line::after { content: ''; position: absolute; inset: 0; width: 30%; border-radius: 2px; background: var(--tb-accent); animation: tb-loading 1.3s ease-in-out infinite; }
         @keyframes tb-loading { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+        .tb-rate-bar { transform-origin: left; animation: tb-rate var(--tb-enter) var(--tb-ease) both; }
+        .tb-rate-claim { background: repeating-linear-gradient(90deg, var(--chalk) 0 7px, transparent 7px 12px); }
+        @keyframes tb-rate { from { transform: scaleX(0); } }
+        @media (prefers-reduced-motion: reduce) { .tb-rate-bar { animation: none; } }
         .tb-skeleton { animation: tb-skeleton 1.4s ease-in-out infinite; }
         @keyframes tb-skeleton { 50% { opacity: 0.4; } }
 
