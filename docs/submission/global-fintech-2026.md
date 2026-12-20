@@ -94,6 +94,7 @@ This is an educational tool. It grades the past, and a good past record promises
 
 ## Links
 
+- Video (1:32): https://youtu.be/Xn9HYii3yNo
 - App: https://pythonhack000.github.io/tradevision/?lang=en&view=signals
 - Code: https://github.com/pythonhack000/tradevision
 - Test of the check: https://github.com/pythonhack000/tradevision/blob/main/backtest/results/channels.md

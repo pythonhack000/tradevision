@@ -21,6 +21,8 @@ const ENTRY = /(?:entry|entries|enter|вход|точка входа|buy zone|se
 const TARGET = /(?:take[\s-]?profits?|targets?|\btps?(?![a-z])|тейк(?:и|[\s-]?профит)?|цел[ьи]|тп(?=[\s\d:]))/i
 const STOP = /(?:stop[\s-]?loss|\bstop\b|\bsl\b|стоп(?:[\s-]?лосс)?|сл(?=[\s:]))/i
 const LEVERAGE = /(?:leverage|плечо|lev)\D{0,12}(\d{1,3})|(?:^|[^\d.])(\d{1,3})\s?[xх](?![a-zа-я])|[^a-zа-я][xх]\s?(\d{1,3})\b/i
+/** "TP1 65000 hit", "тейк взят": a channel praising an old call, not making a new one. */
+const RESULT = /✅|\b(?:hit|reached|achieved|done|closed|smashed)\b|взят|достигнут|закрыт|сработал|\+\s?\d+(?:[.,]\d+)?\s?%/i
 const MAX_LEVERAGE = 200
 /** A target or stop further than this multiple from the entry is a misread number, not a price. */
 const MAX_DISTANCE = 10
@@ -75,6 +77,7 @@ export function parseSignal(text: string): Signal | null {
   const coin = coinIn(text)
   const { entry, target, stop } = sections(text)
   if (!coin || !target.length) return null
+  if (!entry.length && !stop.length && RESULT.test(text)) return null
   const isLong = SIDE.long.test(text)
   const isShort = SIDE.short.test(text)
   const reference = entry[0] ?? stop[0]

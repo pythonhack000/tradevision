@@ -42,7 +42,7 @@ describe('parseSignal', () => {
     expect(parseSignal('BTCUSDT long по рынку, цель 70000, стоп 64000')).toMatchObject({ entry: null, targets: [70000], stop: 64000 })
   })
 
-  it.each(['Join our VIP! 94% win rate, only $49 a month', 'BTC is looking strong today', 'TP1 hit ✅ +45% profit', 'Good morning everyone'])('ignores %s', (text) => {
+  it.each(['Join our VIP! 94% win rate, only $49 a month', 'BTC is looking strong today', 'TP1 hit ✅ +45% profit', 'Good morning everyone', 'BTCUSDT LONG\nTP1 65000 hit', '#SOLUSDT шорт: тейк 175 взят, +32%'])('ignores %s', (text) => {
     expect(parseSignal(text)).toBeNull()
   })
 })
