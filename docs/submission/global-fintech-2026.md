@@ -8,8 +8,8 @@ Paste a Telegram signal channel. See its real win rate next to the same trades o
 
 ## Inspiration
 
-I study in Dushanbe, and "VIP signals, 94% accuracy, $49 a month" lands in Telegram chats here all the time. The offer is hard to argue with,
-because the screenshots of winning trades are often real. What nobody shows is how easy that number is to make: put the target 1% away and the
+Telegram is full of offers like "VIP signals, 94% accuracy, $49 a month". They are hard to argue with, because a screenshot of a winning
+trade can be perfectly real. What nobody shows is how easy that number is to make: put the target 1% away and the
 stop 8% away, pick long or short with a coin, and about 86% of the trades win. Then one loss takes back the profit of eight wins.
 
 ## What it does
